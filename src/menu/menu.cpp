@@ -219,7 +219,7 @@ static void StatusCard() {
     case entities::State::kRunning:
         ui::Hint("Nearby: %d people, %d animals, %d vehicles", stats.people, stats.animals, stats.vehicles);
         ui::Hint("%d shown", stats.shown);
-        if (s.Chams() && s.model) ui::Hint("%d model parts drawn again", stats.parts);
+        if (s.Models() && s.model) ui::Hint("%d model parts drawn again", stats.parts);
         if (!stats.camera) ui::Hint("Waiting for the game to draw the world.");
         break;
     default:
@@ -286,6 +286,16 @@ static void FillRows(visuals::Style& g) {
     g_visualsDirty |= ui::Switch("Fill", &g.filled);
     if (g.filled) g_visualsDirty |= ui::Color("Fill color", g.fill);
 }
+static void OutlineCard(visuals::Style& g) {
+    ui::BeginCard("OUTLINE");
+    g_visualsDirty |= ui::Switch("Glowing outline", &g.outline);
+    if (g.outline) {
+        g_visualsDirty |= ui::Color("Color##outline", g.glow);
+        g_visualsDirty |= ui::Slider("Thickness", &g.thickness, 1, 30, "%.0f");
+        g_visualsDirty |= ui::Slider("Glow strength", &g.strength, 0.1f, 5, "%.1f", true);
+    }
+    ui::EndCard();
+}
 static void WidthRow() {
     for (const visuals::Style& g : visuals::settings.groups) {
         if (!g.Wires()) continue;
@@ -301,7 +311,7 @@ static void LocalPage() {
     static int part = 0;
     visuals::Settings& s = visuals::settings;
     bool marked[3];
-    for (int i = 0; i < 3; i++) marked[i] = s.groups[kWhich[i]].chams;
+    for (int i = 0; i < 3; i++) marked[i] = s.groups[kWhich[i]].Model();
     ui::Tabs(kNames, marked, 3, &part);
     visuals::Style& g = s.groups[kWhich[part]];
     bool body = kWhich[part] == visuals::kSelf;
@@ -319,6 +329,7 @@ static void LocalPage() {
         FillRows(g);
     }
     ui::EndCard();
+    OutlineCard(g);
     ui::BeginCard("ALL CHAMS");
     g_visualsDirty |= ui::Slider("Strength", &s.strength, 0.1f, 1, "%.2f");
     WidthRow();
@@ -334,10 +345,13 @@ static void LocalPage() {
 }
 
 static void ChamsPage() {
-    GroupTabs([](const visuals::Style& g) { return g.chams; }, [](visuals::Style& to, const visuals::Style& from) {
+    GroupTabs([](const visuals::Style& g) { return g.Model(); }, [](visuals::Style& to, const visuals::Style& from) {
         to.chams = from.chams;
         to.mode = from.mode;
         to.filled = from.filled;
+        to.outline = from.outline;
+        to.thickness = from.thickness;
+        to.strength = from.strength;
         to.throughWalls = from.throughWalls;
     });
     visuals::Style& g = visuals::settings.groups[g_group];
@@ -350,6 +364,7 @@ static void ChamsPage() {
     g_visualsDirty |= ui::Color("Occluded", g.hidden);
     FillRows(g);
     ui::EndCard();
+    OutlineCard(g);
     AllGroupsCard(true);
     ui::NextColumn();
     PreviewCard(g_group);

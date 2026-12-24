@@ -45,6 +45,9 @@ cbuffer Look : register(b1) {
     float4 Fill[8];   // by group: between the lines of a wireframe. The a is 0 when that stays empty
     float4 More;      // whether the player's arms are shown, seconds, whether there is a layer, the vehicle that the player is in or -1
     float4 Scene;     // width and height of Depth and the layer, how far things are shown, how many are in People
+    float4 Glow[8];   // by group: the outline. The a is 0 without one
+    float4 Spread[8]; // by group: its thickness in pixels, its strength
+    float4 Stage;     // 1 while the shapes for the outline are drawn instead of the chams, the largest thickness
     float4 Pose;      // for the preview in the menu: group, occluded, -, whether the texture is used. z: how strong a tracer is behind something
 };
 StructuredBuffer<float4> People : register(t0);
@@ -165,6 +168,45 @@ float3 Paint(uint group, float3 color, float3 n, float3 dir, float detail) {
     return color * (0.4 + 0.6 * facing) * detail;
 }
 
+// ---- outline: the shapes of all models go into a texture, and each pixel around them looks for the nearest one
+
+Texture2D<float2> Shapes : register(t7);   // x: group + 1
+Texture2D<float2> Nearest : register(t8);  // the nearest shape in the same row. x: how far, y: group + 1
+
+float4 ShapeOf(uint group) { return float4((group + 1) / 255.0, 0, 0, 1); }
+
+float4 RowPS(float4 pos : SV_Position) : SV_Target {
+    int reach = int(ceil(Stage.y));
+    [loop] for (int d = 0; d <= reach; d++) {
+        float found = max(Shapes.Load(int3(pos.x - d, pos.y, 0)).x, Shapes.Load(int3(pos.x + d, pos.y, 0)).x);
+        if (found > 0) return float4(d / 255.0, found, 0, 1);
+    }
+    discard;
+    return 0;
+}
+
+// How the outline looks at a distance from the model, in pixels.
+float4 Outline(uint group, float away) {
+    float x = saturate(1 - away / max(Spread[group].x, 1));
+    float a = 1 - exp(-4 * Spread[group].y * x * x);
+    return float4(lerp(Glow[group].rgb, 1, 0.3 * a * a * x), a);
+}
+
+float4 GlowPS(float4 pos : SV_Position) : SV_Target {
+    int reach = int(ceil(Stage.y));
+    float best = 1e9, group = 0;
+    [loop] for (int y = -reach; y <= reach; y++) {
+        float2 near = Nearest.Load(int3(pos.x, pos.y + y, 0)) * 255;
+        if (near.y < 0.5) continue;
+        float d = near.x * near.x + y * y;
+        if (d < best) { best = d; group = near.y; }
+    }
+    if (best < 0.5 || best > 1e8) discard;  // the model itself, or nothing near
+    float4 color = Outline(uint(group - 0.5), sqrt(best) - 1);
+    if (color.a < 0.004) discard;
+    return color;
+}
+
 bool IsWire(uint group) { return Mode[group].x > 3.5; }
 
 // A wireframe. line is how much of the pixel a line covers.
@@ -273,6 +315,10 @@ float4 ChamsPS(ChamsIn i) : SV_Target {
     if (hit > 1e8 || hit + start < 0) { if (!body) discard; ahead = 0; }
     // Clothes and gear stick out a little, so what is just in front still belongs to the person.
     uint group = Group(i.person);
+    if (Stage.x > 0) {
+        if (!body && (ahead < 0 || (ahead >= 0.3 && Use[group].w == 0))) discard;
+        return ShapeOf(group);
+    }
     if (IsWire(group)) {
         bool seen = body || (ahead >= 0 && ahead < 0.3);
         if (!seen && (ahead < 0 || Use[group].w == 0)) discard;
@@ -342,6 +388,7 @@ float4 PaintModel(float2 uv, int2 at, float3 dir, float unit, float t, uint grou
     float scene = unit / max(Depth.Load(int3(uv * Scene.xy, 0)).r, 1e-7);
     bool seen = group > 5 || scene > t - max(0.08, t * 0.004);  // the arms and the weapon are in front of everything
     if (!seen && Use[group].w == 0) discard;
+    if (Stage.x > 0) return ShapeOf(group);
     if (IsWire(group)) return Wired(group, seen ? Visible[group] : Hidden[group], LinesAt(at, depth, Mode[group].y));
 
     float edge = 0;  // softer at the outline
@@ -678,14 +725,16 @@ float4 PreviewPS(float4 pos : SV_Position) : SV_Target {
 
     // Steps along the ray until it touches the figure, only close to where the figure is.
     float3 to = middle - CameraPosition.xyz;
-    float radius = car ? 2.9 : hands ? 0.85 : 1.15, along = dot(to, dir), miss = length(to - dir * along);
+    float radius = (car ? 2.9 : hands ? 0.85 : 1.15) + 0.1, along = dot(to, dir), miss = length(to - dir * along);
     float t = along - radius;
     bool hit = false;
-    int what = 0;
+    int what = 0, nearWhat = 0;
+    float nearest = 1e9, pixel = PixelAt(uv, dir, along);  // how close the ray gets to the figure
     if (miss < radius)
         [loop] for (int i = 0; i < 70 && t < along + radius && !hit; i++) {
             float d = Shape(CameraPosition.xyz + dir * t, what);
             hit = d < (hands ? 0.0008 : 0.002);
+            if (d < nearest) { nearest = d; nearWhat = what; }
             t += d * 0.9;
         }
 
@@ -724,12 +773,17 @@ float4 PreviewPS(float4 pos : SV_Position) : SV_Target {
             color = lerp(color, saturate(Paint(group, look.rgb, n, dir, detail)), look.a);
         }
     }
+    uint around = hands ? (nearWhat >= 8 ? 7 : 6) : uint(Pose.x);
+    if (!hit && nearest < 1e8 && Glow[around].a > 0 && (!covered || Use[around].w > 0)) {
+        float4 glow = Outline(around, nearest / pixel);
+        color = lerp(color, glow.rgb, glow.a);
+    }
     return float4(color, 1);
 }
 )";
 
 struct Slots { int constants, depth; };
-struct Look { float screen[4], visible[kStyles][4], hidden[kStyles][4], box[kStyles][4], bones[kStyles][4], use[kStyles][4], mode[kStyles][4], fill[kStyles][4], more[4], scene[4], sample[4]; };
+struct Look { float screen[4], visible[kStyles][4], hidden[kStyles][4], box[kStyles][4], bones[kStyles][4], use[kStyles][4], mode[kStyles][4], fill[kStyles][4], more[4], scene[4], glow[kStyles][4], spread[kStyles][4], pass[4], sample[4]; };
 
 // Our copies of what the game's lighting shader read. Deferred contexts can record two at once,
 // for the picture and for a reflection, so each size has its own.
@@ -779,6 +833,14 @@ ID3D11Buffer *g_people, *g_look;
 ID3D11ShaderResourceView* g_peopleView;
 ID3D11VertexShader* g_trailVS;
 ID3D11PixelShader* g_trailPS;
+// For the outline, as large as the picture: the shapes of the models, and what is nearest in each row.
+struct Shapes {
+    UINT width, height;
+    ID3D11Texture2D* textures[2];
+    ID3D11RenderTargetView* targets[2];
+    ID3D11ShaderResourceView* views[2];
+} g_shapes;
+ID3D11PixelShader *g_rowPS, *g_glowPS;
 ID3D11Buffer* g_trails;
 ID3D11ShaderResourceView* g_trailsView;
 ID3D11BlendState* g_blend;
@@ -833,7 +895,8 @@ bool Init(ID3D11Device* device) {
               MakeVS(device, "FullVS", &g_fullVS) && MakePS(device, "VehiclePS", &g_vehiclePS) && MakePS(device, "HandsPS", &g_handsPS) &&
               MakeVS(device, "LineVS", &g_lineVS) && MakePS(device, "LinePS", &g_linePS) &&
               MakeVS(device, "BoxVS", &g_boxVS) && MakePS(device, "BoxPS", &g_boxPS) &&
-              MakeVS(device, "TrailVS", &g_trailVS) && MakePS(device, "TrailPS", &g_trailPS);
+              MakeVS(device, "TrailVS", &g_trailVS) && MakePS(device, "TrailPS", &g_trailPS) &&
+              MakePS(device, "RowPS", &g_rowPS) && MakePS(device, "GlowPS", &g_glowPS);
     D3D11_BUFFER_DESC people = {kRows * kMaxPeople * 16, D3D11_USAGE_DYNAMIC, D3D11_BIND_SHADER_RESOURCE, D3D11_CPU_ACCESS_WRITE,
                                 D3D11_RESOURCE_MISC_BUFFER_STRUCTURED, 16};
     D3D11_BUFFER_DESC trails = people;
@@ -856,6 +919,27 @@ bool Init(ID3D11Device* device) {
          SUCCEEDED(device->CreateDepthStencilState(&depth, &g_noDepth));
     Log(ok ? "Visuals: ready to draw" : "Visuals: could not set up drawing");
     return ok;
+}
+
+void DropShapes() {
+    for (int i = 0; i < 2; i++) { Drop(g_shapes.textures[i]); Drop(g_shapes.targets[i]); Drop(g_shapes.views[i]); }
+    g_shapes = {};
+}
+bool MakeShapes(ID3D11Device* device, UINT width, UINT height) {
+    static bool failed = false;
+    if (g_shapes.width == width && g_shapes.height == height) return true;
+    if (failed) return false;
+    DropShapes();
+    D3D11_TEXTURE2D_DESC td = {width, height, 1, 1, DXGI_FORMAT_R8G8_UNORM, {1, 0}, D3D11_USAGE_DEFAULT, D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE, 0, 0};
+    bool ok = true;
+    for (int i = 0; i < 2; i++)
+        ok = ok && SUCCEEDED(device->CreateTexture2D(&td, nullptr, &g_shapes.textures[i])) && SUCCEEDED(device->CreateRenderTargetView(g_shapes.textures[i], nullptr, &g_shapes.targets[i])) &&
+             SUCCEEDED(device->CreateShaderResourceView(g_shapes.textures[i], nullptr, &g_shapes.views[i]));
+    Log("Visuals: %s the %ux%u pictures for the outline", ok ? "made" : "could not make", width, height);
+    if (!ok) { DropShapes(); failed = true; return false; }
+    g_shapes.width = width;
+    g_shapes.height = height;
+    return true;
 }
 
 void DropLayer() {
@@ -996,7 +1080,7 @@ bool Shown(const entities::Person& p) {
 }
 
 // Whether the player's arms or weapon are to be painted.
-bool Hands() { return settings.model && entities::FirstPerson() && (settings.groups[kArms].chams || settings.groups[kWeapon].chams); }
+bool Hands() { return settings.model && entities::FirstPerson() && (settings.groups[kArms].Model() || settings.groups[kWeapon].Model()); }
 
 template <typename T>
 bool Fill(ID3D11DeviceContext* context, ID3D11Buffer* buffer, const T* data, size_t count) {
@@ -1048,6 +1132,10 @@ Look MakeLook(float width, float height, float line) {
         look.mode[g][0] = float(style.mode);
         look.mode[g][1] = std::min(s.wireWidth * std::max(height / 1080, 1.0f), 7.0f);
         color(look.fill[g], style.fill, style.filled);
+        color(look.glow[g], style.glow, style.outline);
+        look.spread[g][0] = std::min(style.thickness * std::max(height / 1080, 0.5f), 100.0f);
+        look.spread[g][1] = style.strength;
+        if (style.outline) look.pass[1] = std::max(look.pass[1], look.spread[g][0]);
     }
     look.more[1] = float(GetTickCount64() % 1000000) / 1000;
     look.more[3] = -1;
@@ -1158,15 +1246,39 @@ void Draw(IDXGISwapChain* chain, ID3D11DeviceContext* context, const View& view,
         c->VSSetShaderResources(1, 5, resources);
         c->PSSetShaderResources(1, 5, resources);
         // The shaders leave out the groups that do not have it switched on.
-        bool chams = s.Chams(), skeleton = false, boxes = false;
+        bool skeleton = false, boxes = false;
         for (const Style& g : s.groups) {
             skeleton = skeleton || g.skeleton;
             boxes = boxes || g.boxStyle || g.health;
         }
-        if (model && s.groups[kVehicles].chams) Pass(g_fullVS, g_vehiclePS, 1);
-        if (model && Hands()) Pass(g_fullVS, g_handsPS, 1);
-        if (model && chams) Pass(g_modelVS, g_modelPS, count);
-        if (chams) Pass(g_chamsVS, g_chamsPS, count);
+        // The models of the groups that have something on: their chams, or their shapes for the outline.
+        auto models = [&](bool Style::*on) {
+            bool any = false;
+            for (const Style& g : s.groups) any = any || g.*on;
+            if (model && s.groups[kVehicles].*on) Pass(g_fullVS, g_vehiclePS, 1);
+            if (model && Hands() && (s.groups[kArms].*on || s.groups[kWeapon].*on)) Pass(g_fullVS, g_handsPS, 1);
+            if (model && any) Pass(g_modelVS, g_modelPS, count);
+            if (any) Pass(g_chamsVS, g_chamsPS, count);
+        };
+        if (look.pass[1] > 0 && MakeShapes(g_device, td.Width, td.Height)) {
+            Look shapes = look;
+            shapes.pass[0] = 1;
+            for (int g = 0; g < kStyles; g++) shapes.use[g][0] = float(s.groups[g].outline);
+            const float none[4] = {};
+            for (auto* t : g_shapes.targets) c->ClearRenderTargetView(t, none);
+            if (Fill(c, g_look, &shapes, 1)) {
+                c->OMSetRenderTargets(1, &g_shapes.targets[0], nullptr);
+                models(&Style::outline);
+                c->OMSetRenderTargets(1, &g_shapes.targets[1], nullptr);
+                c->PSSetShaderResources(7, 1, &g_shapes.views[0]);
+                Pass(g_fullVS, g_rowPS, 1);
+                c->OMSetRenderTargets(1, &target, nullptr);
+                c->PSSetShaderResources(8, 1, &g_shapes.views[1]);
+                Pass(g_fullVS, g_glowPS, 1);
+            }
+            Fill(c, g_look, &look, 1);
+        }
+        models(&Style::chams);
         if (skeleton) Pass(g_lineVS, g_linePS, count * kLines);
         if (boxes) Pass(g_boxVS, g_boxPS, count);
         if (!trails.empty() && Fill(c, g_trails, trails.data(), trails.size())) {
@@ -1257,6 +1369,7 @@ void DrawSample(ID3D11Device* device, ID3D11DeviceContext* context) {
     const float sample[4] = {float(g_sample.group), g_sample.occluded ? 1.0f : 0.0f, 0, s.model ? 1.0f : 0.0f};
     memcpy(look.sample, sample, sizeof(sample));
     for (auto& m : look.mode) m[1] = s.wireWidth * 2;
+    for (int g = 0; g < kStyles; g++) look.spread[g][0] = s.groups[g].thickness * 2;
     const float black[4] = {0, 0, 0, 1};
     g_deferred->ClearRenderTargetView(g_sample.target, black);
     if (Fill(g_deferred, g_sample.camera, camera, 44) && Begin(g_sample.target, g_sample.camera, Rows({Model(g_sample.group)}), look)) {
@@ -1291,6 +1404,8 @@ void Load(HMODULE self) {
         add("box", c.box);
         add("bones", c.bones);
         add("fill", c.fill);
+        add("glow", c.glow);
+        memcpy(settings.groups[g].glow, c.visible, sizeof(c.glow));
     }
     fade::Add("tracers.mine", settings.tracers.mineColor);
     fade::Add("tracers.others", settings.tracers.othersColor);
@@ -1368,7 +1483,12 @@ void Load(HMODULE self) {
                 c.health = v[5] != 0;
             }
             if (count == 1 && !strcmp(name, "filled")) c.filled = v[0] != 0;
-            float* color = !strcmp(name, "fill") ? c.fill : !strcmp(name, "visible") ? c.visible : !strcmp(name, "hidden") ? c.hidden : !strcmp(name, "box") ? c.box : !strcmp(name, "bones") ? c.bones : nullptr;
+            if (count == 3 && !strcmp(name, "outline")) {
+                c.outline = v[0] != 0;
+                c.thickness = v[1] >= 1 ? std::min(v[1], 30.0f) : 1;
+                c.strength = v[2] >= 0.1f ? std::min(v[2], 5.0f) : 0.1f;
+            }
+            float* color = !strcmp(name, "glow") ? c.glow : !strcmp(name, "fill") ? c.fill : !strcmp(name, "visible") ? c.visible : !strcmp(name, "hidden") ? c.hidden : !strcmp(name, "box") ? c.box : !strcmp(name, "bones") ? c.bones : nullptr;
             if (count == 3 && color) memcpy(color, v, 12);
         }
     }
@@ -1409,6 +1529,8 @@ void Save() {
         color("box", c.box);
         color("bones", c.bones);
         color("fill", c.fill);
+        color("glow", c.glow);
+        fprintf(f, "%s.outline %d %f %f\n", kGroupKeys[g], c.outline, c.thickness, c.strength);
         fprintf(f, "%s.filled %d\n", kGroupKeys[g], c.filled);
     }
     fclose(f);
@@ -1589,8 +1711,8 @@ void Frame(IDXGISwapChain* chain, ID3D11Device* device, ID3D11DeviceContext* con
     entities::SetTracers(usable && tracers.mine, usable && tracers.others, tracers.show + tracers.fade);
     g_stats = {};
     g_stats.parts = int(InterlockedExchange(&g_parts, 0));
-    InterlockedExchange(&g_drawModels, active && settings.Chams() && settings.model);
-    InterlockedExchange(&g_drawVehicles, settings.groups[kVehicles].chams);
+    InterlockedExchange(&g_drawModels, active && settings.Models() && settings.model);
+    InterlockedExchange(&g_drawVehicles, settings.groups[kVehicles].Model());
     InterlockedExchange(&g_drawWeapons, active && Hands());
     LONG wires = 0;
     for (int g = 0; g < kStyles; g++)
@@ -1621,7 +1743,7 @@ void Frame(IDXGISwapChain* chain, ID3D11Device* device, ID3D11DeviceContext* con
     places.clear();
     for (UINT i = 0; settings.model && i < shown; i++) {
         const Style& g = settings.groups[GroupOf(people[i])];
-        if (g.chams && g.throughWalls) places.push_back(entities::PlaceOf(people[i]));
+        if (g.Model() && g.throughWalls) places.push_back(entities::PlaceOf(people[i]));
     }
     entities::KeepDrawn(places);
 
@@ -1631,7 +1753,7 @@ void Frame(IDXGISwapChain* chain, ID3D11Device* device, ID3D11DeviceContext* con
         if (v.srv && frame - v.frame <= 2 && (!best || v.width * v.height > best->width * best->height)) best = &v;
     g_stats.camera = best != nullptr;
     if (best) InterlockedExchange(&g_viewSize, LONG(best->width << 16 | best->height));
-    if (best && (shown || (settings.model && settings.groups[kVehicles].chams) || Hands() || !trails.empty())) Draw(chain, context, *best, people, shown, trails);
+    if (best && (shown || (settings.model && settings.groups[kVehicles].Model()) || Hands() || !trails.empty())) Draw(chain, context, *best, people, shown, trails);
     ReleaseSRWLockExclusive(&g_lock);
 
     AcquireSRWLockExclusive(&g_modelLock);
@@ -1659,6 +1781,8 @@ void Reset() {
     ReleaseSRWLockExclusive(&g_modelLock);
     InterlockedExchange(&g_viewSize, 0);
     DropSample();
+    DropShapes();
+    Drop(g_rowPS); Drop(g_glowPS);
     Drop(g_fullVS); Drop(g_vehiclePS); Drop(g_handsPS); Drop(g_previewPS); Drop(g_modelVS); Drop(g_modelPS);
     Drop(g_chamsVS); Drop(g_lineVS); Drop(g_boxVS); Drop(g_chamsPS); Drop(g_linePS); Drop(g_boxPS);
     Drop(g_people); Drop(g_look); Drop(g_peopleView); Drop(g_trailVS); Drop(g_trailPS); Drop(g_trails); Drop(g_trailsView);

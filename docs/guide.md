@@ -37,6 +37,7 @@ Choose a group at the top: hostiles, friendlies, neutral, animals or vehicles. E
 - **Box**: off, the full box or only its corners.
 - **Mode**: Textured keeps the pattern of the clothes, Flat is one plain color, Metallic looks like polished metal, Prisma is a moving rainbow and Wireframe draws the lines of the model's triangles.
 - **Fill**: only for Wireframe. It paints the areas between the lines with **Fill color**. Without it you see through them. **Wireframe lines** sets the thickness for all groups. Models have many small triangles, so far away the lines run together.
+- **Glowing outline**: a glow around the models, with its own color, thickness and glow strength for each group. It also works without the chams, and it follows **Show through walls**.
 - **Shape**: Game model draws the character's real model a second time into a layer of the trainer. Simple body follows the bones, and is also used when the game did not draw a person's model.
 - **Preview**: a made-up person, wolf or pickup truck with your current settings. **Occluded** puts a wall in front of it. The switch only changes the preview.
 - **Animals** have chams, a box and a health bar, but no skeleton lines. They only work with the game model.

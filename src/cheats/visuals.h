@@ -16,7 +16,11 @@ struct Style {
     int mode = kTextured, boxStyle = kNoBox;
     float fill[3] = {0.05f, 0.15f, 0.35f};  // between the lines of a wireframe
     bool filled = false;                    // without it, one sees through between the lines
-    bool Any() const { return chams || skeleton || health || boxStyle; }
+    float glow[3] = {1, 1, 1};              // the outline, set to the color of the chams at first
+    bool outline = false;
+    float thickness = 8, strength = 1;      // of the outline: pixels at a height of 1080, and how bright it is
+    bool Any() const { return Model() || skeleton || health || boxStyle; }
+    bool Model() const { return chams || outline; }  // whether something is done with the model
     bool Wires() const { return chams && mode == kWireframe; }
 };
 
@@ -55,7 +59,7 @@ struct Settings {
         {{0.25f, 0.85f, 1.0f}, {0.25f, 0.85f, 1.0f}, {1, 1, 1}, {1, 1, 1}},
         {{0.85f, 0.35f, 1.0f}, {0.85f, 0.35f, 1.0f}, {1, 1, 1}, {1, 1, 1}}};
     bool Any() const { for (const Style& g : groups) if (g.Any()) return true; return false; }
-    bool Chams() const { for (const Style& g : groups) if (g.chams) return true; return false; }
+    bool Models() const { for (const Style& g : groups) if (g.Model()) return true; return false; }
 };
 extern Settings settings;
 
