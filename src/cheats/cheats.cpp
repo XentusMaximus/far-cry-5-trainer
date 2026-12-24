@@ -1,5 +1,6 @@
 #include "cheats.h"
 #include "aim.h"
+#include "classics.h"
 #include "spin.h"
 #include "view.h"
 #include "weapons.h"
@@ -19,11 +20,14 @@ static bool g_suspended;
 static const struct { const char* key; bool Settings::*value; } kKeys[] = {
     {"god", &Settings::god}, {"ammo", &Settings::ammo}, {"nospread", &Settings::noSpread}, {"norecoil", &Settings::noRecoil},
     {"nooverheat", &Settings::noHeat}, {"throwables", &Settings::throwables}, {"rapidfire", &Settings::rapid}, {"nobob", &Settings::noBob},
+    {"stamina", &Settings::stamina}, {"oxygen", &Settings::oxygen}, {"buffs", &Settings::buffs}, {"stealth", &Settings::stealth}, {"jam", &Settings::jam}, {"fishingline", &Settings::line},
+    {"money", &Settings::money}, {"perks", &Settings::perks}, {"components", &Settings::components}, {"homeopathics", &Settings::potions}, {"crafting", &Settings::crafting}, {"shop", &Settings::shop},
+    {"speed", &Settings::fast}, {"slowmotion", &Settings::slow},
     {"fov", &Settings::fov}, {"viewmodel", &Settings::hands}, {"third", &Settings::third},
     {"aim.magic", &Settings::aimMagic}, {"aim.visible", &Settings::aimVisible}, {"aim.enemies", &Settings::aimEnemies}, {"aim.friendlies", &Settings::aimFriendlies}, {"aim.animals", &Settings::aimAnimals},
     {"pitch.middle", &Settings::pitchMiddle}, {"watermark", &Settings::watermark}};
 static const struct { const char* key; float Settings::*value; } kNumbers[] = {
-    {"rapidfire.speed", &Settings::rapidSpeed},
+    {"rapidfire.speed", &Settings::rapidSpeed}, {"speed.times", &Settings::fastSpeed}, {"slowmotion.times", &Settings::slowSpeed},
     {"fov.degrees", &Settings::degrees}, {"viewmodel.degrees", &Settings::handsDegrees},
     {"viewmodel.right", &Settings::right}, {"viewmodel.forward", &Settings::forward}, {"viewmodel.up", &Settings::up},
     {"third.back", &Settings::thirdBack}, {"third.right", &Settings::thirdRight}, {"third.up", &Settings::thirdUp}, {"third.key", &Settings::thirdKey},
@@ -68,8 +72,12 @@ void Apply() {
     entities::Cheats c;
     if (!g_suspended) c = {settings.god, settings.ammo, settings.noSpread, settings.noRecoil, settings.noHeat, settings.throwables, settings.noBob, settings.rapid ? settings.rapidSpeed : 1};
     entities::SetCheats(c);
-    entities::View v;
     const Settings& s = settings;
+    entities::Classics classics;
+    if (!g_suspended) classics = {s.stamina, s.oxygen, s.buffs, s.stealth, s.jam, s.line, s.money, s.perks, s.components, s.potions, s.crafting, s.shop,
+                                  s.fast ? s.fastSpeed : 1, s.slow ? s.slowSpeed : 1};
+    entities::SetClassics(classics);
+    entities::View v;
     auto fov = [](float degrees) { return degrees < 20 ? 20 : degrees > 150 ? 150 : degrees; };
     if (!g_suspended) v = {s.fov && s.degrees > 0, fov(s.degrees), s.hands && s.handsDegrees > 0, fov(s.handsDegrees), {s.right / 100, s.forward / 100, s.up / 100},
                              s.third, s.thirdBack, s.thirdRight, s.thirdUp};

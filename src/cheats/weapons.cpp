@@ -20,7 +20,6 @@ ShootFn g_shoot[2];
 FlameFn g_flame;
 RemoveItemFn g_removeItem;
 
-using FindItemFn = Object* (*)(Object* inventory, uint64_t item);
 using CoolDownFn = void (*)(Object* heat);
 using FireRateFn = float (*)(Object* weapon);
 
@@ -130,6 +129,11 @@ void SpeedUp(Object* weapon) {
 
 template <int N>
 void Shoot(Object* weapon, Object* pawn) {
+    if (g_jam) {
+        Object* handle = nullptr;
+        auto who = [&] { handle = At<Object*>(pawn, 8); };
+        if (Guarded(who) && Jammed(handle)) return;
+    }
     ShotChanges changes;
     bool players = false;
     if ((g_ammo || g_noSpread || g_noRecoil || g_noHeat || g_noBob) && g_weaponsWork) {
@@ -156,6 +160,11 @@ void Shoot(Object* weapon, Object* pawn) {
 constexpr ShootFn kShootDetours[2] = {Shoot<0>, Shoot<1>};
 
 void Flame(Object* strategy, float seconds) {
+    if (g_jam) {
+        Object* handle = nullptr;
+        auto who = [&] { if (Object* w = At<Object*>(strategy, 0x50)) handle = At<Object*>(w, 0x70); };
+        if (Guarded(who) && Jammed(handle)) return;
+    }
     Object* weapon = nullptr;
     int clip = 0;
     if (g_ammo && g_weaponsWork) {
@@ -213,6 +222,7 @@ void LogTaken(Object* inventory, Object* found, uint64_t item, int amount, int r
 }
 
 int RemoveItem(Object* inventory, uint64_t item, int amount, int reason) {
+    if (amount > 0 && StaysInBag(inventory, item, reason)) return amount;
     if (g_ammo && reason == kUsedByWeapon) {
         bool players = false;
         auto look = [&] { players = IsPlayersHandle(At<Object*>(inventory, 8)); };

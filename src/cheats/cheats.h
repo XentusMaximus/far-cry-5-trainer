@@ -7,6 +7,11 @@ namespace cheats {
 struct Settings {
     bool god = false, ammo = false, noSpread = false, noRecoil = false, noHeat = false, throwables = false, rapid = false, noBob = false;
     float rapidSpeed = 3;  // how many times as fast
+    // The usual ones of a trainer, see entities::Classics.
+    bool stamina = false, oxygen = false, buffs = false, stealth = false, jam = false, line = false;
+    bool money = false, perks = false, components = false, potions = false, crafting = false, shop = false;
+    bool fast = false, slow = false;
+    float fastSpeed = 2, slowSpeed = 0.4f;  // how many times as fast the player and the game are
     bool watermark = true;  // name, frames per second and time in the corner of the screen
     // The field of view, and the hands with the weapon: degrees, and centimeters to the right, forward and up.
     bool fov = false, hands = false;
@@ -24,7 +29,8 @@ struct Settings {
     float lookMode = 0, lookAngle = 0, lookSpeed = 1, lookWidth = 120;  // the head up and down. pitch above is the whole body
     bool Spins() const { return yawMode != 0 || lookMode != 0 || pitchMode != 0; }
     bool Aims() const { return aimMode != 0 || aimMagic; }
-    bool Any() const { return god || ammo || noSpread || noRecoil || noHeat || throwables || rapid || noBob; }
+    bool Any() const { return god || ammo || noSpread || noRecoil || noHeat || throwables || rapid || noBob || stamina || oxygen || buffs || stealth || fast || jam; }
+    bool AnyItem() const { return money || perks || components || potions || crafting || shop || slow || line; }
 };
 extern Settings settings;
 

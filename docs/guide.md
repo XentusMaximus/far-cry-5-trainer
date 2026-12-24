@@ -117,7 +117,7 @@ It works in first person. Other cameras, such as in cutscenes, are left alone.
 
 ## Cheats
 
-The **Player** page has god mode, infinite ammo, no spread, no recoil, no camera bob, no overheat, infinite throwables and rapid fire. They only change things for you. The settings are saved in `cheats.ini`.
+The **Player** page has the cheats for your body, your weapons and your enemies, and the **Items** page the ones for money, crafting, time and fishing. The settings are saved in `cheats.ini`.
 
 - **God mode** uses the game's own switch. It covers damage, falls and dying. Switch it off if a story scene that needs you to go down does not continue.
 - **Infinite ammo**: a shot takes nothing from the clip. Reloading a clip that is already part empty still takes ammo from your bag.
@@ -127,6 +127,21 @@ The **Player** page has god mode, infinite ammo, no spread, no recoil, no camera
 - **No overheat** keeps weapons that get hot, such as mounted guns, cold.
 - **Infinite throwables**: grenades, molotovs, bait and the like are not used up. You need at least one. Thrown shovels and other melee weapons are still gone.
 - **Rapid fire** makes the weapon in your hands fire 1.5 to 5 times as fast, at most 3000 shots a minute. Semi-automatic weapons still need a click for each shot, and weapons that wait for their animation, such as pump or bolt-action ones, keep their pace.
+- **Infinite stamina** and **infinite oxygen**: both stay full.
+- **Infinite buff duration**: a homeopathic keeps working at the time that was left when you switched this on. When you switch it off, the time it worked longer is taken back, and what should be over ends.
+- **Super speed**: you walk and sprint 1.1 to 5 times as fast.
+- **Stealth mode**: the senses of people and animals pass over you. Who already fights you can need a moment to forget you.
+- **Jam enemies' weapons**: hostile people aim at you, but no shot comes out. They can still throw things and hit you.
+- **Infinite money**: when you have less than 50,000 dollars, your purse is filled to 99,999. Silver bars are not touched.
+- **Infinite perk points**: you always have at least 99.
+- **Unlock all shop items**: what waits for quests, outposts, finds, perks or the resistance level is for sale. Paid add-ons, Ubisoft Club and online items stay locked. Switching it off locks what you have not bought again.
+- **No crafting requirement**: you can craft without the ingredients. The game may still show them as missing.
+- **Infinite components** and **infinite homeopathics**: they are not used up. You need them once.
+- **Slow motion**: the whole game runs at 0.1 to 0.9 of its speed.
+- **Add 30 seconds to the countdown**: for every countdown that runs at that moment.
+- **Line won't break**: the fishing line stays whole.
+
+Money, perk points and what you buy or craft are saved in your save game. Copy the save game first if you want to go back.
 
 ## If something does not work
 

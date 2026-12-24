@@ -43,6 +43,7 @@ Without the script: `cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release`, t
 - `weapons`: god mode, ammo, spread, recoil, heat, throwables and rapid fire
 - `view`: field of view, the weapon's place and third person
 - `bob.cpp`, `steady.h`: no camera bob
+- `classics`: stamina, oxygen, speed, stealth, slow motion, jammed weapons, countdowns, money, perks, crafting, the shop and fishing. Each part ends by itself when something is not as expected
 - `spin`: the spinbot
 - `tracers`: follows bullets for tracers and hitmarkers
 - `throws`: works out where a throw will land, and follows what is thrown

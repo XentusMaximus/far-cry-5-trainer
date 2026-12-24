@@ -1,6 +1,7 @@
 // Stands in for the files that read and change the game (INGAME in CMakeLists.txt): three people, an animal and a vehicle that stand still in front of the
 // test camera. The stand-in for the game (dx11_app) puts a wall in front of the second one.
 #include "cheats/aim.h"
+#include "cheats/classics.h"
 #include "cheats/spin.h"
 #include "cheats/throws.h"
 #include "cheats/tracers.h"
@@ -17,6 +18,9 @@ void SetWanted(bool wanted) { g_wanted = wanted; }
 void Poll() {}
 void KeepDrawn(const std::vector<Place>&) {}
 void SetCheats(const Cheats& c) { if (c.god || c.ammo || c.noSpread || c.noRecoil || c.noHeat || c.throwables || c.noBob || c.fireSpeed != 1) g_wanted = true; }
+void SetClassics(const Classics& c) { if (c.stamina || c.money || c.time != 1 || c.speed != 1) g_wanted = true; }
+void AddTime(int) {}
+bool ClassicsWork() { return true; }
 static bool g_third;
 void SetView(const View& v) { g_third = v.third; }
 bool ThirdWorks() { return true; }

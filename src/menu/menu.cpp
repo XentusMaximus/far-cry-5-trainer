@@ -2,6 +2,7 @@
 #include "game/capture.h"
 #include "cheats/aim.h"
 #include "cheats/cheats.h"
+#include "cheats/classics.h"
 #include "cheats/spin.h"
 #include "cheats/throws.h"
 #include "cheats/tracers.h"
@@ -572,31 +573,45 @@ static void FunPage() {
     }
 }
 
+// Only shown while one of the page's switches is on.
+static void CheatsStatus(const char* broken) {
+    ui::BeginCard("STATUS");
+    entities::State state = entities::Status();
+    if (state == entities::State::kWrongVersion)
+        ImGui::TextWrapped("This version of the game is different from the one IceWare knows, so these do nothing.");
+    else if (state == entities::State::kStopped)
+        ImGui::TextWrapped("Something in the game was not as expected, so these are off until the next start. Details are in FarCry5Trainer.log.");
+    else if (state != entities::State::kRunning)
+        ui::Hint("Starting...");
+    else if (broken)
+        ImGui::TextWrapped("%s", broken);
+    else
+        ui::Hint("Ready");
+    ui::EndCard();
+}
+
+static const char* ClassicsBroken() {
+    return entities::ClassicsWork() ? nullptr : "One of these did not find what it needs in the game and is left alone. FarCry5Trainer.log says which.";
+}
+
 static void PlayerPage() {
     cheats::Settings& s = cheats::settings;
     bool changed = false;
     ui::BeginCards();
-    ui::BeginCard("HEALTH");
+    ui::BeginCard("BODY");
     changed |= ui::Switch("God mode", &s.god);
+    changed |= ui::Switch("Infinite stamina", &s.stamina);
+    changed |= ui::Switch("Infinite oxygen", &s.oxygen);
+    changed |= ui::Switch("Infinite buff duration", &s.buffs);
+    changed |= ui::Switch("Super speed", &s.fast);
+    if (s.fast) changed |= ui::Slider("Speed", &s.fastSpeed, 1.1f, 5, "%.1fx");
     ui::EndCard();
-    ui::BeginCard("CAMERA");
-    changed |= ui::Switch("No camera bob", &s.noBob);
+    ui::BeginCard("ENEMIES");
+    changed |= ui::Switch("Stealth mode", &s.stealth);
+    changed |= ui::Switch("Jam enemies' weapons", &s.jam);
+    ui::Hint("With stealth mode nobody notices you.");
     ui::EndCard();
-    if (s.Any()) {
-        ui::BeginCard("STATUS");
-        entities::State state = entities::Status();
-        if (state == entities::State::kWrongVersion)
-            ImGui::TextWrapped("This version of the game is different from the one IceWare knows, so these do nothing.");
-        else if (state == entities::State::kStopped)
-            ImGui::TextWrapped("Something in the game was not as expected, so these are off until the next start. Details are in FarCry5Trainer.log.");
-        else if (state != entities::State::kRunning)
-            ui::Hint("Starting...");
-        else if (!entities::WeaponsWork())
-            ImGui::TextWrapped("The game's weapons are not built as expected, so only god mode works.");
-        else
-            ui::Hint("Ready");
-        ui::EndCard();
-    }
+    if (s.Any()) CheatsStatus(entities::WeaponsWork() ? ClassicsBroken() : "The game's weapons are not built as expected, so those cheats are left alone.");
     ui::NextColumn();
     ui::BeginCard("WEAPONS");
     changed |= ui::Switch("Infinite ammo", &s.ammo);
@@ -605,7 +620,45 @@ static void PlayerPage() {
     changed |= ui::Switch("No overheat", &s.noHeat);
     changed |= ui::Switch("Infinite throwables", &s.throwables);
     changed |= ui::Switch("Rapid fire", &s.rapid);
-    if (s.rapid) changed |= ui::Slider("Speed", &s.rapidSpeed, 1.5f, 5, "%.1fx");
+    if (s.rapid) changed |= ui::Slider("Rate", &s.rapidSpeed, 1.5f, 5, "%.1fx");
+    ui::Hint("With infinite ammo you never reload.");
+    ui::EndCard();
+    ui::BeginCard("CAMERA");
+    changed |= ui::Switch("No camera bob", &s.noBob);
+    ui::EndCard();
+    ui::EndCards();
+    if (changed) {
+        cheats::Apply();
+        g_cheatsDirty = true;
+    }
+}
+
+static void ItemsPage() {
+    cheats::Settings& s = cheats::settings;
+    bool changed = false;
+    ui::BeginCards();
+    ui::BeginCard("MONEY AND PERKS");
+    changed |= ui::Switch("Infinite money", &s.money);
+    changed |= ui::Switch("Infinite perk points", &s.perks);
+    changed |= ui::Switch("Unlock all shop items", &s.shop);
+    ui::Hint("These end up in your save game. Silver bars, add-ons and Ubisoft Club items are not touched.");
+    ui::EndCard();
+    ui::BeginCard("CRAFTING");
+    changed |= ui::Switch("No crafting requirement", &s.crafting);
+    changed |= ui::Switch("Infinite components", &s.components);
+    changed |= ui::Switch("Infinite homeopathics", &s.potions);
+    ui::Hint("Infinite means that they are not used up. You need one of each first, except with no crafting requirement.");
+    ui::EndCard();
+    if (s.AnyItem()) CheatsStatus(ClassicsBroken());
+    ui::NextColumn();
+    ui::BeginCard("TIME");
+    changed |= ui::Switch("Slow motion", &s.slow);
+    if (s.slow) changed |= ui::Slider("Speed", &s.slowSpeed, 0.1f, 0.9f, "%.2fx");
+    if (ui::Button("Add 30 seconds to the countdown", true, -1)) entities::AddTime(30);
+    ui::Hint("For missions against the clock. Press it while the countdown runs.");
+    ui::EndCard();
+    ui::BeginCard("FISHING");
+    changed |= ui::Switch("Line won't break", &s.line);
     ui::EndCard();
     ui::EndCards();
     if (changed) {
@@ -742,6 +795,7 @@ void DrawMenu() {
         {nullptr, "View", ui::kEye, ViewPage},
         {"Cheats", "Aim", ui::kCross, AimPage},
         {nullptr, "Player", ui::kShield, PlayerPage},
+        {nullptr, "Items", ui::kBag, ItemsPage},
         {nullptr, "Fun", ui::kSpin, FunPage},
     };
     static int current = 0;
@@ -750,7 +804,7 @@ void DrawMenu() {
     g_previewGroup = -1;
 
     ImVec2 screen = ImGui::GetIO().DisplaySize;
-    ImVec2 window(std::min(Px(780), screen.x), std::min(Px(690), screen.y));
+    ImVec2 window(std::min(Px(780), screen.x), std::min(Px(732), screen.y));
     ImGui::SetNextWindowPos(ImVec2(std::min(Px(60), (screen.x - window.x) / 2), std::min(Px(60), (screen.y - window.y) / 2)), ImGuiCond_FirstUseEver);
     ImGui::SetNextWindowSize(window);
     if (ImGui::Begin("IceWare", nullptr, ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse)) {

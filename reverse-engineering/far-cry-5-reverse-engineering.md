@@ -135,7 +135,8 @@ The test for hidden objects is called through the pointer at `0x4F71640`, which 
 
 | Address | Meaning |
 |---|---|
-| `0x5060728` | the game. `[[[0x5060728] + 0x40] + 0x90]` holds the rules: `+0x4C` god mode (1 = on, 2 also exists), `+0x54` the scripts' switch for unlimited ammo (from code, not used) |
+| `0x5060728` | the game. `[[[0x5060728] + 0x40] + 0x90]` holds the rules: `+0x4C` god mode (1 = on, 2 also exists), `+0x54` the scripts' switch for unlimited ammo (from code, not used), `+0x60` the AI does not notice the player |
+| `0x4EB59F8` | the clock, see section 10a |
 | `0x4F7E828` | the physics world, for rays |
 | `0x4CB9E70` | the handle of nobody |
 
@@ -298,7 +299,28 @@ Items have several tables. The one listed in `classes.csv` is at `+8` of the obj
 
 The game's scripts are Lua. `0x3303D0` pushes a function and `0x308BC0` stores it under a name, which gave the list in `script-functions.csv`. Each takes the Lua state. **This is the quickest way to find something new**: look for a script function that does nearly what is wanted, and see what it calls. God mode (`EnableGodMode`) and the look angles (`SetPlayerLookAnglesFromAngles`) were found like this.
 
-Not looked at yet, but promising: `SetTimeOfDay`, `SetTimeScale`, `SetPlayerMoney`, `AddPlayerMoney`, `TeleportEntity`, `BeginTimedSlowMotion`.
+Not looked at yet, but promising: `SetTimeOfDay`, `SetTimeScale`, `SetPlayerMoney`, `AddPlayerMoney`, `TeleportEntity`, `BeginTimedSlowMotion`. `SetSlowMotion` is used, see below.
+
+## 10a. Needs, items, time and the shop
+
+Read from the code and tested with the game's own functions on made-up objects. **Confirmed in the running game:** speed and the time of homeopathics. **Ran in the game without an error, by the log:** stealth and holding back enemies' shots. The rest was not seen in a log yet.
+
+- **Stamina, oxygen:** `CFCXCountersComponentPlayer` (getter `0xFD44C0`, table `0x42E0490`): `+0x428` stamina, `+0x468` oxygen, `+0x470` oxygen of the mask. Each is a pointer to a value with `+0x18` now and `+0x1C` most. `+0x460` exhausted.
+- **The player in the campaign** has (seen in the game) the class `CFCXCountersComponentPlayerMP` (table `0x42E3828`), made from that one. A hook in the first table alone never ran in the game. **For each class whose method is hooked, look for classes made from it**: their table can have its own version that calls the first one directly.
+- **Speed:** method 141 (`0x11A3190`, for the second class `0x11A3370`) works out the speeds anew in each update, in the pawn's state: `+0x94` factor for walking, `+0xDB0` and `+0xDB4` sprinting (meters per second, 7.5 without changes). To change them, multiply after each call.
+- **Perks and buffs** go through a table of numbered stats: `0x1426100(pawn + 0x18, stat, base, invert)`. Known: 17 walking, 18 sprinting, 43 breathing under water, 65 stamina drain, 66 duration of homeopathics, 94 oxygen drain.
+- **Stealth:** in the rules (section 5) `+0x60` other than 0 makes the senses of the AI pass over the player, `+0x64` probably the companions. Read by `0x181D020`.
+- **Senses:** `CSensorySystem` has table `0x46092A0`. A byte at `[[sensory + 0x210]] + 0x614` makes one AI blind (script function SetIsBlind).
+- **Time:** `[0x4EB59F8] + 0x70` is how fast the game runs, a double, 1 = normal. Written by SetSlowMotion and by the game itself.
+- **Inventory** (table `0x447D7E8`): methods 42 add, 46 remove, 53 set the number, 54 get the number, 56 how many more fit, 145 whether a recipe can be crafted (ingredients at recipe `+0x90`, 0x18 bytes each, product at `+0x58`). Removing with reason 12 is crafting, 18 selling.
+- **Money** is an item, its number is at `[0x5059F48] + 0x28A8`.
+- **Homeopathics:** `CInventoryItemPotion` (second table `0x447C530` at `+8`): `+0x4C` how many, `+0x60` works now, `+0x64` seconds left, run down by `0x1F69180`. At 0 that calls `0x1F62300(item, 0, 1)`, which also takes the effect away. So an effect is ended early by writing a very small number of seconds, not 0: with 0 the update does nothing and the effect stays.
+- **Perk points:** `CFCXPlayerAbilitiesComponent` (getter `0xFD50F0`, table `0x43E3CA8`): `+0xE8` to spend, `+0xEC` earned, `+0xF0` spent. `0x1A62CD0` adds some.
+- **Fishing:** the slot `0x44B3EC0` holds the update of the state. The state starts at `self - *(int*)(self - 4) - 0x438`: `+0x27C` how whole the line is, `+0x3D4` for how long it has been at 0.
+- **Countdowns with a name:** a tree at `[0x4FAE588] + 0x50`, sorted like the one for items. A timer has `+0x40` seconds and `+0x48` flags (1 runs, 2 counts up). `0xD7DAE0(timer, seconds, false)` sets it.
+- **Countdowns of activities:** method 26 of `0x464D558` is called for each running activity. Its objectives are at `[+0x68]` (`+8` list, `+0x14` number), each with a timer at `+0x58`. `0x2E18870(timer, seconds)` adds to its limit.
+- **Shop:** `[0x4FD27B8] + 0x60` is the list (`+0x20` entries of a number and a pointer, `+0x2C` count). The state of each number is in a map at `0x507AA10`, read with `0xDE24D0(map, &number)`: 0 locked, 1 for sale, 3 owned. Reasons for a lock, in the item: `+0x220` found, `+0x221` quests, `+0x248` resistance level, `+0x2F0` outposts, `+0x388` perks; `+0x3C0` online, `+0x3C1` Ubisoft Club, `+0x3C8` and `+0x3C9` add-ons.
+- The script functions SetCraftingFulfill, SetCraftingUnlockAll, SetShopItemsUnlockAll and GiveSkillPoints do nothing in this build.
 
 ## 11. Rendering
 
@@ -364,6 +386,7 @@ This is how the chams, the wireframe and the outline get the exact shape of a mo
 
 - How thrown things bounce and roll is not worked out, so the prediction ends at the first hit.
 - Which class moves things thrown by others was not seen.
+- Whether opened shop items stay open in a save game, and which countdowns on the screen are activities and which have names, was not tried.
 
 ## 13. How to continue
 

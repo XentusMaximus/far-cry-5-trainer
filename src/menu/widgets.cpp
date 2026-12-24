@@ -110,6 +110,11 @@ void DrawIcon(ImDrawList* d, Icon icon, ImVec2 c, ImU32 color) {
         d->PathStroke(color, ImDrawFlags_Closed, line);
         for (int i = -1; i < 2; i++) d->AddLine(c + ImVec2(-1.5f * u, i * 3 * u), c + ImVec2((i ? -5.5f : -8) * u, i * 3 * u), color, line);
         break;
+    case kBag:
+        d->AddRect(c + ImVec2(-6 * u, -2.5f * u), c + ImVec2(6 * u, 6.5f * u), color, 2 * u, 0, line);
+        d->PathArcTo(c + ImVec2(0, -2.5f * u), 3.2f * u, -IM_PI, 0);
+        d->PathStroke(color, 0, line);
+        break;
     case kSpin:  // two arrows that go around
         for (int i = 0; i < 2; i++) {
             float side = i ? -1.0f : 1.0f, start = i * IM_PI + 0.35f;

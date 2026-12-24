@@ -184,4 +184,50 @@ constexpr int kHeldItems = 0xA8, kItemDescriptor = 0x28, kDescriptorData = 0x48,
 constexpr Function kTranslate = {0x2fa1eb0, {0x40, 0x53, 0x48, 0x83, 0xec, 0x30, 0x48, 0x8b}};
 constexpr uint32_t kTexts = 0x4fafd08;  // a pointer that kTranslate reads
 
+// The player's needs: CFCXCountersComponentPlayer. Its method for the speed is called in each update and works out how fast
+// the player walks (a factor) and sprints (two speeds, tired or not) in the pawn's state. The second table is of
+// CFCXCountersComponentPlayerMP, made from the first class, whose method calls the first one without its table.
+constexpr Function kPlayerCountersClass = {0xfd44c0, {0xe9, 0xbb, 0xc4, 0x74, 0x08, 0xcc, 0xcc, 0xcc}};
+constexpr Method kSpeed[] = {{0x42e0490, 0x11a3190}, {0x42e3828, 0x11a3370}};
+constexpr int kSpeedIndex = 141, kSpeeds[] = {0x94, 0xDB0, 0xDB4};
+constexpr int kStamina = 0x428, kOxygen = 0x468, kOxygenMask = 0x470;  // pointers to values with:
+constexpr int kAttributeValue = 0x18, kAttributeMost = 0x1C;
+// In the rules beside god mode: other than 0 when the senses of the AI pass over the player. Read by 0x181d020.
+constexpr int kPlayerIgnored = 0x60;
+// The game's clock, and how fast it goes as a double. The scripts' function SetSlowMotion writes it.
+constexpr uint32_t kClock = 0x4eb59f8;
+constexpr int kTimeScale = 0x70;
+// The state for fishing: a table of a base class inside of it, how whole the line is and for how long it has been at 0.
+constexpr Method kFishing = {0x44b3ec0, 0x211b044};
+constexpr int kFishingBase = 0x438, kLineHealth = 0x27C, kLineBreaks = 0x3D4;
+// Countdowns. Activities have objectives that can have one, and a method that is called while they run. The others
+// have a name and are kept in a tree like the one for items.
+constexpr Method kActivity = {0x464d558, 0x2e0b9a0};
+constexpr int kActivityIndex = 26, kActivityState = 0x34, kActivityRuns = 0x20, kObjectives = 0x68, kObjectiveTimer = 0x58;
+constexpr int kTimerLimit = 0x1C;
+constexpr Function kAddToLimit = {0x2e18870, {0x40, 0x53, 0x48, 0x83, 0xec, 0x40, 0x48, 0x8b}};
+constexpr uint32_t kNamedTimers = 0x4fae588;
+constexpr int kTimerTree = 0x50, kTimerSeconds = 0x40, kTimerFlags = 0x48;  // flags: 1 runs, 2 counts up
+constexpr Function kSetTimer = {0xd7dae0, {0xe9, 0xdb, 0x26, 0xcb, 0x07, 0xcc, 0xcc, 0xcc}};
+// Items: how many there are, how many more fit, and whether something can be crafted.
+constexpr Method kQuantity = {0x447d7e8, 0x1f42630}, kSetQuantity = {0x447d7e8, 0x1f63cd0}, kRoom = {0x447d7e8, 0x1f42770}, kCanCraft = {0x447d7e8, 0x1f2ce90};
+constexpr int kSetQuantityIndex = 53, kQuantityIndex = 54, kRoomIndex = 56, kCanCraftIndex = 145;
+constexpr int kProduct = 0x58;                        // in a recipe
+constexpr int kCrafted = 12, kSold = 18;              // reasons of kRemoveItem
+constexpr uint32_t kSpecialItems = 0x5059f48;
+constexpr int kMoneyItem = 0x28A8;
+constexpr int kEnoughMoney = 50000, kFullPurse = 99999;
+constexpr uint32_t kPotionItem = 0x447c530;           // second table of CInventoryItemPotion, a homeopathic
+constexpr int kPotionActive = 0x60, kPotionSeconds = 0x64;
+constexpr Function kAbilitiesClass = {0xfd50f0, {0xe9, 0x8b, 0x22, 0x75, 0x08, 0xcc, 0xcc, 0xcc}};
+constexpr uint32_t kAbilitiesTable = 0x43e3ca8;       // CFCXPlayerAbilitiesComponent
+constexpr int kPerkPoints = 0xE8, kEnoughPerks = 99;
+// The shop: a list of things, why each can be locked, and a state for each number: 0 locked, 1 for sale, 3 owned.
+constexpr uint32_t kShop = 0x4fd27b8, kShopStates = 0x507aa10;
+constexpr int kShopList = 0x58;
+constexpr Function kShopState = {0xde24d0, {0xe9, 0x5b, 0xb2, 0xe2, 0x07, 0xcc, 0xcc, 0xcc}};
+constexpr int kProgressLocks[] = {0x220, 0x221, 0x248, 0x2F0, 0x388};  // found, quests, resistance level, outposts, perks
+constexpr int kPaidLocks[] = {0x3C0, 0x3C1, 0x3C9};                    // online, Ubisoft Club, a paid add-on
+constexpr int kDlcFlag = 0x3C8, kDlcNumber = 0x3C4;
+
 }  // namespace entities

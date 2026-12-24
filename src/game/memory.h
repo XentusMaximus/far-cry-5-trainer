@@ -46,18 +46,19 @@ extern DWORD g_guard;  // TLS slot
 template <typename Call>
 __attribute__((noinline)) bool Guarded(Call& call) {
     void* buffer[5];
+    void* volatile outer = TlsGetValue(g_guard);  // game code that was called inside of one can come back to us
     if (__builtin_setjmp(buffer)) {
-        TlsSetValue(g_guard, nullptr);
+        TlsSetValue(g_guard, outer);
         return false;
     }
     TlsSetValue(g_guard, buffer);
     call();
-    TlsSetValue(g_guard, nullptr);
+    TlsSetValue(g_guard, outer);
     return true;
 }
 #endif
 void StartGuard();
-bool IsGuarded();  // whether this thread is inside Guarded, which can't be used in itself
+bool IsGuarded();  // whether this thread is inside Guarded
 
 // Finds a function. False when its first bytes are not the expected ones.
 template <typename Fn>

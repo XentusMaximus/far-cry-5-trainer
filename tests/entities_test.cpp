@@ -8,6 +8,7 @@
 #include "../src/game/names.cpp"
 #include "../src/cheats/aim.cpp"
 #include "../src/cheats/bob.cpp"
+#include "../src/cheats/classics.cpp"
 #include "../src/cheats/spin.cpp"
 #include "../src/cheats/throws.cpp"
 #include "../src/cheats/tracers.cpp"
@@ -245,6 +246,215 @@ static void TestCheats(uint8_t* base, Fake& player, Fake& enemy) {
     Shoot<0>(weapon, player.pawn);
     CHECK(!g_weaponsWork && g_removed == 99);
     SetCheats({});
+}
+
+static uint8_t *g_bagType, *g_abilitiesType, *g_speedState;
+static int g_dollars, g_roomLeft, g_took;
+static void TestClassics(uint8_t* base, Fake& player, Fake& enemy) {
+    InstallClassics();
+    CHECK(ClassicsWork() && g_classicsReady);
+    CHECK(At<void*>(base + kSpeed[0].table, kSpeedIndex * 8) == reinterpret_cast<void*>(&UpdateSpeed<0>) && At<void*>(base + kSpeed[1].table, kSpeedIndex * 8) == reinterpret_cast<void*>(&UpdateSpeed<1>) && At<void*>(base + kActivity.table, kActivityIndex * 8) == reinterpret_cast<void*>(&Activity));
+    CHECK(!strcmp(At<char*>(g_playerCountersClass(), 0), "CFCXCountersComponentPlayer") && !strcmp(At<char*>(g_abilitiesClass(), 0), "CFCXPlayerAbilitiesComponent"));
+    auto done = [&] { SetClassics({}); UpdateClassics(player.pawn); };
+
+    // Speed: the game's result, made larger. Stamina and oxygen are full before the game looks at them.
+    uint8_t *counters = New(0x1000), *stamina = New(64), *oxygen = New(64), *mask = New(64), *state = New(0x1000);
+    uint8_t* realState = At<uint8_t*>(player.pawn, kPawnState);
+    g_speedState = state;
+    Put(player.pawn, kPawnState, state);
+    Put(counters, 0, base + kSpeed[1].table); Put(counters, 8, player.handle);
+    Put(counters, kStamina, stamina); Put(counters, kOxygen, oxygen); Put(counters, kOxygenMask, mask);
+    for (uint8_t* a : {stamina, oxygen, mask}) { Put(a, kAttributeValue, 3.0f); Put(a, kAttributeMost, 100.0f); }
+    // The game finds it in the player's list of components, as the class for more players that is made from the usual one.
+    uint8_t *listBefore = At<uint8_t*>(player.entity, 0xA8), *withNeeds = New(64);
+    memcpy(withNeeds, listBefore, 40); Put(withNeeds, 24, counters);
+    Put(player.entity, 0xA8, withNeeds);
+    CHECK(Component(player.entity, g_playerCountersClass()) == counters);
+    g_updateSpeed[0] = g_updateSpeed[1] = [](uint8_t*) { Put(g_speedState, 0x94, 1.0f); Put(g_speedState, 0xDB0, 6.0f); Put(g_speedState, 0xDB4, 7.0f); };
+    Classics c;
+    c.stamina = true; c.speed = 2;
+    SetClassics(c);
+    UpdateClassics(player.pawn);
+    UpdateSpeed<1>(counters); UpdateSpeed<1>(counters);  // not twice as large each time
+    CHECK(At<float>(state, 0x94) == 2 && At<float>(state, 0xDB0) == 12 && At<float>(state, 0xDB4) == 14);
+    CHECK(At<float>(stamina, kAttributeValue) == 100 && At<float>(oxygen, kAttributeValue) == 3);
+    c = {}; c.oxygen = true;
+    SetClassics(c); UpdateSpeed<0>(counters); UpdateClassics(player.pawn);
+    CHECK(At<float>(state, 0x94) == 1 && At<float>(oxygen, kAttributeValue) == 100 && At<float>(mask, kAttributeValue) == 100);
+    c = {}; c.speed = 3; SetClassics(c); Put(counters, 8, enemy.handle); UpdateSpeed<1>(counters);
+    CHECK(At<float>(state, 0x94) == 1);  // another player's
+    done(); Put(player.entity, 0xA8, listBefore);
+    // The places are the ones that the game's own small functions give for this pawn.
+    CHECK(reinterpret_cast<uint8_t* (*)(uint8_t*)>(base + 0x1ba2650)(player.pawn) + 0x84 == state + kSpeeds[0]);
+    CHECK(reinterpret_cast<uint8_t* (*)(uint8_t*)>(base + 0x1bac780)(player.pawn) + 0x1C0 == state + kSpeeds[1]);
+
+    // Stealth, next to god mode.
+    uint8_t *game = New(256), *world = New(256), *rules = New(256);
+    Put(base, kGamePointer, game); Put(game, kWorldInGame, world); Put(world, kRulesInWorld, rules);
+    c = {}; c.stealth = true; SetClassics(c); UpdateClassics(player.pawn);
+    CHECK(At<int>(rules, kPlayerIgnored) == 1 && At<int>(rules, kGodMode) == 0);
+    done(); CHECK(At<int>(rules, kPlayerIgnored) == 0);
+
+    // Slow motion, with the game's own function for scripts.
+    uint8_t* clock = New(256);
+    void* realClock = At<void*>(base, kClock);
+    Put(base, kClock, clock);
+    auto scale = [&] { return At<double>(clock, kTimeScale); };
+    Put(clock, kTimeScale, 1.0);
+    c = {}; c.time = 0.4f; SetClassics(c); UpdateClassics(player.pawn);
+    CHECK(std::fabs(scale() - 0.4) < 1e-6);
+    c.time = 0.5f; SetClassics(c); UpdateClassics(player.pawn);
+    CHECK(scale() == 0.5);
+    Put(clock, kTimeScale, 0.1);  // the game's own
+    UpdateClassics(player.pawn); CHECK(scale() == 0.1);
+    Put(clock, kTimeScale, 1.0); UpdateClassics(player.pawn); CHECK(scale() == 0.5);
+    UpdateTime(true); CHECK(scale() == 1);
+    UpdateClassics(player.pawn); done(); CHECK(scale() == 1);
+    Put(base, kClock, realClock);
+
+    // Enemies' weapons, both kinds of shot.
+    static int s_shots;
+    g_shoot[0] = [](uint8_t*, uint8_t*) { s_shots++; };
+    g_flame = [](uint8_t*, float) { s_shots++; };
+    uint8_t *weapon = New(0x1000), *flames = New(256);
+    Put(flames, 0x50, weapon); Put(weapon, 0x70, enemy.handle);
+    Entry& e = g_people[2];
+    e.person.id = 2; e.person.kind = kHuman; e.person.relation = kHostile;
+    Shoot<0>(weapon, enemy.pawn); Flame(flames, 0); CHECK(s_shots == 2);
+    c = {}; c.jam = true; SetClassics(c);
+    Shoot<0>(weapon, enemy.pawn); Flame(flames, 0); CHECK(s_shots == 2);
+    Shoot<0>(weapon, player.pawn); CHECK(s_shots == 3);
+    e.person.relation = kFriendly; Shoot<0>(weapon, enemy.pawn); CHECK(s_shots == 4);
+    done();
+
+    // Fishing: the game's table is in the middle of the object.
+    uint8_t *fishing = New(0x1000), *inner = fishing + 0x600;
+    Put(inner, -4, 0x600 - kFishingBase);
+    Put(fishing, kLineHealth, 0.3f); Put(fishing, kLineBreaks, 0.2f);
+    g_fishing = [](uint8_t*, float) {};
+    Fishing(inner, 0.1f); CHECK(At<float>(fishing, kLineHealth) == 0.3f);
+    c = {}; c.line = true; SetClassics(c); Fishing(inner, 0.1f);
+    CHECK(At<float>(fishing, kLineHealth) == 1 && At<float>(fishing, kLineBreaks) == 0);
+
+    // Countdowns, changed by the game's own functions.
+    uint8_t *activity = New(256), *all = New(64), *objective = New(256), *timers = New(256), *nodes[3] = {New(64), New(64), New(64)}, *named[3] = {New(256), New(256), New(256)};
+    void* list[] = {objective};
+    Put(activity, kActivityState, kActivityRuns); Put(activity, kObjectives, all);
+    Put(all, 8, list); Put(all, 0x14, 1u);
+    objective[kObjectiveTimer] = 1; Put(objective, kObjectiveTimer + kTimerLimit, 60.0f); Put(objective, kObjectiveTimer + 0x20, 10.0f);
+    objective[kObjectiveTimer] = 2;  // stands still, so that the clock is not asked
+    void* realTimers = At<void*>(base, kNamedTimers);
+    Put(base, kNamedTimers, timers); Put(timers, kTimerTree, nodes[0]); Put(nodes[0], 0, nodes[1]); Put(nodes[0], 8, nodes[2]);
+    for (int i = 0; i < 3; i++) { Put(nodes[i], kTreeObject, named[i]); Put(named[i], kTimerSeconds, 20.0f); Put(named[i], kTimerFlags, i); }  // stopped, runs, counts up
+    g_activity = [](uint8_t*, float) { return false; };
+    CHECK(!Activity(activity, 0.1f));
+    AddTime(30); UpdateClassics(player.pawn);
+    CHECK(At<float>(named[0], kTimerSeconds) == 20 && At<float>(named[1], kTimerSeconds) == 50 && At<float>(named[2], kTimerSeconds) == 20);
+    CHECK(Activity(activity, 0.1f) && At<float>(objective, kObjectiveTimer + kTimerLimit) == 90);
+    CHECK(!Activity(activity, 0.1f) && At<float>(objective, kObjectiveTimer + kTimerLimit) == 90);  // only once
+    UpdateClassics(player.pawn); CHECK(At<float>(named[1], kTimerSeconds) == 50);
+    AddTime(30); UpdateClassics(player.pawn); Activity(activity, 0.1f);
+    CHECK(At<float>(objective, kObjectiveTimer + kTimerLimit) == 120);
+    Put(base, kNamedTimers, realTimers);
+
+    // The bag. Its methods are replaced in a copy of the table, except what the test is about.
+    g_bagType = g_bagClass(); g_abilitiesType = g_abilitiesClass();
+    uint8_t *bag = New(0x1000), *abilities = New(0x1000), *special = New(0x3000);
+    void* realSpecial = At<void*>(base, kSpecialItems);
+    Put(base, kSpecialItems, special); Put(special, kMoneyItem, uint64_t(77));
+    Put(bag, 0, base + kInventoryTable); Put(bag, 8, player.handle);
+    Put(abilities, 0, base + kAbilitiesTable); Put(abilities, 8, player.handle);
+    uint8_t *realList = At<uint8_t*>(player.entity, 0xA8), *components = New(64);
+    memcpy(components, realList, 40); Put(components, 40, bag); Put(components, 48, abilities);
+    Put(player.entity, 0xA8, components); Put(player.entity, 0xB4, 7u);
+    CHECK(Component(player.entity, g_bagClass()) == bag && Component(player.entity, g_abilitiesClass()) == abilities);  // asks the game's own tables
+    void* before;
+    Swap(kQuantity, kQuantityIndex, reinterpret_cast<void*>(static_cast<int (*)(uint8_t*, uint64_t)>([](uint8_t*, uint64_t item) { return item == 77 ? g_dollars : 0; })), before);
+    void *beforeSet, *beforeRoom;
+    Swap(kSetQuantity, kSetQuantityIndex, reinterpret_cast<void*>(static_cast<void (*)(uint8_t*, uint64_t, int)>([](uint8_t*, uint64_t item, int n) { if (item == 77) g_dollars = n; })), beforeSet);
+    Swap(kRoom, kRoomIndex, reinterpret_cast<void*>(static_cast<int (*)(uint8_t*, uint64_t)>([](uint8_t*, uint64_t) { return g_roomLeft; })), beforeRoom);
+    g_dollars = 120;
+    c = {}; c.money = c.perks = true; Put(abilities, kPerkPoints, 2);
+    SetClassics(c); UpdateClassics(player.pawn);
+    CHECK(g_dollars == kFullPurse && At<int>(abilities, kPerkPoints) == kEnoughPerks);
+    done(); g_dollars = 5; UpdateClassics(player.pawn); CHECK(g_dollars == 5);
+
+    // Crafting, with the game's own check of the ingredients.
+    uint8_t *recipe = New(256), *needs = New(64);
+    Put(recipe, 0x90, needs); Put(recipe, 0x9C, 1u); Put(needs, 0, uint64_t(5)); Put(needs, 0x10, 2);
+    g_roomLeft = 1;
+    CHECK(!CanCraft(bag, recipe));
+    c = {}; c.crafting = true; SetClassics(c);
+    CHECK(CanCraft(bag, recipe) && !CanCraft(bag, nullptr));
+    g_roomLeft = 0; CHECK(!CanCraft(bag, recipe));
+    g_removeItem = [](uint8_t*, uint64_t, int amount, int) { g_took += amount; return amount; };
+    CHECK(RemoveItem(bag, 5, 2, kCrafted) == 2 && g_took == 0 && RemoveItem(bag, 5, 2, kSold) == 2 && g_took == 2);
+    c = {}; c.components = true; SetClassics(c);
+    CHECK(RemoveItem(bag, 5, 2, kCrafted) == 2 && g_took == 2 && !CanCraft(bag, recipe));
+
+    // Homeopathics: one that works, whose time is run down by the game's own update.
+    static uint8_t* s_potion;
+    s_potion = New(256);
+    uint8_t* entry = New(64);
+    Put(s_potion, 8, base + kPotionItem); Put(s_potion, kPieces, 3);
+    s_potion[kPotionActive] = 1; Put(s_potion, kPotionSeconds, 50.0f);
+    Put(entry, kTreeObject, s_potion); Put(bag, kItemTree + 0x10, entry);
+    auto run = [&](float seconds) { reinterpret_cast<void (*)(uint8_t*, float)>(base + 0x1f69180)(s_potion, seconds); };
+    c = {}; c.buffs = true; SetClassics(c);
+    UpdateClassics(player.pawn); run(5); CHECK(At<float>(s_potion, kPotionSeconds) == 45);
+    UpdateClassics(player.pawn); CHECK(At<float>(s_potion, kPotionSeconds) == 50);
+    // Off: what it worked longer is taken back.
+    done(); CHECK(At<float>(s_potion, kPotionSeconds) == 45 && g_potionsHeld.size() == 1);
+    run(5); UpdateClassics(player.pawn); CHECK(At<float>(s_potion, kPotionSeconds) == 40 && g_potionsHeld.empty());
+    SetClassics(c); UpdateClassics(player.pawn);
+    for (int i = 0; i < 10; i++) { run(5); UpdateClassics(player.pawn); }
+    CHECK(At<float>(s_potion, kPotionSeconds) == 40);
+    done(); CHECK(At<float>(s_potion, kPotionSeconds) > 0 && At<float>(s_potion, kPotionSeconds) < 0.01f);  // the game's next update ends it
+    // Taken again while it is held: only what came after that counts.
+    Put(s_potion, kPotionSeconds, 50.0f); SetClassics(c); UpdateClassics(player.pawn); run(30); UpdateClassics(player.pawn);
+    Put(s_potion, kPotionSeconds, 60.0f); UpdateClassics(player.pawn); run(5); UpdateClassics(player.pawn);
+    CHECK(At<float>(s_potion, kPotionSeconds) == 60);
+    done(); CHECK(At<float>(s_potion, kPotionSeconds) == 55);
+    auto realFind = g_findItem;
+    g_findItem = [](uint8_t*, uint64_t item) -> uint8_t* { return item == 9 ? s_potion : nullptr; };
+    c = {}; c.potions = true; SetClassics(c); UpdateClassics(player.pawn);
+    g_took = 0;
+    CHECK(RemoveItem(bag, 9, 1, 3) == 1 && g_took == 0 && RemoveItem(bag, 8, 1, 3) == 1 && g_took == 1);
+    Put(s_potion, kPieces, 2); UpdateClassics(player.pawn); CHECK(At<int>(s_potion, kPieces) == 3);  // used in another way
+    RemoveItem(bag, 9, 1, kSold); Put(s_potion, kPieces, 2); UpdateClassics(player.pawn); CHECK(At<int>(s_potion, kPieces) == 2);
+    done();
+    g_findItem = realFind;
+
+    // The shop, with the game's own map of states.
+    uint8_t *shop = New(256), *things = New(256), *entries = New(256), *thing[5];
+    void* realShop = At<void*>(base, kShop);
+    uint8_t states[0x18];
+    memcpy(states, base + kShopStates, sizeof(states));
+    Put(base, kShop, shop); Put(shop, kShopList, uint64_t(1)); Put(shop, kShopList + 8, things); Put(things, 0x20, entries); Put(things, 0x2C, 5u);
+    uint8_t* sorted = New(256);
+    for (int i = 0; i < 5; i++) {
+        thing[i] = New(0x400);
+        Put(entries, i * 16, uint64_t(i + 100)); Put(entries, i * 16 + 8, thing[i]); Put(thing[i], 0x20, uint64_t(i + 100));
+        Put(sorted, i * 16, uint64_t(i + 100));
+    }
+    sorted[4 * 16 + 8] = 3;
+    thing[0][0x221] = 1; thing[1][0x2F0] = 1; thing[1][0x3C1] = 1; thing[3][0x248] = 1; thing[3][0x3C8] = 1; Put(thing[3], 0x3C4, 2u); thing[4][0x220] = 1;
+    Put(base, kShopStates + 8, sorted); Put(base, kShopStates + 0x14, 5u);
+    c = {}; c.shop = true; SetClassics(c); UpdateClassics(player.pawn);
+    CHECK(sorted[8] == 1 && sorted[24] == 0 && sorted[40] == 0 && sorted[56] == 0 && sorted[72] == 3);
+    done(); CHECK(sorted[8] == 0 && sorted[72] == 3);
+    memcpy(base + kShopStates, states, sizeof(states)); Put(base, kShop, realShop);
+
+    // Something broken ends only that part.
+    Put(base, kShop, uint64_t(0x1234));
+    c = {}; c.shop = c.stealth = true; SetClassics(c); Sleep(1); g_partFailed[kShopPart] = 0;
+    for (int i = 0; i < 2; i++) { UpdateClassics(player.pawn); Sleep(3100 * (1 - i)); }
+    CHECK(!ClassicsWork() && g_partFailed[kShopPart] && !g_partFailed[kStealthPart] && At<int>(rules, kPlayerIgnored) == 1);
+    done();
+    Put(base, kShop, realShop); Put(base, kSpecialItems, realSpecial);
+    Swap(kQuantity, kQuantityIndex, before, before); Swap(kSetQuantity, kSetQuantityIndex, beforeSet, beforeSet); Swap(kRoom, kRoomIndex, beforeRoom, beforeRoom);
+    Put(player.entity, 0xA8, realList); Put(player.entity, 0xB4, 5u); Put(player.pawn, kPawnState, realState);
+    g_people.erase(2);
 }
 
 // The camera's update and the player's way to hold a weapon, with made-up results of the game's own part.
@@ -1607,6 +1817,7 @@ int main(int argc, char** argv) {
     TestAim(base, player, enemy);
     TestSpin(base, player);
     TestThrows(base, player);
+    TestClassics(base, player, enemy);
     printf(g_bad ? "%d FAILED\n" : "all ok\n", g_bad);
     return g_bad;
 }

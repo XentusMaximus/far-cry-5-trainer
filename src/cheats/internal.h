@@ -1,6 +1,7 @@
 #pragma once
 #include "game/internal.h"
 #include "aim.h"
+#include "classics.h"
 #include "spin.h"
 #include "steady.h"
 #include "throws.h"
@@ -169,5 +170,18 @@ extern volatile LONG g_lastShot;   // when the player last fired, from GetTickCo
 void UpdateGodMode();
 void KeepFast(Object* pawn);
 void InstallWeapons();
+
+using FindItemFn = Object* (*)(Object* inventory, uint64_t item);
+extern FindItemFn g_findItem;
+
+// ---------------------------------------------------------------- classics.cpp
+
+extern volatile LONG g_jam, g_addTime, g_anyClassic;
+
+bool Jammed(Object* handle);  // whether somebody's weapon should not fire
+bool StaysInBag(Object* inventory, uint64_t item, int reason);
+void UpdateClassics(Object* pawn);
+void PollClassics();
+void InstallClassics();
 
 }  // namespace entities

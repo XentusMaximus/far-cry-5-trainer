@@ -297,7 +297,8 @@ void Update(Object* self, float seconds, uint64_t phase, uint64_t unused) {
         AfterPlayer(self);
         UpdateGodMode();
         FollowThrows(self);
-    } else if (g_wanted || g_aimOn || g_predictThrows) {
+        UpdateClassics(self);
+    } else if (g_wanted || g_aimOn || g_predictThrows || g_jam) {
         AfterAi(self, kActor == kPerson ? kHuman : kActor == kBeast ? kAnimal : kVehicle);
     }
 }
@@ -383,12 +384,18 @@ State Status() { return State(g_state); }
 
 void Poll() {
     if (g_wanted && Status() == State::kRunning) HookHiddenTest();
-    bool cheats = g_god || g_ammo || g_noSpread || g_noRecoil || g_noHeat || g_throwables || g_fireSpeed != 100 || g_noBob;
+    bool cheats = g_god || g_ammo || g_noSpread || g_noRecoil || g_noHeat || g_throwables || g_fireSpeed != 100 || g_noBob || g_anyClassic || g_addTime;
     if (cheats && Status() == State::kRunning) {
         static bool installed;
         if (!installed) InstallWeapons();
         installed = true;
     }
+    if ((g_anyClassic || g_addTime) && Status() == State::kRunning) {
+        static bool installed;
+        if (!installed) InstallClassics();
+        installed = true;
+    }
+    PollClassics();
     View v = CurrentView();
     bool tracers = g_traceMine || g_traceOthers || g_aimOn;
     if (tracers && Status() == State::kRunning) {
