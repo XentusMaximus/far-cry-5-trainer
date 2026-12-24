@@ -61,7 +61,9 @@ The **Tracers** page draws a line along the way of each bullet, from the muzzle 
 - **Stay for** is how long a line stays after the hit, and **Fade out over** is how long it then takes to disappear.
 - **Show through walls** draws the parts behind something faintly. Without it they are left out.
 - **Hitmarker** puts a cross where a tracer hits a person, an animal or anything else with health. It fades with its line.
-- Arrows, rockets, thrown things and flames have no tracers. The settings are saved in `visuals.ini`.
+- **Throw prediction** draws the way of dynamite, a grenade or a knife while you aim it, up to the first solid thing it hits, with a ring where it lands. Leaves do not stop it. The line changes its color when somebody is in the way. What happens after the first hit, such as bouncing or rolling, is not predicted.
+- **Throw tracers** draw the way that a thrown thing really took, with all its bounces, until it is gone or lies still. Yours and everybody else's have their own switch and color. The times, the thickness and showing through walls are the same as for bullets.
+- Arrows, rockets and flames have no tracers. The settings are saved in `visuals.ini`.
 
 ## Aim assistance
 

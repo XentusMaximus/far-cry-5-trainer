@@ -3,6 +3,7 @@
 #include "aim.h"
 #include "spin.h"
 #include "steady.h"
+#include "throws.h"
 #include "tracers.h"
 #include "view.h"
 #include "weapons.h"
@@ -50,6 +51,13 @@ uint32_t CountOf(Object* list);
 Object* HeldWeapon(Object* pawn);
 void InstallView();
 
+// ---------------------------------------------------------------- throws.cpp
+
+extern volatile LONG g_predictThrows, g_traceThrows, g_traceOthersThrows;
+
+void InstallThrows();
+void FollowThrows(Object* pawn);  // after each update of the player
+
 // ---------------------------------------------------------------- tracers.cpp
 
 extern volatile LONG g_traceMine, g_traceOthers, g_tracersWork;
@@ -75,7 +83,15 @@ struct Bullet {  // the parts of the game's own that are used
 
 constexpr int kMostBullets = 64;       // of one weapon that are followed at the same time
 
+// A way that grows point by point.
+struct Way {
+    Shot shot;
+    Vector heading;         // the direction from the last point but one, when its piece was begun
+    float flown;            // meters up to the last point
+};
+
 float Length(const Vector& a, const Vector& b);
+void AddPoint(Way& way, const Vector& p);
 void InstallTracers();
 
 // ---------------------------------------------------------------- aim.cpp

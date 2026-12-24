@@ -2,6 +2,7 @@
 // test camera. The stand-in for the game (dx11_app) puts a wall in front of the second one.
 #include "cheats/aim.h"
 #include "cheats/spin.h"
+#include "cheats/throws.h"
 #include "cheats/tracers.h"
 #include "cheats/view.h"
 #include "cheats/weapons.h"
@@ -42,10 +43,36 @@ void Shots(std::vector<Shot>& out) {
     if (g_mine) out.push_back({{{1000.15f, 2000.6f, 51.4f}, {999, 2008, 52.6f}, {998, 2016, 52.4f}, {997, 2024, 51}}, 4, true, age, false, {}});
     if (g_others) out.push_back({{{1001.5f, 2020, 51.5f}, {998, 1998, 51}}, 2, false, age, false, {}});
 }
+static bool g_predict, g_throws, g_othersThrows;
+void SetThrows(bool predict, bool mine, bool others, float) { g_predict = predict; g_throws = mine; g_othersThrows = others; }
+bool ThrowsWork() { return true; }
+static void Curve(float x, float y, float side, float ahead, float up, int count, float (*out)[3]) {
+    for (int i = 0; i < count; i++) {
+        float t = i * 0.05f;
+        out[i][0] = x + side * t; out[i][1] = y + ahead * t; out[i][2] = 51.4f + up * t - 4.9f * t * t;
+    }
+}
+bool PredictThrow(ThrowPath& out) {
+    if (!g_predict) return false;
+    out = {std::vector<float>(28 * 3), true, GetTickCount64() % 4000 > 2000, {0, 0, 1}};
+    Curve(1000.3f, 2000.6f, -0.4f, 5.5f, 5.6f, 28, reinterpret_cast<float (*)[3]>(out.points.data()));
+    return true;
+}
+void Throws(std::vector<Shot>& out) {
+    out.clear();
+    Shot s = {};
+    s.count = 30;
+    Curve(1000.3f, 2000.6f, 1.0f, 7, 6, 30, s.points);
+    s.mine = true;
+    if (g_throws) out.push_back(s);
+    Curve(996, 2016, 3, -7, 6, 30, s.points);
+    s.mine = false;
+    if (g_othersThrows) out.push_back(s);
+}
 Place PlaceOf(const Person&) { return {}; }
 bool Inside(const Person&, const float (&)[3], float) { return false; }
 bool PlayerPosition(float (&)[3]) { return false; }
-State Status() { return g_wanted || g_mine || g_others ? State::kRunning : State::kOff; }
+State Status() { return g_wanted || g_mine || g_others || g_predict || g_throws || g_othersThrows ? State::kRunning : State::kOff; }
 
 void Snapshot(std::vector<Person>& out) {
     // Side, up; facing the camera with the arms a little out.

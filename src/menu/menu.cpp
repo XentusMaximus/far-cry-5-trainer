@@ -3,6 +3,7 @@
 #include "cheats/aim.h"
 #include "cheats/cheats.h"
 #include "cheats/spin.h"
+#include "cheats/throws.h"
 #include "cheats/tracers.h"
 #include "cheats/view.h"
 #include "cheats/weapons.h"
@@ -662,23 +663,38 @@ static void TracersPage() {
     ui::Hint("A cross where a tracer hits a person, an animal or anything else with health.");
     ui::EndCard();
     ui::NextColumn();
+    visuals::Throws& w = visuals::settings.throws;
+    ui::BeginCard("THROW PREDICTION");
+    g_visualsDirty |= ui::Switch("Enabled##predict", &w.predict);
+    g_visualsDirty |= ui::Color("Path", w.pathColor);
+    g_visualsDirty |= ui::Color("When it hits somebody", w.hitColor);
+    ui::Hint("While you aim dynamite, a grenade or a knife: its way to the first thing it hits.");
+    ui::EndCard();
+    ui::BeginCard("THROW TRACERS");
+    g_visualsDirty |= ui::Switch("Yours", &w.mine);
+    g_visualsDirty |= ui::Color("Color##yourthrows", w.mineColor);
+    g_visualsDirty |= ui::Switch("Everybody else's", &w.others);
+    g_visualsDirty |= ui::Color("Color##otherthrows", w.othersColor);
+    ui::EndCard();
     ui::BeginCard("LOOK");
     g_visualsDirty |= ui::Slider("Stay for", &t.show, 0, 10, "%.1f s");
     g_visualsDirty |= ui::Slider("Fade out over", &t.fade, 0, 5, "%.1f s");
     g_visualsDirty |= ui::Slider("Thickness", &t.width, 1, 8, "%.1f");
     g_visualsDirty |= ui::Switch("Show through walls", &t.throughWalls);
-    ui::Hint("The time starts when the bullet hits something.");
+    ui::Hint("For bullets and throws. The time starts when a bullet hits something, or a thrown thing is gone or lies still.");
     ui::EndCard();
-    if (t.Any()) {
+    if (t.Any() || w.Any()) {
         ui::BeginCard("STATUS");
         entities::State state = entities::Status();
         if (state == entities::State::kWrongVersion)
             ImGui::TextWrapped("This version of the game is different from the one IceWare knows, so it can't find the bullets in it.");
-        else if (!entities::TracersWork())
+        else if (w.Any() && !entities::ThrowsWork())
+            ImGui::TextWrapped("Reading what is thrown did not work as expected, so some of it is off until the next start. Details are in FarCry5Trainer.log.");
+        else if (t.Any() && !entities::TracersWork())
             ImGui::TextWrapped("Reading the bullets did not work as expected, so tracers are off until the next start. Details are in FarCry5Trainer.log.");
         else if (state != entities::State::kRunning) ui::Hint("Starting...");
         else if (!visuals::LastFrame().camera) ui::Hint("Waiting for the game to draw the world.");
-        else ui::Hint("Ready. Bullets only, not arrows, rockets or flames.");
+        else ui::Hint("Ready. Arrows, rockets and flames have no tracers.");
         ui::EndCard();
     }
     ui::EndCards();

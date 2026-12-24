@@ -296,7 +296,8 @@ void Update(Object* self, float seconds, uint64_t phase, uint64_t unused) {
     if (kActor == kPlayer) {
         AfterPlayer(self);
         UpdateGodMode();
-    } else if (g_wanted || g_aimOn) {
+        FollowThrows(self);
+    } else if (g_wanted || g_aimOn || g_predictThrows) {
         AfterAi(self, kActor == kPerson ? kHuman : kActor == kBeast ? kAnimal : kVehicle);
     }
 }
@@ -416,7 +417,13 @@ void Poll() {
         if (!installed) InstallSpin();
         installed = true;
     }
-    if (!(g_wanted || cheats || view || tracers) || (Status() != State::kOff && Status() != State::kWaiting)) return;
+    bool throws = g_predictThrows || g_traceThrows || g_traceOthersThrows;
+    if (throws && Status() == State::kRunning) {
+        static bool installed;
+        if (!installed) InstallThrows();
+        installed = true;
+    }
+    if (!(g_wanted || cheats || view || tracers || throws) || (Status() != State::kOff && Status() != State::kWaiting)) return;
     uint8_t* base = reinterpret_cast<uint8_t*>(GetModuleHandleW(L"FC_m64.dll"));
     if (!base) { InterlockedExchange(&g_state, LONG(State::kWaiting)); return; }
     StartGuard();

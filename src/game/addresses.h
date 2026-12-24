@@ -140,6 +140,28 @@ constexpr int kMuzzleBoneIndex = 67, kMuzzleIndex = 68;  // methods: the bone of
 constexpr uint32_t kMuzzleBone = 0x1da7ae0, kMuzzle = 0x1da7b10;
 constexpr Function kRayResult = {0x78b520, {0xe9, 0xdb, 0x2a, 0x9c, 0x06, 0xcc, 0xcc, 0xcc}};  // null when there is none yet
 constexpr Function kBodyOf = {0x78d890, {0xe9, 0x0b, 0xb3, 0x9c, 0x06, 0xcc, 0xcc, 0xcc}};  // the body with a number, or null
+// Throwing. The hand holds a gadget, and what is done with that is a strategy: here the one for throwing.
+constexpr Function kHeldGadget = {0x1ac3450, {0x40, 0x53, 0x55, 0x56, 0x57, 0x41, 0x56, 0x48}};  // like kHeldWeapon
+constexpr int kGadgetStrategy = 0x50;
+constexpr uint32_t kThrowUse = 0x43f33e0;             // table of CGadgetUseThrowStrategy
+constexpr int kThrowAiming = 0x8C, kThrowHeld = 0x98;  // whether a throw is aimed, and the handle of what will fly
+// Works out the start, the speed and the spin of a throw. The game does it for the throw itself and for its own
+// line that shows the way in one of its modes.
+constexpr Function kAimThrow = {0x1ad0370, {0x40, 0x55, 0x53, 0x57, 0x41, 0x56, 0x48, 0x8d}};
+constexpr int kThrowFrom = 0x68, kThrowSpeed = 0x74;
+constexpr float kThrowGravity = 9.807f;                   // from 0x1b6790. Nothing slows the thrown thing down
+// What a ray stops at is a mask: bit n is for bodies in layer n + 1, and layer 0 always counts. The game's own line for
+// throws uses 0x23, so layers 1, 2 and 6. That leaves out leaves, which stop the camera, but also the terrain, so it
+// looks at the terrain's height as well: (unused, x, y), and -1 where there is none. The pointer is null without terrain.
+constexpr uint32_t kThrowRays = 0x23;
+constexpr int kLayerBits = 15;                       // the lowest bits of the mask
+constexpr int kAllHits = 0x12;                       // the kind of test that gives everything on the way. With bit 0 set only the nearest
+constexpr Function kTerrainHeight = {0x5dbaa0, {0x0f, 0x28, 0xc1, 0x0f, 0x28, 0xca, 0xe9, 0x05}};
+constexpr uint32_t kTerrain = 0x4f744b8;
+// The updates of things that fly by themselves: CSimpleProjectile and CProjectile. Arrows, rockets and flares have their own.
+constexpr Method kFlyers[] = {{0x443ce88, 0x1e20770}, {0x43ff688, 0x1e20200}};
+constexpr int kFlyerClasses = 2, kFlyerIndex = 38;
+constexpr int kHitNormal = 0xC;
 constexpr int kHitSize = 0x30, kHitBody = 0x18;  // in the ray's result: the place first, and the number of the body
 constexpr int kStrategyWeapon = 0x50, kWeaponOwner = 0x70, kFlying = 0x7A8;  // the list: pointer, space, count
 constexpr int kBulletSize = 0x80;

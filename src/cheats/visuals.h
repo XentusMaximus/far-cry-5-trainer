@@ -47,6 +47,14 @@ struct Tracers {
     bool Any() const { return mine || others; }
 };
 
+// The same for dynamite, grenades and knives, with the times and the width of the tracers. And the way that one will take.
+struct Throws {
+    bool predict = false, mine = false, others = false;
+    float pathColor[3] = {1, 1, 1}, hitColor[3] = {1.0f, 0.3f, 0.3f};  // hit: when it ends at somebody
+    float mineColor[3] = {0.45f, 1.0f, 0.45f}, othersColor[3] = {1.0f, 0.75f, 0.1f};
+    bool Any() const { return predict || mine || others; }
+};
+
 // Shows how far from the middle a target of the aim assistance may be.
 struct Circle {
     bool on = true;
@@ -55,6 +63,7 @@ struct Circle {
 
 struct Settings {
     Tracers tracers;
+    Throws throws;
     Circle circle;
     bool model = true;       // color the game's own model instead of a simple body
     float distance = 200;    // meters

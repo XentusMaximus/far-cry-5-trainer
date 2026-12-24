@@ -10,11 +10,8 @@ volatile LONG g_traceMine, g_traceOthers, g_tracersWork = 1;
 volatile LONG g_strikesWork = 1;
 BodyOfFn g_bodyOf;
 
-struct Flight {
-    Shot shot;              // the bullet's own way, which starts at the eye and not at the muzzle
+struct Flight : Way {       // the bullet's own way, which starts at the eye and not at the muzzle
     Vector aside;           // from there to the muzzle
-    Vector heading;         // the direction from the last point but one, when its piece was begun
-    float flown;            // meters up to the last point
     bool hit;               // ended at something
     Object* strategy;
     Vector way;
@@ -130,7 +127,7 @@ bool Muzzle(Object* strategy, bool mine, Vector& out) {
 
 // The way is kept as pieces. The last piece grows with the bullet as long as that stays on the line on
 // which the piece was begun. When it has dropped below it, the piece is left as it is and a new one starts.
-void AddPoint(Flight& f, const Vector& p) {
+void AddPoint(Way& f, const Vector& p) {
     Shot& s = f.shot;
     auto at = [&](int i) { Vector v; memcpy(&v, s.points[i], sizeof(v)); return v; };
     float step = s.count ? Length(at(s.count - 1), p) : 0;
@@ -205,7 +202,7 @@ void FindNewBullets(Object* strategy, bool mine, const Bullet* bullets, int coun
         if (!isNew[i]) continue;
         const Bullet& b = bullets[i];
         if (g_flights.size() >= kMostFlights) g_flights.erase(g_flights.begin());
-        Flight f = {{}, {}, {}, 0, false, strategy, b.way, b.index, b.mark, now, 0, 0};
+        Flight f = {{}, {}, false, strategy, b.way, b.index, b.mark, now, 0, 0};
         f.shot.mine = mine;
         if (known && b.flown < 0.01f && Length(muzzle, b.at) < 8) f.aside = {muzzle.x - b.at.x, muzzle.y - b.at.y, muzzle.z - b.at.z};
         AddPoint(f, b.at);

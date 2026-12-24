@@ -45,6 +45,7 @@ Without the script: `cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release`, t
 - `bob.cpp`, `steady.h`: no camera bob
 - `spin`: the spinbot
 - `tracers`: follows bullets for tracers and hitmarkers
+- `throws`: works out where a throw will land, and follows what is thrown
 - `visuals`: draws chams, boxes, skeletons, health bars, tracers and the preview
 - `labels`: the letters, and where the health bar and the texts around a box go
 - `cheats`: the settings of the Aim, Player, Fun and View pages

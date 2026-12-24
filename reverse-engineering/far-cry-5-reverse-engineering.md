@@ -250,6 +250,35 @@ To change the rate, write shots per minute to the weapon at `+0x110`. -1 there m
 
 Rates seen in the game: 600, 350, 165, 20, and 60000 for one weapon, which looks like "no limit". That the changed value is written is seen in the log; how much faster each kind of weapon really fires is not measured.
 
+### How a throw flies
+
+Read from the code, and compared with 9 throws in the running game: until it should have landed, the thrown thing was never more than 1.1 m from the curve worked out this way, at up to 60 m of flight. Most of that is the thing stopping a little before the end of the curve.
+
+- Dynamite, grenades and knives are used through CGadgetUseThrowStrategy (`0x43f33e0`), not through CWeaponThrowStrategy. `0x1AC3450(handle*, hand)` gives the gadget in a hand and uses up one reference of the handle; the strategy is at gadget `+0x50`. The game's own trajectory asks for hand 2, the throw for hand 0.
+- In the strategy: aiming at `+0x8C`, handle of what will fly at `+0x98` (it can still be there for a moment after the throw, so a throw is over when `+0x8C` goes back to 0), start `+0x68`, speed `+0x74`, spin `+0x80`, values at `+0x1A0` (strength `+0x20`, angle `+0x24`, highest angle `+0x28`).
+- `0x1AD0370(strategy, pawn, true)` works out start, speed and spin from the way the player looks and moves. The throw itself (`0x1AF9FC0`) and the game's trajectory (`0x1A7D4D0`, CFCXPlayerAbilityShowThrowableTrajectory) both call it.
+- `0x1A52D40(start*, speed*, points, seconds, list*, time*, water)` is the curve: `start + speed*t - 4.9035*t*t`, no air resistance. The points are at `(i + 1) * seconds / points`. Its rays use `0x23` for the filter (the camera uses `0x2DBF`). The filter is a bit mask, and `0x23` misses the terrain (seen in the running game), so the game also asks `0x5DBAA0(unused, x, y)` for the terrain's height, -1 where there is none; the terrain is at `0x4F744B8`.
+- Things that fly by themselves have their update in method 38: CSimpleProjectile `0x443ce88` -> `0x1e20770`, CProjectile `0x43ff688` -> `0x1e20200`, CArrow `0x442dec8`, CRocket `0x443b588`, CFlare `0x4401bd8`.
+- Seen in the running game: the thrown thing keeps the handle that was in the strategy, so its place can be read from its entity (`+0x60`) until it lies still or is gone. That is how the tracers follow it. The updates of CSimpleProjectile and CProjectile did not run for the player's throws, so tracers for other people's throws, which are found through those, are not confirmed.
+- Speeds seen when throwing: 23 and 60 m/s, for different things.
+- Not known: how things bounce.
+
+### What rays and bodies collide with
+
+- The collision filter is Havok's hkpGroupFilter, changed by the game: `0x35EC060(filter, out, info, info)`. A body's info has its layer in the lowest 5 bits. A ray's info is `0x10000` plus a mask, where bit n is for layer n + 1; layer 0 always counts. Two bodies are looked up in the filter's table at `+0x50`, one row of 32 bits for each layer.
+- `0x793250(world, from*, along*, hits*, filter, ignored, kind)`: with bit 0 of kind only the nearest hit is given, without it all of them. A hit is 0x30 bytes: place, normal `+0x0C`, body `+0x18`, distance `+0x1C`, instance `+0x20`, two bytes for the surface `+0x22`.
+- The game's line for throws uses mask `0x23` (layers 1, 2, 6), the camera `0x2DBF`. With the camera's mask the line for a throw stopped at leaves, with `0x23` it goes through them (confirmed in the running game).
+
+What is in a layer, from what the ways of three throws met in the running game. Few cases, so take it as a hint:
+
+| Layer | Probably |
+|---|---|
+| 1 | solid things such as walls: a throw ended there |
+| 5 | the terrain: met at the same moment as the terrain's height, twice at or behind the end of a throw |
+| 9 | people: met at the same moment as somebody in the way |
+| 4 | something at the hand of the player, met right at the start |
+| 3 | not known. Some of the game's masks (`0x2DBB`, `0x1FBB`) leave out only this one or few more, so leaves are a guess |
+
 ### Names of weapons
 
 From somebody to the name of what they hold, in the game's language:
@@ -332,6 +361,9 @@ This is how the chams, the wireframe and the outline get the exact shape of a mo
 - Particles such as smoke get their sunlight in vertex shaders, which are not patched.
 - The buffer value `FireGlowEV` in `CGlobalShaderParameterProvider` exists and is not used yet.
 - `properties.csv` is incomplete, and it was read by a script that pairs each name with the number next to it. **Check an offset before writing to it.** Entries of nested groups can count from the start of the group.
+
+- How thrown things bounce and roll is not worked out, so the prediction ends at the first hit.
+- Which class moves things thrown by others was not seen.
 
 ## 13. How to continue
 

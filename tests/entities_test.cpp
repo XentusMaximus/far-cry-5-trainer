@@ -9,6 +9,7 @@
 #include "../src/cheats/aim.cpp"
 #include "../src/cheats/bob.cpp"
 #include "../src/cheats/spin.cpp"
+#include "../src/cheats/throws.cpp"
 #include "../src/cheats/tracers.cpp"
 #include "../src/cheats/view.cpp"
 #include "../src/cheats/weapons.cpp"
@@ -1342,6 +1343,173 @@ static void TestNames(uint8_t* base, Fake& enemy) {
     g_namesWork = 0;
 }
 
+static uint8_t *g_throwStrategy, *g_throwGadget;
+static bool g_wallAhead, g_leaves;
+static uint32_t g_mask;
+static uint8_t g_body[16];
+static void TestThrows(uint8_t* base, Fake& player) {
+    InstallThrows();
+    CHECK(g_throwsReady && ThrowsWork());
+    for (int i = 0; i < kFlyerClasses; i++) CHECK(At<void*>(base + kFlyers[i].table, kFlyerIndex * 8) == reinterpret_cast<void*>(kFlyerDetours[i]));
+    // The game's own curve, without a ground to stop at.
+    auto curve = reinterpret_cast<void (*)(const Vector*, const Vector*, int, float, void*, float*, uint8_t)>(base + 0x1a52d40);
+    struct { Vector* first; uint32_t space, count; } list = {};
+    list.first = reinterpret_cast<Vector*>(New(4096)); list.space = 300;
+    Launch l = {{10, 20, 31}, {3, 12, 7}};
+    float took = 0;
+    auto run = [&] { curve(&l.from, &l.speed, 21, 1.0f, &list, &took, 0); };
+    bool ran = Guarded(run);
+    uint32_t count = list.count & 0x7fffffff;
+    printf("the game's curve: %d, %u points, %.3f s\n", ran, count, took);
+    CHECK(ran && count > 2);
+    float worst = 0;
+    for (uint32_t i = 0; ran && i < count; i++) worst = std::max(worst, Length(list.first[i], After(l, (i + 1) / 21.0f)));  // it leaves the start out
+    printf("mine is off by %.4f m\n", worst);
+    CHECK(worst < 0.02f);
+
+    // A throw from the hand: aimed, let go, flying, landed.
+    g_makeFilter = [](void*, uint32_t mask, int) -> void* { g_mask = mask; return nullptr; };
+    g_dropFilter = g_dropHits = [](void*) {};
+    g_physicsOf = [](uint8_t*, int) -> uint8_t* { return nullptr; };
+    g_bodyOf = [](uint8_t*, int body) -> uint8_t* { return body == 5 ? g_body : nullptr; };
+    static uint8_t* hit = New(0x60);
+    uint8_t* world = At<uint8_t*>(base, kPhysicsWorld);
+    Put(base, kPhysicsWorld, New(0x1000));
+    g_castRay = [](uint8_t*, const Vector* from, const Vector* along, Hits* hits, void*, uint8_t*, int) {  // ground at a height of 30
+        if (g_leaves && g_mask & 4 && from->y < 26 && from->y + along->y >= 26) {  // leaves, or a vehicle, in layer 3
+            Put(hit, 0, *from + *along * ((26 - from->y) / along->y)); Put(hit, kHitNormal, Vector{0, -1, 0}); Put(hit, kHitBody, 5);
+            *hits = {hit, 1, 1};
+            return;
+        }
+        Put(hit, kHitBody, -1);
+        if (from->z + along->z >= 30 || !g_wallAhead) return;
+        Put(hit, 0, *from + *along * ((from->z - 30) / -along->z)); Put(hit, kHitNormal, Vector{0, 0, 1});
+        *hits = {hit, 1, 1};
+    };
+    uint8_t *handle = New(64), *entity = New(0x200), *flyer = New(0x400);
+    Put(handle, 0, uint64_t(99)); Put(handle, 8, LONG(5)); Put(handle, 0x10, entity); Put(flyer, 8, handle);
+    Put(entity, 0x60, Vector{10, 20, 31}); uint8_t *link = New(0x200);
+    Put(entity, kObjectFlags, kHasParent); Put(entity, kParentLink, link); Put(link, kParent, player.handle);
+    g_throwStrategy = New(0x400); g_throwGadget = New(0x100);
+    Put(g_throwGadget, kGadgetStrategy, g_throwStrategy); Put(g_throwStrategy, 0, base + kThrowUse);
+    Put(g_throwStrategy, kThrowHeld, handle); Put(g_throwStrategy, kThrowAiming, uint8_t(1));
+    g_heldGadget = [](uint8_t** h, int) -> uint8_t* { InterlockedDecrement(reinterpret_cast<volatile LONG*>(*h + 8)); return g_throwGadget; };
+    g_aimThrow = [](uint8_t* s, uint8_t*, bool) { Put(s, kThrowFrom, Vector{10, 20, 31}); Put(s, kThrowSpeed, Vector{3, 12, 7}); };
+    uint8_t* table = At<uint8_t*>(player.pawn, 0);
+    Put(player.pawn, 0, base + kHold.table);
+    LONG counted = At<LONG>(player.handle, 8);
+    CHECK(g_terrainHeight(nullptr, 10, 20) == -1);  // the game's own, without a terrain
+    g_wallAhead = true;
+    {   // the enemy is not in the way
+        AcquireSRWLockExclusive(&g_lock);
+        g_people.clear();
+        ReleaseSRWLockExclusive(&g_lock);
+    }
+    ThrowPath path;
+    std::vector<Shot> throws;
+    FollowThrows(player.pawn);
+    CHECK(!PredictThrow(path) && g_thrown.empty());  // off
+    SetThrows(true, true, false, 0.2f);
+    FollowThrows(player.pawn);
+    CHECK(PredictThrow(path) && path.lands && !path.somebody && path.normal[2] == 1);
+    CHECK(At<LONG>(player.handle, 8) == counted);
+    size_t n = path.points.size();
+    if (n >= 6) printf("lands at %.2f %.2f %.2f after %.2f s\n", path.points[n - 3], path.points[n - 2], path.points[n - 1], g_inHand.lands);
+    CHECK(n >= 6 && std::fabs(path.points[n - 1] - 30) < .001f && std::fabs(path.points[n - 2] - (20 + 12 * 1.5587f)) < .1f);
+    // Leaves do not stop it, but a vehicle in the same layer does.
+    g_leaves = true;
+    FollowThrows(player.pawn);
+    CHECK(PredictThrow(path) && path.lands && std::fabs(path.points[path.points.size() - 1] - 30) < .001f);
+    uint8_t *car = New(64);
+    Put(car, 0, uint64_t(60)); Put(car, 0x10, New(0x200)); Put(g_body, 8, car);
+    Person vehicle = {};
+    vehicle.kind = kVehicle; vehicle.id = 60;
+    AcquireSRWLockExclusive(&g_lock);
+    g_people[60] = {}; g_people[60].person = vehicle; g_people[60].time = GetTickCount64();
+    ReleaseSRWLockExclusive(&g_lock);
+    FollowThrows(player.pawn);
+    CHECK(PredictThrow(path) && path.lands && std::fabs(path.points[path.points.size() - 2] - 26) < .001f && path.normal[1] == -1);
+    AcquireSRWLockExclusive(&g_lock);
+    g_people.erase(60);
+    ReleaseSRWLockExclusive(&g_lock);
+    g_leaves = false;
+    // The rays miss the ground, but the terrain is there: a slope.
+    g_wallAhead = false;
+    Put(base, kTerrain, New(16));
+    g_terrainHeight = [](void*, float, float y) { return 28 + (y - 20) * 0.1f; };
+    FollowThrows(player.pawn);
+    CHECK(PredictThrow(path) && path.lands);
+    n = path.points.size();
+    printf("on the slope at %.2f %.2f %.2f, normal %.2f %.2f %.2f, %s\n", path.points[n - 3], path.points[n - 2], path.points[n - 1], path.normal[0], path.normal[1], path.normal[2], g_inHand.stop);
+    CHECK(std::fabs(path.points[n - 1] - (28 + (path.points[n - 2] - 20) * 0.1f)) < 0.01f && path.normal[1] < -0.09f && path.normal[2] > 0.99f);
+    Put(base, kTerrain, static_cast<uint8_t*>(nullptr));
+    g_wallAhead = true;
+    // Somebody in the way.
+    Person p = {};
+    p.kind = kHuman; p.position[0] = 11.5f; p.position[1] = 26; p.position[2] = 32;
+    AcquireSRWLockExclusive(&g_lock);
+    g_people[50] = {}; g_people[50].person = p; g_people[50].time = GetTickCount64();
+    ReleaseSRWLockExclusive(&g_lock);
+    FollowThrows(player.pawn);
+    CHECK(PredictThrow(path) && path.somebody && path.points[path.points.size() - 2] < 26.5f);
+    AcquireSRWLockExclusive(&g_lock);
+    g_people.erase(50);
+    ReleaseSRWLockExclusive(&g_lock);
+    FollowThrows(player.pawn);
+    Throws(throws);
+    CHECK(throws.empty() && g_thrown.size() == 1);
+    // Let go.
+    // The strategy goes on naming it for a while.
+    Put(g_throwStrategy, kThrowAiming, uint8_t(0)); Put(entity, kObjectFlags, uint8_t(0));
+    for (UpdateFn& f : g_flyers) f = [](uint8_t*, float, uint64_t, uint64_t) {};
+    double start = Seconds();
+    for (double t = 0; t < 0.6; t = Seconds() - start) {
+        Put(entity, 0x60, After(l, float(t)));
+        FlyerUpdate<0>(flyer, 0, 1, 0);
+        FollowThrows(player.pawn);
+        if (t > 0.3) Put(g_throwStrategy, kThrowHeld, base + kNoHandle);
+        Sleep(10);
+    }
+    CHECK(!PredictThrow(path));
+    Throws(throws);
+    CHECK(g_thrown.size() == 1 && g_thrown[0].mine && g_thrown[0].known && g_thrown[0].table == kFlyers[0].table);
+    if (g_thrown.size() == 1) printf("the throw was off by %.2f m, %d points\n", g_thrown[0].off, g_thrown[0].way.shot.count);
+    CHECK(throws.size() == 1 && throws[0].count > 5 && throws[0].mine && throws[0].ended == 0 && g_thrown[0].off < 0.6f);
+    for (int i = 0; i < 50; i++) { FollowThrows(player.pawn); Sleep(10); }  // it lies still
+    Throws(throws);
+    CHECK(throws.size() == 1 && throws[0].ended > 0 && g_thrown[0].state == Thrown::kOver);
+    Sleep(250);
+    Throws(throws);
+    CHECK(throws.empty());
+    Put(handle, 0x10, static_cast<uint8_t*>(nullptr));
+    FollowThrows(player.pawn);
+    CHECK(g_thrown.empty());
+    // Somebody else's from far away, which is only shown when that is wanted. It explodes in the air.
+    Put(handle, 0, uint64_t(100)); Put(handle, 0x10, entity);
+    for (int i = 0; i < 6; i++) {
+        Put(entity, 0x60, Vector{100, 100 + 0.3f * i, 40});
+        FlyerUpdate<1>(flyer, 0, 1, 0);
+        FollowThrows(player.pawn);
+        Sleep(15);
+    }
+    Throws(throws);
+    CHECK(throws.empty() && g_thrown.size() == 1 && !g_thrown[0].mine);
+    SetThrows(false, false, true, 0.2f);
+    Throws(throws);
+    CHECK(throws.size() == 1 && !throws[0].mine);
+    Put(handle, 0x10, static_cast<uint8_t*>(nullptr));
+    FollowThrows(player.pawn);
+    CHECK(g_thrown.size() == 1 && g_thrown[0].state == Thrown::kOver);
+    // A strategy that is not what it seems only ends the prediction.
+    Put(g_throwGadget, kGadgetStrategy, reinterpret_cast<uint8_t*>(uintptr_t(0x1234)));
+    FollowThrows(player.pawn);
+    CHECK(!g_pathWorks && g_throwsWork);
+    SetThrows(false, false, false, 1);
+    g_thrown.clear();
+    Put(base, kPhysicsWorld, world);
+    Put(player.pawn, 0, table);
+}
+
 int main(int argc, char** argv) {
     setvbuf(stdout, nullptr, _IONBF, 0);
     uint8_t* base = argc > 1 ? reinterpret_cast<uint8_t*>(LoadLibraryExA(argv[1], nullptr, DONT_RESOLVE_DLL_REFERENCES)) : nullptr;
@@ -1438,6 +1606,7 @@ int main(int argc, char** argv) {
     CHECK(g_state == LONG(State::kStopped));
     TestAim(base, player, enemy);
     TestSpin(base, player);
+    TestThrows(base, player);
     printf(g_bad ? "%d FAILED\n" : "all ok\n", g_bad);
     return g_bad;
 }

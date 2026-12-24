@@ -1,6 +1,7 @@
 #include "visuals.h"
 #include "aim.h"
 #include "labels.h"
+#include "throws.h"
 #include "tracers.h"
 #include "game/dxbc.h"
 #include "cheats.h"
@@ -1250,21 +1251,51 @@ std::vector<float> TrailRows() {
             rows.insert(rows.end(), {0, 0, 0, 3, std::cos(a) * size, std::sin(a) * size, std::cos(b) * size, std::sin(b) * size, c[0], c[1], c[2], 0.6f});
         }
     }
+    // A line through points, three numbers each.
+    auto line = [&](const float* points, int count, const float* c, float strength) {
+        for (int i = 0; i + 1 < count; i++, points += 3)
+            rows.insert(rows.end(), {points[0], points[1], points[2], 1, points[3], points[4], points[5], 1, c[0], c[1], c[2], strength});
+    };
+    auto strengthOf = [&](const entities::Shot& s) { return std::min(1 - (s.ended - t.show) / std::max(t.fade, 0.01f), 1.0f); };
+    const Throws& w = settings.throws;
+    if (w.mine || w.others) {
+        entities::Throws(shots);
+        for (const entities::Shot& s : shots)
+            if (strengthOf(s) > 0) line(s.points[0], s.count, fade::Now(s.mine ? w.mineColor : w.othersColor), strengthOf(s));
+    }
+    static entities::ThrowPath path;
+    if (w.predict && entities::PredictThrow(path) && path.points.size() >= 6) {
+        const float* c = fade::Now(path.somebody ? w.hitColor : w.pathColor);
+        line(path.points.data(), int(path.points.size() / 3), c, 1);
+        if (path.lands) {  // two rings that lie on the ground or the wall
+            const float *end = &path.points[path.points.size() - 3], *n = path.normal;
+            float side[3] = {n[1], -n[0], 0}, size = std::sqrt(side[0] * side[0] + side[1] * side[1]);
+            if (size < 0.01f) side[0] = size = 1, side[1] = 0;
+            for (float& x : side) x /= size;
+            const float up[3] = {n[1] * side[2] - n[2] * side[1], n[2] * side[0] - n[0] * side[2], n[0] * side[1] - n[1] * side[0]};
+            constexpr int kPieces = 32;
+            for (float radius : {0.08f, 0.35f}) {
+                float ring[(kPieces + 1) * 3];
+                for (int i = 0; i <= kPieces; i++) {
+                    float a = 6.2831853f * i / kPieces, x = std::cos(a) * radius, y = std::sin(a) * radius;
+                    for (int k = 0; k < 3; k++) ring[i * 3 + k] = end[k] + n[k] * 0.03f + side[k] * x + up[k] * y;
+                }
+                line(ring, kPieces + 1, c, 1);
+            }
+        }
+    }
     if (!t.Any()) return rows;
     entities::Shots(shots);
     for (const entities::Shot& s : shots) {
-        float strength = 1 - (s.ended - t.show) / std::max(t.fade, 0.01f);
+        float strength = strengthOf(s);
         if (strength <= 0) continue;
         const float* c = fade::Now(s.mine ? t.mineColor : t.othersColor);
-        for (int i = 0; i + 1 < s.count; i++) {
-            for (int k = 0; k < 2; k++) rows.insert(rows.end(), {s.points[i + k][0], s.points[i + k][1], s.points[i + k][2], 1});
-            rows.insert(rows.end(), {c[0], c[1], c[2], std::min(strength, 1.0f)});
-        }
+        line(s.points[0], s.count, c, strength);
         if (!t.marks || !s.struck) continue;
         const float *m = fade::Now(t.markColor), end = t.markSize * 0.7071f, start = end * 0.4f;
         for (int i = 0; i < 4; i++) {
             float x = i & 1 ? 1.0f : -1.0f, y = i & 2 ? 1.0f : -1.0f;
-            rows.insert(rows.end(), {s.mark[0], s.mark[1], s.mark[2], 2, x * start, y * start, x * end, y * end, m[0], m[1], m[2], std::min(strength, 1.0f)});
+            rows.insert(rows.end(), {s.mark[0], s.mark[1], s.mark[2], 2, x * start, y * start, x * end, y * end, m[0], m[1], m[2], strength});
         }
     }
     constexpr size_t kMost = kMaxTrails * 12;
@@ -1530,6 +1561,10 @@ void Load(HMODULE self) {
     fade::Add("tracers.mine", settings.tracers.mineColor);
     fade::Add("tracers.others", settings.tracers.othersColor);
     fade::Add("tracers.marks", settings.tracers.markColor);
+    fade::Add("throws.path", settings.throws.pathColor);
+    fade::Add("throws.hit", settings.throws.hitColor);
+    fade::Add("throws.mine", settings.throws.mineColor);
+    fade::Add("throws.others", settings.throws.othersColor);
     fade::Add("aim.color", settings.circle.color);
     fade::Add("aim.found", settings.circle.found);
     wchar_t path[MAX_PATH];
@@ -1570,6 +1605,15 @@ void Load(HMODULE self) {
         else if (is("aim.circle", 1)) s.circle.on = v[0] != 0;
         else if (is("aim.color", 3)) memcpy(s.circle.color, v, 12);
         else if (is("aim.found", 3)) memcpy(s.circle.found, v, 12);
+        else if (is("throws", 3)) {
+            s.throws.predict = v[0] != 0;
+            s.throws.mine = v[1] != 0;
+            s.throws.others = v[2] != 0;
+        }
+        else if (is("throws.path", 3)) memcpy(s.throws.pathColor, v, 12);
+        else if (is("throws.hit", 3)) memcpy(s.throws.hitColor, v, 12);
+        else if (is("throws.mine", 3)) memcpy(s.throws.mineColor, v, 12);
+        else if (is("throws.others", 3)) memcpy(s.throws.othersColor, v, 12);
         else if (is("tracers.mine", 3)) memcpy(t.mineColor, v, 12);
         else if (is("tracers.others", 3)) memcpy(t.othersColor, v, 12);
         else if (is("strength", 1)) s.strength = v[0];
@@ -1638,6 +1682,13 @@ void Save() {
     // the player's, the others', through walls, seconds shown, seconds fading, width
     fprintf(f, "tracers %d %d %d %f %f %f\n", t.mine, t.others, t.throughWalls, t.show, t.fade, t.width);
     fprintf(f, "tracers.mine %f %f %f\ntracers.others %f %f %f\n", t.mineColor[0], t.mineColor[1], t.mineColor[2], t.othersColor[0], t.othersColor[1], t.othersColor[2]);
+    const Throws& w = s.throws;
+    fprintf(f, "throws %d %d %d\n", w.predict, w.mine, w.others);
+    auto thrown = [&](const char* key, const float (&c)[3]) { fprintf(f, "throws.%s %f %f %f\n", key, c[0], c[1], c[2]); };
+    thrown("path", w.pathColor);
+    thrown("hit", w.hitColor);
+    thrown("mine", w.mineColor);
+    thrown("others", w.othersColor);
     const Circle& o = s.circle;
     fprintf(f, "aim.circle %d\naim.color %f %f %f\naim.found %f %f %f\n", o.on, o.color[0], o.color[1], o.color[2], o.found[0], o.found[1], o.found[2]);
     fprintf(f, "tracers.marks %d %f %f %f %f\n", t.marks, t.markSize, t.markColor[0], t.markColor[1], t.markColor[2]);
@@ -1829,11 +1880,12 @@ void BeforeDispatch(ID3D11DeviceContext* context) {
 // ---------------------------------------------------------------- per frame
 
 void Frame(IDXGISwapChain* chain, ID3D11Device* device, ID3D11DeviceContext* context) {
-    bool usable = !g_suspended && !g_failed, active = usable && (settings.Any() || settings.tracers.Any() || AimCircle());
+    bool usable = !g_suspended && !g_failed, active = usable && (settings.Any() || settings.tracers.Any() || settings.throws.Any() || AimCircle());
     const Tracers& tracers = settings.tracers;
     InterlockedExchange(&g_active, active);
     entities::SetWanted(usable && settings.Any());
     entities::SetTracers(usable && tracers.mine, usable && tracers.others, tracers.show + tracers.fade);
+    entities::SetThrows(usable && settings.throws.predict, usable && settings.throws.mine, usable && settings.throws.others, tracers.show + tracers.fade);
     g_stats = {};
     g_stats.parts = int(InterlockedExchange(&g_parts, 0));
     InterlockedExchange(&g_drawModels, active && settings.Models() && settings.model);
