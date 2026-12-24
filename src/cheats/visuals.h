@@ -7,14 +7,17 @@ namespace visuals {
 // Everybody belongs to one of these, and each has its own switches and colors.
 // The player's own body, arms and weapon come after them and only have chams.
 enum Group { kHostiles, kFriendlies, kNeutrals, kAnimals, kVehicles, kGroups, kSelf = kGroups, kArms, kWeapon, kStyles };
-enum Mode { kTextured, kFlat, kMetallic, kPrisma };
+enum Mode { kTextured, kFlat, kMetallic, kPrisma, kWireframe };
 enum BoxStyle { kNoBox, kFullBox, kCorners };
 
 struct Style {
     float visible[3], hidden[3], box[3], bones[3];  // colors
     bool chams = false, throughWalls = true, skeleton = false, health = false;
     int mode = kTextured, boxStyle = kNoBox;
+    float fill[3] = {0.05f, 0.15f, 0.35f};  // between the lines of a wireframe
+    bool filled = false;                    // without it, one sees through between the lines
     bool Any() const { return chams || skeleton || health || boxStyle; }
+    bool Wires() const { return chams && mode == kWireframe; }
 };
 
 // Lines along the way of each bullet.
@@ -41,6 +44,7 @@ struct Settings {
     bool model = true;       // color the game's own model instead of a simple body
     float distance = 200;    // meters
     float strength = 0.7f;   // of the chams, 0 to 1
+    float wireWidth = 1.5f;  // lines of the wireframe, at a height of 1080 pixels
     Style groups[kStyles] = {
         {{1.0f, 0.15f, 0.1f}, {1.0f, 0.75f, 0.0f}, {1, 1, 1}, {1, 1, 1}},
         {{0.1f, 0.9f, 0.3f}, {0.0f, 0.55f, 0.5f}, {0.4f, 1, 0.55f}, {1, 1, 1}},
@@ -75,12 +79,15 @@ public:
     explicit ModelDraw(ID3D11DeviceContext* context);
     ~ModelDraw();
     explicit operator bool() const { return m_active; }
+    bool Wires();  // whether it is wanted a third time, for the lines of its triangles. Changes the context for that
 private:
     ID3D11DeviceContext* m_context;
     bool m_active = false;
     ID3D11RenderTargetView* m_targets[8];
     ID3D11DepthStencilView* m_depth;
     ID3D11DepthStencilState* m_state;
+    ID3D11RasterizerState* m_raster = nullptr;
+    ID3D11RasterizerState* m_wires = nullptr;  // for the lines, when they are wanted
     UINT m_ref;
 };
 

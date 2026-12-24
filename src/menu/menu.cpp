@@ -244,6 +244,7 @@ static void GroupTabs(IsOn isOn, Copy copy) {
     }
 }
 
+static void WidthRow();
 static void AllGroupsCard(bool chams) {
     visuals::Settings& s = visuals::settings;
     ui::BeginCard("ALL GROUPS");
@@ -256,6 +257,7 @@ static void AllGroupsCard(bool chams) {
         }
         if (!s.model) ui::Hint("Animals and vehicles need the game model.");
         g_visualsDirty |= ui::Slider("Strength", &s.strength, 0.1f, 1, "%.2f");
+        WidthRow();
     }
     g_visualsDirty |= ui::Slider("Distance", &s.distance, 20, 1000, "%.0f m", true);
     ui::EndCard();
@@ -276,7 +278,21 @@ static void PreviewCard(int group, bool walls = true) {
     ui::EndCard();
 }
 
-static const char* const kModes[] = {"Textured", "Flat", "Metallic", "Prisma"};
+static const char* const kModes[] = {"Textured", "Flat", "Metallic", "Prisma", "Wireframe"};
+
+// What only a wireframe has: something between its lines.
+static void FillRows(visuals::Style& g) {
+    if (g.mode != visuals::kWireframe) return;
+    g_visualsDirty |= ui::Switch("Fill", &g.filled);
+    if (g.filled) g_visualsDirty |= ui::Color("Fill color", g.fill);
+}
+static void WidthRow() {
+    for (const visuals::Style& g : visuals::settings.groups) {
+        if (!g.Wires()) continue;
+        g_visualsDirty |= ui::Slider("Wireframe lines", &visuals::settings.wireWidth, 1, 4, "%.1f");
+        break;
+    }
+}
 
 // The player's own arms, weapon and body.
 static void LocalPage() {
@@ -292,16 +308,20 @@ static void LocalPage() {
     ui::BeginCards();
     ui::BeginCard("CHAMS");
     g_visualsDirty |= ui::Switch("Enabled", &g.chams);
-    g_visualsDirty |= ui::Choice("Mode", &g.mode, kModes, 4);
+    g_visualsDirty |= ui::Choice("Mode", &g.mode, kModes, 5);
     if (body) g_visualsDirty |= ui::Switch("Show through walls", &g.throughWalls);
     g_visualsDirty |= ui::Color(body ? "In sight" : "Color", g.visible);
     if (body) {
         g_visualsDirty |= ui::Color("Occluded", g.hidden);
+        FillRows(g);
         ui::Hint("Your body is only seen in third person, which is on the View page.");
+    } else {
+        FillRows(g);
     }
     ui::EndCard();
     ui::BeginCard("ALL CHAMS");
     g_visualsDirty |= ui::Slider("Strength", &s.strength, 0.1f, 1, "%.2f");
+    WidthRow();
     if (!s.model && !body) {
         ImGui::TextWrapped("Arms and weapon need the game's own model, but the shape is set to a simple body.");
         if (ui::Button("Use the game model")) s.model = g_visualsDirty = true;
@@ -317,16 +337,18 @@ static void ChamsPage() {
     GroupTabs([](const visuals::Style& g) { return g.chams; }, [](visuals::Style& to, const visuals::Style& from) {
         to.chams = from.chams;
         to.mode = from.mode;
+        to.filled = from.filled;
         to.throughWalls = from.throughWalls;
     });
     visuals::Style& g = visuals::settings.groups[g_group];
     ui::BeginCards();
     ui::BeginCard("CHAMS");
     g_visualsDirty |= ui::Switch("Enabled", &g.chams);
-    g_visualsDirty |= ui::Choice("Mode", &g.mode, kModes, 4);
+    g_visualsDirty |= ui::Choice("Mode", &g.mode, kModes, 5);
     g_visualsDirty |= ui::Switch("Show through walls", &g.throughWalls);
     g_visualsDirty |= ui::Color("In sight", g.visible);
     g_visualsDirty |= ui::Color("Occluded", g.hidden);
+    FillRows(g);
     ui::EndCard();
     AllGroupsCard(true);
     ui::NextColumn();

@@ -41,7 +41,8 @@ cbuffer Look : register(b1) {
     float4 Screen;    // width, height, line width, tracer width
     float4 Visible[8], Hidden[8], Box[8], Bones[8];  // by group. The a of Bones is 0 without a skeleton
     float4 Use[8];    // by group: chams, box style (1 full, 2 corners), health bar, chams through walls
-    float4 Mode[8];   // by group: x is the look of the chams
+    float4 Mode[8];   // by group: x is the look of the chams, y the width of the lines of a wireframe
+    float4 Fill[8];   // by group: between the lines of a wireframe. The a is 0 when that stays empty
     float4 More;      // whether the player's arms are shown, seconds, whether there is a layer, the vehicle that the player is in or -1
     float4 Scene;     // width and height of Depth and the layer, how far things are shown, how many are in People
     float4 Pose;      // for the preview in the menu: group, occluded, -, whether the texture is used. z: how strong a tracer is behind something
@@ -164,6 +165,27 @@ float3 Paint(uint group, float3 color, float3 n, float3 dir, float detail) {
     return color * (0.4 + 0.6 * facing) * detail;
 }
 
+bool IsWire(uint group) { return Mode[group].x > 3.5; }
+
+// A wireframe. line is how much of the pixel a line covers.
+float4 Wired(uint group, float4 look, float covered) {
+    if (Fill[group].a > 0) return float4(lerp(Fill[group].rgb, look.rgb, covered), look.a);
+    if (covered <= 0) discard;
+    return float4(look.rgb, look.a * covered);
+}
+
+// Lines for shapes that have no triangles: where the surface goes through evenly spaced planes. pixel is its size there.
+float Lattice(float3 p, float3 n, float spacing, float pixel, uint group) {
+    static const float3 kPlanes[4] = {float3(1, 0, 0), float3(0, 1, 0), float3(0, 0, 1), float3(0.57735, 0.57735, 0.57735)};
+    float covered = 0;
+    [unroll] for (int i = 0; i < 4; i++) {
+        float along = dot(n, kPlanes[i]), steps = dot(p, kPlanes[i]) / (i == 3 ? spacing * 0.57735 : spacing);
+        float away = abs(frac(steps + 0.5) - 0.5) * (i == 3 ? spacing * 0.57735 : spacing);
+        covered = max(covered, saturate(Mode[group].y * 0.5 + 0.5 - away / (max(sqrt(1 - along * along), 1e-3) * pixel)));
+    }
+    return covered;
+}
+
 // Pairs of joints and the radius of the body between them.
 static const uint kParts = 17;
 static const uint2 kPart[kParts] = {
@@ -183,6 +205,14 @@ void Ray(float2 uv, out float3 dir, out float unit) {
     float3 ray = float3(dot(InvView[0].xyz, v.xyz), dot(InvView[1].xyz, v.xyz), dot(InvView[2].xyz, v.xyz)) * ref;
     unit = length(ray);
     dir = ray / unit;
+}
+
+// How large a pixel is at a distance.
+float PixelAt(float2 uv, float3 dir, float t) {
+    float3 next;
+    float unit;
+    Ray(uv + float2(1 / Screen.x, 0), next, unit);
+    return distance(next, dir) * t;
 }
 
 float Along(float3 p, float3 a, float3 b) { float3 d = b - a; return saturate(dot(p - a, d) / max(dot(d, d), 1e-6)); }
@@ -222,6 +252,7 @@ float4 ChamsPS(ChamsIn i) : SV_Target {
     bool body = false;
     float hit = 1e9;
     float3 normal = -dir;
+    uint part = 0;
     [loop] for (uint n = 0; n < kParts; n++) {
         float4 a = Joint(i.person, kPart[n].x), b = Joint(i.person, kPart[n].y);
         if (a.w == 0 || b.w == 0) continue;
@@ -233,6 +264,7 @@ float4 ChamsPS(ChamsIn i) : SV_Target {
         float t = Hit(origin, dir, a.xyz, b.xyz, kRadius[n]);
         if (t < hit) {
             hit = t;
+            part = n;
             float3 p = origin + dir * t;
             normal = normalize(p - lerp(a.xyz, b.xyz, Along(p, a.xyz, b.xyz)));
         }
@@ -241,6 +273,19 @@ float4 ChamsPS(ChamsIn i) : SV_Target {
     if (hit > 1e8 || hit + start < 0) { if (!body) discard; ahead = 0; }
     // Clothes and gear stick out a little, so what is just in front still belongs to the person.
     uint group = Group(i.person);
+    if (IsWire(group)) {
+        bool seen = body || (ahead >= 0 && ahead < 0.3);
+        if (!seen && (ahead < 0 || Use[group].w == 0)) discard;
+        float covered = 0;
+        if (hit < 1e8) {
+            // The lines hang on the bone, so that they move with the body.
+            float3 a = Joint(i.person, kPart[part].x).xyz - CameraPosition.xyz, b = Joint(i.person, kPart[part].y).xyz - CameraPosition.xyz;
+            float3 z = distance(a, b) > 0.01 ? normalize(b - a) : float3(0, 0, 1);
+            float3 x = normalize(cross(z, abs(z.z) < 0.8 ? float3(0, 0, 1) : float3(0, 1, 0))), y = cross(z, x), p = origin + dir * hit - a;
+            covered = Lattice(float3(dot(p, x), dot(p, y), dot(p, z)), float3(dot(normal, x), dot(normal, y), dot(normal, z)), 0.09, PixelAt(uv, dir, hit + start), group);
+        }
+        return Wired(group, seen ? Visible[group] : Hidden[group], covered);
+    }
     if (body || (ahead >= 0 && ahead < 0.3)) return float4(Paint(group, Visible[group].rgb, normal, dir, 1), Visible[group].a);
     if (ahead < 0 || Use[group].w == 0) discard;
     return float4(Paint(group, Hidden[group].rgb, normal, dir, 1), Hidden[group].a);
@@ -272,12 +317,32 @@ float Outside(uint person, float3 p) {
 // Brightness of the model's own color. The game stores the square root of a color as Y, and Co or Cg.
 float Brightness(int2 at) { float y = ModelColor.Load(int3(at, 0)).x; return y * y; }
 
+// The stencil of the layer: what was drawn there, and a mark on the lines of its triangles.
+static const uint kLineMark = 128;
+uint KindAt(int2 at) { return ModelKind.Load(int3(at, 0)).y & (kLineMark - 1); }
+
+// How much of a pixel is covered by the lines of the triangles. Lines of something behind or in front don't count.
+float LinesAt(int2 at, float depth, float width) {
+    float covered = 0;
+    int reach = int(ceil(width * 0.5 - 0.5));
+    [loop] for (int y = -reach; y <= reach; y++)
+        [loop] for (int x = -reach; x <= reach; x++) {
+            int3 there = int3(at + int2(x, y), 0);
+            if (ModelKind.Load(there).y < kLineMark) continue;
+            float other = ModelDepth.Load(there).r;
+            if (other < depth * 0.93 || other > depth * 1.07) continue;
+            covered = max(covered, saturate(width * 0.5 + 0.5 - length(float2(x, y))));
+        }
+    return covered;
+}
+
 // Paints a pixel of the layer. unit is as in Ray, t the distance.
 float4 PaintModel(float2 uv, int2 at, float3 dir, float unit, float t, uint group) {
     float depth = unit / t;
     float scene = unit / max(Depth.Load(int3(uv * Scene.xy, 0)).r, 1e-7);
     bool seen = group > 5 || scene > t - max(0.08, t * 0.004);  // the arms and the weapon are in front of everything
     if (!seen && Use[group].w == 0) discard;
+    if (IsWire(group)) return Wired(group, seen ? Visible[group] : Hidden[group], LinesAt(at, depth, Mode[group].y));
 
     float edge = 0;  // softer at the outline
     static const int2 kSide[4] = {int2(1, 0), int2(-1, 0), int2(0, 1), int2(0, -1)};
@@ -307,7 +372,7 @@ float4 VehiclePS(float4 pos : SV_Position) : SV_Target {
     float2 uv = pos.xy / Screen.xy;
     int2 at = int2(uv * Scene.xy);
     float depth = ModelDepth.Load(int3(at, 0)).r;
-    if (depth <= 0 || ModelKind.Load(int3(at, 0)).y != 2) discard;
+    if (depth <= 0 || KindAt(at) != 2) discard;
     float3 dir;
     float unit;
     Ray(uv, dir, unit);
@@ -323,7 +388,7 @@ float4 HandsPS(float4 pos : SV_Position) : SV_Target {
     float2 uv = pos.xy / Screen.xy;
     int2 at = int2(uv * Scene.xy);
     float depth = ModelDepth.Load(int3(at, 0)).r;
-    uint kind = ModelKind.Load(int3(at, 0)).y, group = kind == 1 ? 7 : 6;
+    uint kind = KindAt(at), group = kind == 1 ? 7 : 6;
     if (depth <= 0 || kind > 1 || Use[group].x == 0) discard;
     float3 dir;
     float unit;
@@ -342,7 +407,7 @@ float4 ModelPS(ChamsIn i) : SV_Target {
     float2 uv = i.at.xy / Screen.xy;
     int2 at = int2(uv * Scene.xy);
     float depth = ModelDepth.Load(int3(at, 0)).r;
-    if (depth <= 0 || ModelKind.Load(int3(at, 0)).y != 0) discard;
+    if (depth <= 0 || KindAt(at) != 0) discard;
     float3 dir;
     float unit;
     Ray(uv, dir, unit);
@@ -651,14 +716,20 @@ float4 PreviewPS(float4 pos : SV_Position) : SV_Target {
     if (hit && Use[group].x > 0 && (!covered || Use[group].w > 0)) {
         float4 look = covered ? Hidden[group] : Visible[group];
         float detail = Pose.w > 0 ? 0.35 + 1.5 * dot(base, float3(0.3, 0.6, 0.1)) : 1;
-        color = lerp(color, saturate(Paint(group, look.rgb, n, dir, detail)), look.a);
+        if (IsWire(group)) {
+            float3 p = CameraPosition.xyz + dir * t, q = Local(p);
+            float covered = Lattice(q, Local(p + n) - q, car ? 0.22 : hands ? 0.035 : 0.1, PixelAt(uv, dir, t), group);
+            color = lerp(color, Fill[group].a > 0 ? lerp(Fill[group].rgb, look.rgb, covered) : look.rgb, look.a * (Fill[group].a > 0 ? 1 : covered));
+        } else {
+            color = lerp(color, saturate(Paint(group, look.rgb, n, dir, detail)), look.a);
+        }
     }
     return float4(color, 1);
 }
 )";
 
 struct Slots { int constants, depth; };
-struct Look { float screen[4], visible[kStyles][4], hidden[kStyles][4], box[kStyles][4], bones[kStyles][4], use[kStyles][4], mode[kStyles][4], more[4], scene[4], sample[4]; };
+struct Look { float screen[4], visible[kStyles][4], hidden[kStyles][4], box[kStyles][4], bones[kStyles][4], use[kStyles][4], mode[kStyles][4], fill[kStyles][4], more[4], scene[4], sample[4]; };
 
 // Our copies of what the game's lighting shader read. Deferred contexts can record two at once,
 // for the picture and for a reflection, so each size has its own.
@@ -680,14 +751,16 @@ struct Layer {
     ID3D11ShaderResourceView* views[4];  // color, normal, depth, kind
 };
 
-SRWLOCK g_modelLock = SRWLOCK_INIT;  // guards the next five
+SRWLOCK g_modelLock = SRWLOCK_INIT;  // guards everything up to g_layerFailed
 std::unordered_set<void*> g_skinned;             // vertex shaders
 enum Material { kNoMaterial, kCharacter, kWeaponMaterial, kVehicle };
 std::unordered_map<void*, Material> g_materials;      // pixel shaders
 Layer g_layer;
-ID3D11DepthStencilState* g_layerState;
+ID3D11DepthStencilState *g_layerState, *g_wireState;
+struct Rasters { ID3D11RasterizerState *solid, *wires; };
+std::unordered_map<ID3D11RasterizerState*, Rasters> g_rasters;  // the game's own, which are kept alive -> what a wireframe uses instead
 bool g_layerFailed;
-volatile LONG g_drawModels, g_drawVehicles, g_drawWeapons, g_viewSize, g_parts, g_lastParts;
+volatile LONG g_drawModels, g_drawVehicles, g_drawWeapons, g_drawWires, g_viewSize, g_parts, g_lastParts;
 
 SRWLOCK g_lock = SRWLOCK_INIT;
 std::unordered_map<uint64_t, Slots> g_lighting;  // by the shader's hash
@@ -837,11 +910,39 @@ bool MakeLayer(ID3D11DeviceContext* context, UINT width, UINT height) {
         s.StencilReadMask = s.StencilWriteMask = 0xFF;
         s.FrontFace = s.BackFace = {D3D11_STENCIL_OP_KEEP, D3D11_STENCIL_OP_KEEP, D3D11_STENCIL_OP_REPLACE, D3D11_COMPARISON_ALWAYS};
         ok = ok && SUCCEEDED(device->CreateDepthStencilState(&s, &g_layerState));
+        // The lines only leave a mark beside the kind. A part that is drawn in front of them later wipes it out.
+        s.DepthWriteMask = D3D11_DEPTH_WRITE_MASK_ZERO;
+        s.StencilWriteMask = 0x80;
+        ok = ok && SUCCEEDED(device->CreateDepthStencilState(&s, &g_wireState));
     }
     device->Release();
     Log("Visuals: %s a %ux%u layer for the characters", ok ? "made" : "could not make", width, height);
     if (!ok) { DropLayer(); g_layerFailed = true; }
     return ok;
+}
+
+// The surface goes back a little, so that the lines of its triangles are always in front of it. Call with g_modelLock held.
+const Rasters* FindRasters(ID3D11DeviceContext* context, ID3D11RasterizerState* own) {
+    auto it = g_rasters.find(own);
+    if (it != g_rasters.end()) return &it->second;
+    D3D11_RASTERIZER_DESC d = {};
+    d.FillMode = D3D11_FILL_SOLID;
+    d.CullMode = D3D11_CULL_BACK;
+    d.DepthClipEnable = TRUE;
+    if (own) own->GetDesc(&d);
+    D3D11_RASTERIZER_DESC lines = d;
+    lines.FillMode = D3D11_FILL_WIREFRAME;
+    lines.MultisampleEnable = lines.AntialiasedLineEnable = FALSE;
+    d.DepthBias -= 64;  // near is 1
+    d.SlopeScaledDepthBias -= 1;
+    Rasters made = {};
+    ID3D11Device* device = nullptr;
+    context->GetDevice(&device);
+    bool ok = SUCCEEDED(device->CreateRasterizerState(&d, &made.solid)) && SUCCEEDED(device->CreateRasterizerState(&lines, &made.wires));
+    device->Release();
+    if (!ok) { Drop(made.solid); return nullptr; }
+    if (own) own->AddRef();
+    return &(g_rasters[own] = made);
 }
 
 // The view that belongs to a depth texture, made when it is new. Call with the lock held.
@@ -945,6 +1046,8 @@ Look MakeLook(float width, float height, float line) {
         const float use[4] = {float(style.chams), float(style.boxStyle), float(style.health), float(style.throughWalls)};
         memcpy(look.use[g], use, sizeof(use));
         look.mode[g][0] = float(style.mode);
+        look.mode[g][1] = std::min(s.wireWidth * std::max(height / 1080, 1.0f), 7.0f);
+        color(look.fill[g], style.fill, style.filled);
     }
     look.more[1] = float(GetTickCount64() % 1000000) / 1000;
     look.more[3] = -1;
@@ -1153,6 +1256,7 @@ void DrawSample(ID3D11Device* device, ID3D11DeviceContext* context) {
     Look look = MakeLook(float(width), float(height), 3);
     const float sample[4] = {float(g_sample.group), g_sample.occluded ? 1.0f : 0.0f, 0, s.model ? 1.0f : 0.0f};
     memcpy(look.sample, sample, sizeof(sample));
+    for (auto& m : look.mode) m[1] = s.wireWidth * 2;
     const float black[4] = {0, 0, 0, 1};
     g_deferred->ClearRenderTargetView(g_sample.target, black);
     if (Fill(g_deferred, g_sample.camera, camera, 44) && Begin(g_sample.target, g_sample.camera, Rows({Model(g_sample.group)}), look)) {
@@ -1186,6 +1290,7 @@ void Load(HMODULE self) {
         add("hidden", c.hidden);
         add("box", c.box);
         add("bones", c.bones);
+        add("fill", c.fill);
     }
     fade::Add("tracers.mine", settings.tracers.mineColor);
     fade::Add("tracers.others", settings.tracers.othersColor);
@@ -1210,7 +1315,7 @@ void Load(HMODULE self) {
     while (fgets(line, sizeof(line), f)) {
         int count = sscanf(line, "%31s %f %f %f %f %f %f", key, &v[0], &v[1], &v[2], &v[3], &v[4], &v[5]) - 1;
         auto is = [&](const char* name, int values) { return count == values && !strcmp(key, name); };
-        auto mode = [](float value) { return std::min(std::max(int(value), 0), int(kPrisma)); };
+        auto mode = [](float value) { return std::min(std::max(int(value), 0), int(kWireframe)); };
         if (is("model", 1)) s.model = v[0] != 0;
         else if (is("distance", 1)) s.distance = v[0];
         else if (is("tracers", 6)) {
@@ -1233,6 +1338,7 @@ void Load(HMODULE self) {
         else if (is("tracers.mine", 3)) memcpy(t.mineColor, v, 12);
         else if (is("tracers.others", 3)) memcpy(t.othersColor, v, 12);
         else if (is("strength", 1)) s.strength = v[0];
+        else if (is("wires", 1)) s.wireWidth = v[0] >= 1 ? std::min(v[0], 4.0f) : 1;
         else if (is("chams", 1)) all.chams = v[0] != 0;
         else if (is("walls", 1)) all.throughWalls = v[0] != 0;
         else if (is("boxes", 1)) boxes = v[0] != 0;
@@ -1261,7 +1367,8 @@ void Load(HMODULE self) {
                 c.skeleton = v[4] != 0;
                 c.health = v[5] != 0;
             }
-            float* color = !strcmp(name, "visible") ? c.visible : !strcmp(name, "hidden") ? c.hidden : !strcmp(name, "box") ? c.box : !strcmp(name, "bones") ? c.bones : nullptr;
+            if (count == 1 && !strcmp(name, "filled")) c.filled = v[0] != 0;
+            float* color = !strcmp(name, "fill") ? c.fill : !strcmp(name, "visible") ? c.visible : !strcmp(name, "hidden") ? c.hidden : !strcmp(name, "box") ? c.box : !strcmp(name, "bones") ? c.bones : nullptr;
             if (count == 3 && color) memcpy(color, v, 12);
         }
     }
@@ -1284,7 +1391,7 @@ void Save() {
     FILE* f = _wfopen(g_file.c_str(), L"w");
     if (!f) { Log("Could not write visuals.ini"); return; }
     const Settings& s = settings;
-    fprintf(f, "model %d\ndistance %f\nstrength %f\n", s.model, s.distance, s.strength);
+    fprintf(f, "model %d\ndistance %f\nstrength %f\nwires %f\n", s.model, s.distance, s.strength, s.wireWidth);
     const Tracers& t = s.tracers;
     // the player's, the others', through walls, seconds shown, seconds fading, width
     fprintf(f, "tracers %d %d %d %f %f %f\n", t.mine, t.others, t.throughWalls, t.show, t.fade, t.width);
@@ -1301,6 +1408,8 @@ void Save() {
         color("hidden", c.hidden);
         color("box", c.box);
         color("bones", c.bones);
+        color("fill", c.fill);
+        fprintf(f, "%s.filled %d\n", kGroupKeys[g], c.filled);
     }
     fclose(f);
 }
@@ -1388,6 +1497,14 @@ ModelDraw::ModelDraw(ID3D11DeviceContext* context) : m_context(context) {
             context->OMGetDepthStencilState(&m_state, &m_ref);
             context->OMSetRenderTargets(2, g_layer.targets, g_layer.depth);
             context->OMSetDepthStencilState(g_layerState, kind == kWeaponMaterial ? 1 : kind == kVehicle ? 2 : 0);
+            // The kinds that have a wireframe, as bits. What only has bones may be anybody's.
+            if (g_drawWires >> kind & 1) {
+                context->RSGetState(&m_raster);
+                if (const Rasters* r = FindRasters(context, m_raster)) {
+                    context->RSSetState(r->solid);
+                    m_wires = r->wires;
+                }
+            }
         }
         ReleaseSRWLockExclusive(&g_modelLock);
     }
@@ -1406,8 +1523,18 @@ ModelDraw::ModelDraw(ID3D11DeviceContext* context) : m_context(context) {
     if (m_depth) m_depth->Release();
 }
 
+bool ModelDraw::Wires() {
+    if (!m_wires) return false;
+    m_context->OMSetRenderTargets(0, nullptr, g_layer.depth);
+    m_context->OMSetDepthStencilState(g_wireState, 0x80);
+    m_context->RSSetState(m_wires);
+    return true;
+}
+
 ModelDraw::~ModelDraw() {
     if (!m_active) return;
+    if (m_wires) m_context->RSSetState(m_raster);
+    if (m_raster) m_raster->Release();
     m_context->OMSetRenderTargets(8, m_targets, m_depth);
     m_context->OMSetDepthStencilState(m_state, m_ref);
     for (auto* t : m_targets) if (t) t->Release();
@@ -1465,6 +1592,10 @@ void Frame(IDXGISwapChain* chain, ID3D11Device* device, ID3D11DeviceContext* con
     InterlockedExchange(&g_drawModels, active && settings.Chams() && settings.model);
     InterlockedExchange(&g_drawVehicles, settings.groups[kVehicles].chams);
     InterlockedExchange(&g_drawWeapons, active && Hands());
+    LONG wires = 0;
+    for (int g = 0; g < kStyles; g++)
+        if (settings.groups[g].Wires()) wires |= g == kVehicles ? 1 << kVehicle : g == kWeapon ? 1 << kWeaponMaterial : 1 << kCharacter | 1 << kNoMaterial;
+    InterlockedExchange(&g_drawWires, wires);
     LONG frame = InterlockedIncrement(&g_frame);
     if (g_failed || !(active || g_sample.wanted)) return;
     if (!g_device && !Init(device)) { g_failed = true; return; }
@@ -1517,6 +1648,13 @@ void Reset() {
     AcquireSRWLockExclusive(&g_modelLock);
     DropLayer();
     Drop(g_layerState);
+    Drop(g_wireState);
+    for (auto& r : g_rasters) {
+        if (r.first) r.first->Release();
+        r.second.solid->Release();
+        r.second.wires->Release();
+    }
+    g_rasters.clear();
     g_layerFailed = false;
     ReleaseSRWLockExclusive(&g_modelLock);
     InterlockedExchange(&g_viewSize, 0);

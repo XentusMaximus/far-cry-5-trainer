@@ -426,6 +426,7 @@ struct DrawHook {
             if (!kDispatch && visuals::WantsDraws() && !InPresent()) {
                 visuals::ModelDraw again(context);  // the same model once more, into our own layer
                 if (again) original(context, args...);
+                if (again && again.Wires()) original(context, args...);
             }
             return;
         }
