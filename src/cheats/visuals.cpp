@@ -152,11 +152,51 @@ float4 FullVS(uint v : SV_VertexID) : SV_Position { return Position(Corner(v) * 
 
 float3 Rainbow(float x) { return 0.5 + 0.5 * cos(6.2832 * (x + float3(0, 0.33, 0.67))); }
 
-// detail is how bright the model's own texture is, around 1.
-float3 Paint(uint group, float3 color, float3 n, float3 dir, float detail) {
+// Smooth noise from 0 to 1.
+float Hash(int3 c) {
+    uint h = uint(c.x) * 73856093u ^ uint(c.y) * 19349663u ^ uint(c.z) * 83492791u;
+    h = (h ^ (h >> 13)) * 1274126177u;
+    return ((h ^ (h >> 16)) & 0xFFFF) / 65535.0;
+}
+float Noise(float3 p) {
+    int3 c = int3(floor(p));
+    float3 f = p - floor(p);
+    f = f * f * f * (f * (f * 6 - 15) + 10);
+    float4 low = float4(Hash(c), Hash(c + int3(1, 0, 0)), Hash(c + int3(0, 1, 0)), Hash(c + int3(1, 1, 0)));
+    float4 high = float4(Hash(c + int3(0, 0, 1)), Hash(c + int3(1, 0, 1)), Hash(c + int3(0, 1, 1)), Hash(c + 1));
+    float4 x = lerp(low, high, f.z);
+    float2 y = lerp(x.xz, x.yw, f.x);
+    return lerp(y.x, y.y, f.y);
+}
+float Smoke(float3 p) { return Noise(p) * 0.56 + Noise(p * 2.03 + 7) * 0.28 + Noise(p * 4.1 + 13) * 0.16; }
+
+// Violet and blue smoke that drifts through black, with red spots. It has a second layer deeper inside the model.
+// p: where the pixel is on the model, in meters. dir: the way there from the eye, seen from the model too.
+float3 DarkMatter(float3 p, float3 dir, float size, float facing, float detail) {
+    float t = More.y;
+    float3 q = p / size;
+    float3 sway = float3(Noise(q * 0.8 + float3(0, 0, t * 0.31)), Noise(q * 0.8 + float3(5.2, 1.3, -t * 0.27)), Noise(q.zxy * 0.8 + float3(t * 0.29, 9, 2))) - 0.5;
+    float front = Smoke(q + sway * 3.2 + float3(0, t * 0.11, 0));
+    float deep = Smoke((q + dir * 0.9) * 0.75 - sway.yzx * 2.6 + float3(31, 4, -t * 0.09));
+    float3 color = float3(0.010, 0.004, 0.028);
+    color += float3(0.04, 0.08, 0.50) * smoothstep(0.42, 0.80, deep);
+    color += float3(0.36, 0.05, 0.78) * pow(smoothstep(0.40, 0.76, front), 1.5);
+    float thread = pow(saturate(1 - abs(front - 0.52) * 11), 3) * smoothstep(0.40, 0.66, deep);
+    color += float3(0.66, 0.30, 1.0) * thread * 0.7;
+    color += float3(0.80, 0.02, 0.20) * pow(smoothstep(0.66, 0.95, Noise(q * 1.2 - sway * 2.5 + float3(17, -t * 0.17, 3))), 1.4) * 0.8;
+    color *= (0.5 + 0.5 * facing) * lerp(1, detail, 0.35);
+    return color + float3(0.34, 0.12, 0.62) * pow(1 - facing, 3) * 0.6;
+}
+bool IsDarkMatter(uint group) { return Mode[group].x > 4.5; }
+// It is as dark as it should be only when nothing shines through.
+float Opacity(uint group, float a) { return IsDarkMatter(group) ? 1 : a; }
+
+// detail is how bright the model's own texture is, around 1. For p and inward see DarkMatter.
+float3 Paint(uint group, float3 color, float3 n, float3 dir, float detail, float3 p, float3 inward) {
     float facing = saturate(-dot(n, dir));
     int mode = int(Mode[group].x + 0.5);
     if (mode == 1) return color;
+    if (mode == 5) return DarkMatter(p, inward, group == 4 ? 0.4 : group < 6 ? 0.16 : 0.06, facing, detail);
     if (mode == 2) {  // a made-up studio with a bright sky, a dark horizon and two lamps
         float3 r = reflect(dir, n);
         float sky = lerp(0.12, 0.95, smoothstep(-0.05, 0.75, r.z)) + 0.35 * smoothstep(0.1, -0.7, r.z);
@@ -212,7 +252,7 @@ float4 GlowPS(float4 pos : SV_Position) : SV_Target {
     return color;
 }
 
-bool IsWire(uint group) { return Mode[group].x > 3.5; }
+bool IsWire(uint group) { return Mode[group].x > 3.5 && Mode[group].x < 4.5; }
 
 // A wireframe. line is how much of the pixel a line covers.
 float4 Wired(uint group, float4 look, float covered) {
@@ -261,6 +301,9 @@ float PixelAt(float2 uv, float3 dir, float t) {
     Ray(uv + float2(1 / Screen.x, 0), next, unit);
     return distance(next, dir) * t;
 }
+
+// A direction or a place seen from the camera: right, up, ahead.
+float3 InView(float3 v) { return InvView[0].xyz * v.x + InvView[1].xyz * v.y + InvView[2].xyz * v.z; }
 
 float Along(float3 p, float3 a, float3 b) { float3 d = b - a; return saturate(dot(p - a, d) / max(dot(d, d), 1e-6)); }
 
@@ -337,9 +380,10 @@ float4 ChamsPS(ChamsIn i) : SV_Target {
         }
         return Wired(group, seen ? Visible[group] : Hidden[group], covered);
     }
-    if (body || (ahead >= 0 && ahead < 0.3)) return float4(Paint(group, Visible[group].rgb, normal, dir, 1), Visible[group].a);
+    float3 on = origin + dir * min(hit, scene) + CameraPosition.xyz - Joint(i.person, kJoints).xyz;
+    if (body || (ahead >= 0 && ahead < 0.3)) return float4(Paint(group, Visible[group].rgb, normal, dir, 1, on, dir), Opacity(group, Visible[group].a));
     if (ahead < 0 || Use[group].w == 0) discard;
-    return float4(Paint(group, Hidden[group].rgb, normal, dir, 1), Hidden[group].a);
+    return float4(Paint(group, Hidden[group].rgb, normal, dir, 1, on, dir), Opacity(group, Hidden[group].a));
 }
 
 // How far a point is outside of a person's simple body, or of an animal around its bones.
@@ -388,7 +432,8 @@ float LinesAt(int2 at, float depth, float width) {
 }
 
 // Paints a pixel of the layer. unit is as in Ray, t the distance.
-float4 PaintModel(float2 uv, int2 at, float3 dir, float unit, float t, uint group) {
+// zero: a point that moves with the model, seen from the camera. The arms and the weapon move with the camera instead.
+float4 PaintModel(float2 uv, int2 at, float3 dir, float unit, float t, uint group, float3 zero) {
     float depth = unit / t;
     float scene = unit / max(Depth.Load(int3(uv * Scene.xy, 0)).r, 1e-7);
     bool seen = group > 5 || scene > t - max(0.08, t * 0.004);  // the arms and the weapon are in front of everything
@@ -403,7 +448,12 @@ float4 PaintModel(float2 uv, int2 at, float3 dir, float unit, float t, uint grou
     n = dot(n, n) > 0.01 ? normalize(n) : -dir;
     float detail = 0.35 + 1.5 * sqrt(Brightness(at));
     float4 look = seen ? Visible[group] : Hidden[group];
-    return float4(Paint(group, look.rgb, n, dir, detail), look.a * (0.4 + 0.6 * edge));
+    float3 p = dir * t - zero, inward = dir;
+    if (group > 5) {
+        p = InView(p);
+        inward = InView(dir);
+    }
+    return float4(Paint(group, look.rgb, n, dir, detail, p, inward), Opacity(group, look.a) * (0.4 + 0.6 * edge));
 }
 
 // Whether a point is in the box of a vehicle, or close to it.
@@ -430,7 +480,7 @@ float4 VehiclePS(float4 pos : SV_Position) : SV_Target {
     Ray(uv, dir, unit);
     float t = unit / depth;
     if (t > Scene.z || (More.w >= 0 && InVehicle(uint(More.w), dir * t))) discard;
-    return PaintModel(uv, at, dir, unit, t, 4);
+    return PaintModel(uv, at, dir, unit, t, 4, -CameraPosition.xyz);
 }
 
 // The player's arms and weapon. Nothing says that they are the player's, but nothing else is this close to
@@ -452,7 +502,7 @@ float4 HandsPS(float4 pos : SV_Position) : SV_Target {
             float4 base = Joint(i, kJoints);
             if (base.w > 0 && distance(base.xyz + float3(0, 0, 1), CameraPosition.xyz) < 3 && Outside(i, dir * t) < 0.1) discard;
         }
-    return PaintModel(uv, at, dir, unit, t, group);
+    return PaintModel(uv, at, dir, unit, t, group, 0);
 }
 
 float4 ModelPS(ChamsIn i) : SV_Target {
@@ -476,7 +526,7 @@ float4 ModelPS(ChamsIn i) : SV_Target {
         float theirs = Outside(uint(other), p);
         if (theirs < mine || (theirs == mine && uint(other) < i.person)) discard;
     }
-    return PaintModel(uv, at, dir, unit, t, Group(i.person));
+    return PaintModel(uv, at, dir, unit, t, Group(i.person), Joint(i.person, kJoints).xyz - CameraPosition.xyz);
 }
 
 // ---- skeleton
@@ -790,7 +840,8 @@ float4 PreviewPS(float4 pos : SV_Position) : SV_Target {
             float covered = Lattice(q, Local(p + n) - q, car ? 0.22 : hands ? 0.035 : 0.1, PixelAt(uv, dir, t), group);
             color = lerp(color, Fill[group].a > 0 ? lerp(Fill[group].rgb, look.rgb, covered) : look.rgb, look.a * (Fill[group].a > 0 ? 1 : covered));
         } else {
-            color = lerp(color, saturate(Paint(group, look.rgb, n, dir, detail)), look.a);
+            float3 on = CameraPosition.xyz + dir * t;
+            color = lerp(color, saturate(Paint(group, look.rgb, n, dir, detail, Local(on), Local(on + dir) - Local(on))), Opacity(group, look.a));
         }
     }
     uint around = hands ? (nearWhat >= 8 ? 7 : 6) : uint(Pose.x);
@@ -1585,7 +1636,7 @@ void Load(HMODULE self) {
     while (fgets(line, sizeof(line), f)) {
         int count = sscanf(line, "%31s %f %f %f %f %f %f", key, &v[0], &v[1], &v[2], &v[3], &v[4], &v[5]) - 1;
         auto is = [&](const char* name, int values) { return count == values && !strcmp(key, name); };
-        auto mode = [](float value) { return std::min(std::max(int(value), 0), int(kWireframe)); };
+        auto mode = [](float value) { return std::min(std::max(int(value), 0), int(kDarkMatter)); };
         if (is("model", 1)) s.model = v[0] != 0;
         else if (is("distance", 1)) s.distance = v[0];
         else if (is("tracers", 6)) {

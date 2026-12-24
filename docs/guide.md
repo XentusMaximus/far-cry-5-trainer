@@ -36,7 +36,7 @@ The **Chams** and **ESP** pages have chams (one color for what is in sight and o
 Choose a group at the top: hostiles, friendlies, neutral, animals or vehicles. Everything in the first card then only counts for that group, so hostiles can have a box and chams while friendlies have nothing. A dot marks the groups that have something on. **Use these switches for all groups** copies the switches, but not the colors.
 
 - **Box**: off, the full box or only its corners.
-- **Mode**: Textured keeps the pattern of the clothes, Flat is one plain color, Metallic looks like polished metal, Prisma is a moving rainbow and Wireframe draws the lines of the model's triangles.
+- **Mode**: Textured keeps the pattern of the clothes, Flat is one plain color, Metallic looks like polished metal, Prisma is a moving rainbow, Wireframe draws the lines of the model's triangles and Dark matter is slowly moving violet and blue smoke with a few red spots, in its own colors and always at full strength.
 - **Fill**: only for Wireframe. It paints the areas between the lines with **Fill color**. Without it you see through them. **Wireframe lines** sets the thickness for all groups. Models have many small triangles, so far away the lines run together.
 - **Glowing outline**: a glow around the models, with its own color, thickness and glow strength for each group. It also works without the chams, and it follows **Show through walls**.
 - **Shape**: Game model draws the character's real model a second time into a layer of the trainer. Simple body follows the bones, and is also used when the game did not draw a person's model.

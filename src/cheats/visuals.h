@@ -7,7 +7,7 @@ namespace visuals {
 // Everybody belongs to one of these, and each has its own switches and colors.
 // The player's own body, arms and weapon come after them and only have chams.
 enum Group { kHostiles, kFriendlies, kNeutrals, kAnimals, kVehicles, kGroups, kSelf = kGroups, kArms, kWeapon, kStyles };
-enum Mode { kTextured, kFlat, kMetallic, kPrisma, kWireframe };
+enum Mode { kTextured, kFlat, kMetallic, kPrisma, kWireframe, kDarkMatter };
 enum BoxStyle { kNoBox, kFullBox, kCorners };
 
 // What can stand around the box of somebody, each on one of its sides.

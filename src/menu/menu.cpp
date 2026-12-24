@@ -276,7 +276,7 @@ static void ShowPreview(int group, bool walls = true) {
     g_previewWalls = walls;
 }
 
-static const char* const kModes[] = {"Textured", "Flat", "Metallic", "Prisma", "Wireframe"};
+static const char* const kModes[] = {"Textured", "Flat", "Metallic", "Prisma", "Wireframe", "Dark matter"};
 
 // What only a wireframe has: something between its lines.
 static void FillRows(visuals::Style& g) {
@@ -316,11 +316,13 @@ static void LocalPage() {
     ui::BeginCards();
     ui::BeginCard("CHAMS");
     g_visualsDirty |= ui::Switch("Enabled", &g.chams);
-    g_visualsDirty |= ui::Choice("Mode", &g.mode, kModes, 5);
+    g_visualsDirty |= ui::Choice("Mode", &g.mode, kModes, IM_ARRAYSIZE(kModes));
     if (body) g_visualsDirty |= ui::Switch("Show through walls", &g.throughWalls);
-    g_visualsDirty |= ui::Color(body ? "In sight" : "Color", g.visible);
+    const bool own = g.mode == visuals::kDarkMatter;
+    if (own) ui::Hint("Moving violet and blue smoke. It has its own colors.");
+    if (!own) g_visualsDirty |= ui::Color(body ? "In sight" : "Color", g.visible);
     if (body) {
-        g_visualsDirty |= ui::Color("Occluded", g.hidden);
+        if (!own) g_visualsDirty |= ui::Color("Occluded", g.hidden);
         FillRows(g);
         ui::Hint("Your body is only seen in third person, which is on the View page.");
     } else {
@@ -356,10 +358,14 @@ static void ChamsPage() {
     ui::BeginCards();
     ui::BeginCard("CHAMS");
     g_visualsDirty |= ui::Switch("Enabled", &g.chams);
-    g_visualsDirty |= ui::Choice("Mode", &g.mode, kModes, 5);
+    g_visualsDirty |= ui::Choice("Mode", &g.mode, kModes, IM_ARRAYSIZE(kModes));
     g_visualsDirty |= ui::Switch("Show through walls", &g.throughWalls);
-    g_visualsDirty |= ui::Color("In sight", g.visible);
-    g_visualsDirty |= ui::Color("Occluded", g.hidden);
+    if (g.mode == visuals::kDarkMatter) {
+        ui::Hint("Moving violet and blue smoke. It has its own colors, also behind walls.");
+    } else {
+        g_visualsDirty |= ui::Color("In sight", g.visible);
+        g_visualsDirty |= ui::Color("Occluded", g.hidden);
+    }
     FillRows(g);
     ui::EndCard();
     OutlineCard(g);

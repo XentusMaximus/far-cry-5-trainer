@@ -13,7 +13,7 @@ An internal trainer for the single-player campaign of Far Cry 5. It runs inside 
 | **Lighting**, **Things** | Recolors the sun, moon, sunlight, sky, lamps, clouds, leaves, grass, fire and smoke. Any color can also fade through the rainbow |
 | **Picker** | Click anything in the game to find what draws it, then give it a color |
 | **Chams**, **ESP** | Colored models, wireframes, glowing outlines, boxes, skeletons, health, weapon names and distances that you place by drag and drop, set separately for hostiles, friendlies, neutral people, animals and vehicles |
-| **Local** | Chams for your own arms, weapon and body |
+| **Local** | Chams for your own arms, weapon and body, including a moving dark matter camo |
 | **Tracers** | Lines that follow each bullet and each throw, hitmarkers, and where a throw will land |
 | **View** | Field of view, weapon position, third person and a watermark |
 | **Aim** | Aimbot (snap or silent) with autoshoot, and magic bullets, with a choice of targets |

@@ -422,6 +422,12 @@ This is how the chams, the wireframe and the outline get the exact shape of a mo
 
 **Outline.** This needs nothing more from the game. All pixels of the models go into a mask, and two passes find the nearest one, first in the row and then in the column. That gives the true distance in pixels.
 
+**Moving patterns (the Dark matter mode).** The repeated draw gives depth and normal, but no texture coordinates. So the pattern is a 3D noise that is read at the place of each pixel, which comes from the depth:
+
+- What the place is measured from decides if the pattern sticks to the model: the person's position for people, the world for vehicles, and the camera for the own arms and weapon.
+- The arms and weapon move against the camera when aiming or reloading, so their pattern can slide a little. To fix it to the weapon, the weapon's own matrix or the texture coordinates of its vertex shader would be needed. Neither was looked for yet.
+- It is painted on the finished picture, so the light of the world does not change it. The person tried it in the real game and kept it this way.
+
 ## 12. Open questions and guesses
 
 - The box of `CGraphicComponent` (`+0xA8`) looks right in the logs, but whether it is always relative to the body is a guess. The trainer accepts both.
