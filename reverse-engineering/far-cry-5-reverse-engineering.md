@@ -45,7 +45,7 @@ Files next to this one, all made by scanning the DLL:
 
 Matrices are row vectors: `world = x * right + y * forward + z * up + position`.
 
-**Health:** `CCountersComponentGO` `+0x48` is an object with the current value at `+0x18` and the maximum at `+0x1C` (floats).
+**Health:** `CCountersComponentGO` `+0x48` is an object with the current value at `+0x18` and the maximum at `+0x1C` (floats). Some vehicles have 0 of 0, so do not take that for destroyed.
 
 **Relation to the player:** `CPawnAgent + 0x298` for people (table there `0x45EAC00`), `CAnimalAgentBase + 0x2C70` for animals (table `0x452DFC8`), given to the function `0x260BFC0` with a pointer to the player's handle.
 
@@ -186,7 +186,7 @@ The rig has its bones at `+0x00`, count at `+0x0C`, 0x30 bytes each with the nam
 2. Turn: turn of the entity, times the turn of the bone at pawn state `+0x30`, times an extra turn at camera `+0xD4`.
 3. `0xF420B0` fills that extra turn every frame, from pawn state `+0x534` (pitch, roll, yaw in radians) and the camera shakes.
 
-**Camera bob.** In the logs `+0x534` and the height did not swing at all, while the bone swung by up to 5 degrees. So the bob comes from the bone, which means from the animation. The trainer measures how the bone swings around the look angles, writes the opposite turn to `+0x534` before method 38, and puts the old value back afterwards. It leaves out the extra turn for 0.4 seconds after a shot, because recoil uses it too.
+**Camera bob.** In the logs `+0x534` and the height did not swing at all, while the bone swung by up to 5 degrees. (In one later log `+0x534` moved by 2.3 degrees once, before any shot. Why is not known.) So the bob comes from the bone, which means from the animation. The trainer measures how the bone swings around the look angles, writes the opposite turn to `+0x534` before method 38, and puts the old value back afterwards. It leaves out the extra turn for 0.4 seconds after a shot, because recoil uses it too.
 
 **Render camera** (`0xBE8080(camera)`): `+0x14`, `+0x18` field of view, `+0x1C`, `+0x20` the same for the hands, `+0x7C` eye, `+0x94` forward, `+0xA0` up, `+0xAC` right. All angles are in radians. Change it after method 38 of the camera has run.
 
@@ -220,7 +220,7 @@ The rig has its bones at `+0x00`, count at `+0x0C`, 0x30 bytes each with the nam
 | `+0x54` | meters flown |
 | `+0x64` | energy left |
 
-**The update has phases.** Phase 1 (`0x1E30750`) asks for a ray along the next step. Phase 2 (`0x1E30140`) reads what it hit (`0x1DD3320`), then moves or removes the bullet. Changes to the direction belong before phase 1. A bullet with 0 meters flown is put back to the eye, so one that is placed somewhere else needs a small value there.
+**The update has phases.** Phase 1 (`0x1E30750`) asks for a ray along the next step. Phase 2 (`0x1E30140`) reads what it hit (`0x1DD3320`), then moves or removes the bullet. Changes to the direction belong before phase 1. One shot in the log had a speed of 280 m/s and gravity of -20 m/s², starting after 40 m. A bullet with 0 meters flown is put back to the eye, so one that is placed somewhere else needs a small value there.
 
 **Ray results** are lists of hits, 0x30 bytes each: place at `+0x00`, body number at `+0x18`. `0x78D890(world, number)` gives the body, whose handle is at `+0x08`. Bodies without an entity are walls and ground.
 
@@ -276,13 +276,37 @@ Not looked at yet, but promising: `SetTimeOfDay`, `SetTimeScale`, `SetPlayerMone
 - **Depth** is 0.1 / distance, and 0 for the sky.
 - **G-buffer:** target 0 = square root of the color as Y with Co and Cg in a checkerboard, smoothness in z. Target 1 (R10G10B10A2) = world normal * 2.0079 - 1.
 - **Characters** have a `BlendMatrices` buffer in the vertex shader. Material names start with `Character`, `Weapon` or `Vehicle`.
+- The scene's depth texture is `R32G8X24_TYPELESS` (format 19), in one log with 2560x1440.
 - The arms and weapon are drawn with their own field of view. To match the picture, multiply how far a point of the weapon is right and up from the middle of the view by `tan(world / 2) / tan(hands / 2)`.
+
+### Drawing the game's models again
+
+This is how the chams, the wireframe and the outline get the exact shape of a model (all seen, with good performance):
+
+1. **Find the draws.** After each draw, look at the shaders that are set. A vertex shader with `BlendMatrices`, or a pixel shader whose material name starts with `Character`, `Vehicle` or `Weapon`, belongs to a model. The same models are also drawn in other passes, such as shadows, so only take draws where target 1 is `R10G10B10A2` and as large as the main picture.
+2. **Repeat the draw** with the same arguments, into targets of your own with their own depth. All buffers, bones and textures are still set, so the pose is always right. Own depth also keeps the parts behind walls. The first frame with characters had 17 such draws.
+3. **Skip draws with unordered access views** in the targets, because setting other targets would lose them.
+4. **Remember the kind in the stencil:** 0 for characters, 1 for weapons, 2 for vehicles. The game's own stencil is not touched.
+5. **Put the game's state back** afterwards: targets, depth state and rasterizer state.
+
+- **Weapons come in two kinds:** with bones and without. Both have been seen in first person, with viewport depths from 0 to 1, so the game does not squeeze the weapon into a part of the depth range.
+- **Whose pixel it is** is not in the draw. The trainer gives each pixel to the person whose bones are nearest. For the arms and weapon it uses the material and the distance to the camera (1.2 m and 1.5 m).
+- **Behind walls** the game does not draw people at all, until the answer of the hidden-object test (`0x4F71640`, section 4) is changed for them.
+
+**Wireframe.** The same draw a third time, with a copy of the game's rasterizer state set to `D3D11_FILL_WIREFRAME`. This shows the real triangles, and needs no change to the shaders.
+
+- It only writes bit 128 of the stencil. A part that is drawn in front of it later overwrites that, so hidden lines disappear by themselves.
+- Lines and surface have the same depth and flicker against each other. The surface needs a depth bias **below** 0 (-64, slope -1) to go back, because near is 1 and far is 0 in this game.
+- One rasterizer state is made for each one that the game uses, so its culling is kept.
+
+**Outline.** This needs nothing more from the game. All pixels of the models go into a mask, and two passes find the nearest one, first in the row and then in the column. That gives the true distance in pixels.
 
 ## 12. Open questions and guesses
 
 - The box of `CGraphicComponent` (`+0xA8`) looks right in the logs, but whether it is always relative to the body is a guess. The trainer accepts both.
 - The turning of the head (section 6) passes a test with the game's own code. How it looks in the real game is not confirmed yet.
 - Whether headlights and lamps use the same glow shader as the sun is not checked.
+- How the game picks a simpler model for far away people was not looked at. It decides how dense the wireframe looks at a distance.
 - The moon should be recolorable like the sun, through the values named in section 11. Not tried.
 - Particles such as smoke get their sunlight in vertex shaders, which are not patched.
 - The buffer value `FireGlowEV` in `CGlobalShaderParameterProvider` exists and is not used yet.
