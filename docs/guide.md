@@ -63,20 +63,22 @@ The **Tracers** page draws a line along the way of each bullet, from the muzzle 
 - **Hitmarker** puts a cross where a tracer hits a person, an animal or anything else with health. It fades with its line.
 - **Throw prediction** draws the way of dynamite, a grenade or a knife while you aim it, up to the first solid thing it hits, with a ring where it lands. Leaves do not stop it. The line changes its color when somebody is in the way. What happens after the first hit, such as bouncing or rolling, is not predicted.
 - **Throw tracers** draw the way that a thrown thing really took, with all its bounces, until it is gone or lies still. Yours and everybody else's have their own switch and color. The times, the thickness and showing through walls are the same as for bullets.
-- Arrows, rockets and flames have no tracers. The settings are saved in `visuals.ini`.
+- Arrows, rockets and other projectiles use the colors and switches of the bullets. They have no hitmarker. Flames have no tracers. The settings are saved in `visuals.ini`.
 
 ## Aim assistance
 
 The **Aim** page, for the solo campaign only:
 
 - **Snap** turns your view to the target while you hold the key you choose. **Smoothing** is about how long the turn takes.
-- **Silent** leaves your view alone and turns only the bullets you fire.
+- **Silent** leaves your view alone and turns only the bullets, arrows and rockets you fire.
 - **Autoshoot** fires by itself as soon as a target can be hit. With snap it waits until your view is on the target. It works with guns, not with bows, launchers, flamethrowers or melee weapons, and not while the menu is open.
 - **Magic bullet** starts your bullets right in front of the target, so cover does not stop them. It works with every mode, also with the mode off.
 - **Targets**: enemies, friendlies and animals each have a switch. Neutral people are never targets. Animals are all of them, also tame ones.
 - A target has to be inside the circle around the middle of the screen. The one nearest to the middle is picked, and kept while it stays inside.
 - Snap and silent aim ahead of moving targets and a little higher when the bullet falls.
-- It works on foot. Arrows, rockets and thrown things only follow the snap.
+- Arrows and rockets are aimed by their own speed and fall, so bows, crossbows and launchers work with every mode. Arrows first fly straight and only then begin to fall, and both parts count. An arrow is aimed once, when it leaves the bow. A rocket keeps following its target. With snap this only corrects a few degrees, so your view has to be on the target.
+- Very slow projectiles have a limit: a target that is out of reach is aimed at directly.
+- It works on foot. Thrown things only follow the snap.
 
 The settings are saved in `cheats.ini`, the circle in `visuals.ini`.
 
@@ -132,6 +134,7 @@ The **Player** page has the cheats for your body, your weapons and your enemies,
 - **Infinite buff duration**: a homeopathic keeps working at the time that was left when you switched this on. When you switch it off, the time it worked longer is taken back, and what should be over ends.
 - **Auto bunnyhop**: hold Space, and you jump again on every landing. The first jump is your own, so holding Space on a ladder or in a car does nothing extra.
 - **Shoot while sprinting**: firing no longer ends your sprint. Reloading does not end it either. The shots go to the aimbot's target, or where you look when there is none.
+- **Hitscan bullets**: your bullets hit at once, at any range the weapon has, and do not fall. This also means the aimbot does not aim ahead. Arrows, rockets, flames and other people's bullets keep their speed.
 - **Super speed**: you walk and sprint 1.1 to 5 times as fast.
 - **Stealth mode**: the senses of people and animals pass over you. Who already fights you can need a moment to forget you.
 - **Jam enemies' weapons**: hostile people aim at you, but no shot comes out. They can still throw things and hit you.

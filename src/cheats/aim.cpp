@@ -27,15 +27,37 @@ struct Sight { Vector from, forward; Object* pawn; ULONGLONG time; };
 
 Sight g_sight;
 
-struct Flying { float speed, gravity, from; };
+// How the player's last weapons shoot, the newest first, and the weapon in their hands.
+struct Shoots { Object* weapon; Flying flying; ULONGLONG time; };
 
-Flying g_flying;  // of the player's last bullet. speed 0: not known, or it hits at once
+Shoots g_shoots[8];
+Object* g_inHands;
 
 Aim CurrentAim() {
     AcquireSRWLockShared(&g_lock);
     Aim a = g_aim;
     ReleaseSRWLockShared(&g_lock);
     return a;
+}
+
+void RememberFlying(Object* weapon, const Flying& flying) {
+    AcquireSRWLockExclusive(&g_lock);
+    if (!weapon) weapon = g_inHands;
+    int i = 0;
+    while (i < 7 && g_shoots[i].weapon != weapon) i++;
+    for (; i > 0; i--) g_shoots[i] = g_shoots[i - 1];
+    g_shoots[0] = {weapon, flying, GetTickCount64()};
+    ReleaseSRWLockExclusive(&g_lock);
+}
+
+// Of the next shot. What was fired just now counts most, as a mounted weapon may not be the one in the hands.
+Flying NextFlying() {
+    AcquireSRWLockShared(&g_lock);
+    Flying f = {};
+    if (!g_inHands || GetTickCount64() - g_shoots[0].time < 1000) f = g_shoots[0].flying;
+    else for (const Shoots& s : g_shoots) if (s.weapon == g_inHands) { f = s.flying; break; }
+    ReleaseSRWLockShared(&g_lock);
+    return f;
 }
 
 void AimFailed(const char* what) {
@@ -72,17 +94,20 @@ bool PartOf(const Person& p, int part, const Vector& from, const Vector& forward
     return best > -2;
 }
 
-// Where to aim to hit a moving target with a bullet that takes time and falls.
+// Where to aim to hit a moving target with something that takes time and falls.
 Vector Lead(const Vector& from, const Vector& point, const float* velocity, const Flying& f) {
     if (!(f.speed > 1)) return point;
-    Vector v = {velocity[0], velocity[1], velocity[2]}, to = point;
-    for (int i = 0; i < 2; i++) {
-        float time = std::sqrt(Dot(to - from, to - from)) / f.speed;
-        to = point + v * std::min(time, 3.0f);
+    Vector v = {velocity[0], velocity[1], velocity[2]};
+    float time = Length(point, from) / f.speed;
+    for (int i = 0; i < 12; i++) {
+        Vector to = point + v * std::min(time, 3.0f);
+        float fall = std::max(0.0f, time - f.from / f.speed);
+        to.z -= 0.5f * f.early * time * time + 0.5f * (f.gravity - f.early) * fall * fall;  // both are negative
+        time = Length(to, from) / f.speed;
+        if (!(time < 10)) return point;  // too far for it
+        if (i == 11) return to;
     }
-    float fall = std::max(0.0f, std::sqrt(Dot(to - from, to - from)) - f.from) / f.speed;
-    to.z -= 0.5f * f.gravity * fall * fall;  // gravity is negative
-    return to;
+    return point;
 }
 
 bool IsWanted(const Person& p, const Aim& aim) {
@@ -155,14 +180,25 @@ void PickTarget(Object* pawn, const Vector& from, const Vector& forward, const A
     ReleaseSRWLockExclusive(&g_lock);
 }
 
-// Where the target is now, and where to aim to hit it.
-bool TargetPoint(const Vector& from, const Vector& forward, const Aim& aim, const Flying* flying, Vector& at, Vector& lead) {
+uint64_t CurrentTarget() {
     AcquireSRWLockShared(&g_lock);
-    auto e = g_target.id && GetTickCount64() - g_target.time < 300 ? g_people.find(g_target.id) : g_people.end();
-    bool found = e != g_people.end() && PartOf(e->second.person, aim.part, from, forward, at);
-    if (found) lead = Lead(from, at, e->second.velocity, flying ? *flying : g_flying);
+    uint64_t id = GetTickCount64() - g_target.time < 300 ? g_target.id : 0;
+    ReleaseSRWLockShared(&g_lock);
+    return id;
+}
+
+bool PointOn(uint64_t target, const Vector& from, const Vector& forward, const Aim& aim, const Flying& flying, Vector& at, Vector& lead) {
+    AcquireSRWLockShared(&g_lock);
+    auto e = target ? g_people.find(target) : g_people.end();
+    bool found = e != g_people.end() && GetTickCount64() - e->second.time < 600 && PartOf(e->second.person, aim.part, from, forward, at);
+    if (found) lead = Lead(from, at, e->second.velocity, flying);
     ReleaseSRWLockShared(&g_lock);
     return found;
+}
+
+// The same for the target now, and without flying for the next shot.
+bool TargetPoint(const Vector& from, const Vector& forward, const Aim& aim, const Flying* flying, Vector& at, Vector& lead) {
+    return PointOn(CurrentTarget(), from, forward, aim, flying ? *flying : NextFlying(), at, lead);
 }
 
 float Wrapped(float angle) { return std::remainder(angle, 6.2831853f); }
@@ -230,10 +266,29 @@ bool IsGun(Object* weapon) {
     return entity && At<uint8_t>(entity, kEntityShown) & 0x80;  // not in the holster
 }
 
+Object* InHands() {
+    AcquireSRWLockShared(&g_lock);
+    Object* held = g_inHands;
+    ReleaseSRWLockShared(&g_lock);
+    return held;
+}
+
+void NoteHands(Object* pawn) {
+    if (!g_heldWeapon || !g_aimWorks || !(g_aimOn || g_traceMine)) return;
+    Object* held = nullptr;
+    auto hands = [&] { held = HeldWeapon(pawn); };
+    if (!Guarded(hands)) { held = nullptr; AimFailed("the weapon in the player's hands"); }
+    AcquireSRWLockExclusive(&g_lock);
+    g_inHands = held;
+    ReleaseSRWLockExclusive(&g_lock);
+}
+
 // Tells the pawn the wish that the trigger gives. The game decides whether and how fast the weapon fires. With guns that
 // need a pull for each shot it takes the wish back after one, and the next frame gives it again.
 void Autoshoot(Object* pawn) {
-    if (!g_aimOn || !g_mayShoot || !g_aimReady || !g_aimWorks || !g_wish || !g_heldWeapon) return;
+    if (!g_aimOn || !g_aimReady || !g_aimWorks || !g_heldWeapon) return;
+    if (!g_mayShoot || !g_wish) return;
+    Object* held = InHands();
     Aim aim = CurrentAim();
     Sight sight = CurrentSight();
     if (!aim.shoot || sight.pawn != pawn) return;
@@ -249,7 +304,7 @@ void Autoshoot(Object* pawn) {
         if (Dot(way, sight.forward) <= 0 || Dot(beside, beside) > kOnTarget * kOnTarget) return;
     }
     auto shoot = [&] {
-        Object *state = At<Object*>(pawn, kPawnState), *weapon = HeldWeapon(pawn);
+        Object *state = At<Object*>(pawn, kPawnState), *weapon = held;
         if (!state || At<uint8_t>(state, kTrigger) || !weapon || !IsGun(weapon)) return;  // the player's own finger comes first
         g_wish(pawn, kWishToShoot, kShootWishTime);
         static volatile LONG logged;
@@ -276,15 +331,14 @@ void AimBullets(Object* strategy, Object* weapon, Bullet* bullets, int count) {
             if (bullets[k].mark == bullets[i].mark && bullets[k].flown <= 0.01f) middle = middle + Unit(bullets[k].way);
         middle = Unit(middle);
         Vector velocity = At<Vector>(first + i * kBulletSize, kBulletVelocity);
-        Flying f = {std::sqrt(Dot(velocity, velocity)), 0, 0};
+        Flying f = {std::sqrt(Dot(velocity, velocity)), 0, 0, 0};
         if (values) {
             f.gravity = At<float>(values, kGravity) * At<float>(weapon, kWeaponGravity);
             f.from = At<float>(values, kFallsFrom) * At<float>(weapon, kWeaponFallsFrom);
         }
         if (!(f.gravity > -200 && f.gravity <= 0) || !(f.from >= 0)) f.gravity = f.from = 0;
-        AcquireSRWLockExclusive(&g_lock);
-        g_flying = f;
-        ReleaseSRWLockExclusive(&g_lock);
+        if (ArrivesAtOnce(strategy)) f = {};
+        RememberFlying(weapon, f);
         Vector at, lead;
         if (Dot(middle, middle) < 0.5f) return;
         bool found = turns && TargetPoint(from, sprints ? sight.forward : middle, aim, &f, at, lead);
@@ -331,6 +385,7 @@ void InstallAim() {
     }
     if (!ok) InterlockedExchange(&g_aimWorks, 0);
     Log(ok ? "Aim: ready" : "Aim: the game's code is not what was expected");
+    if (ok) InstallFlyers(true);
     InterlockedExchange(&g_aimReady, ok);
 }
 

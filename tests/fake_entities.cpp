@@ -3,6 +3,7 @@
 #include "cheats/aim.h"
 #include "cheats/classics.h"
 #include "cheats/moves.h"
+#include "cheats/projectiles.h"
 #include "cheats/spin.h"
 #include "cheats/throws.h"
 #include "cheats/tracers.h"
@@ -23,6 +24,8 @@ void SetClassics(const Classics& c) { if (c.stamina || c.money || c.time != 1 ||
 void AddTime(int) {}
 void SetMoves(bool, bool) {}
 void HoldJump(bool) {}
+void SetHitscan(bool) {}
+bool HitscanWorks() { return true; }
 bool MovesWork() { return true; }
 bool ClassicsWork() { return true; }
 static bool g_third;

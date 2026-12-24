@@ -264,6 +264,19 @@ Read from the code, and compared with 9 throws in the running game: until it sho
 - Speeds seen when throwing: 23 and 60 m/s, for different things.
 - Not known: how things bounce.
 
+### Slow and hitscan bullets, arrows and rockets
+
+The person confirmed hitscan bullets, aimed bows and tracers of projectiles in the game. In its log a bow shot at 100 m/s, straight for 25 m and then with a gravity of -10. After 40 m most arrows were within 0.2 m of the way that was worked out. Rocket offsets come from the game's code, and no rocket was in a log yet.
+
+- Bullets: byte `+0x510` of the strategy's values (`strategy+0xC0`) says whether a bullet takes time. When it is 0 the first step is the whole range, which is the game's own hitscan. `+0x514` is the speed, times `+0x7DC` of the weapon. In a bullet, `+0x34` is the velocity, `+0x4C` the age and `+0x50` the life, which is range / speed.
+- Phase 1 (`0x1e30750`) moves by the step `+0x1C`, which stays the same until the bullet has flown `+0x51C` of the values, and then by velocity x min(life - age, time since the last update). It then asks for a ray. Without a ray (`-1`) it changes nothing. Phase 2 (`0x1e30140`) handles the hits and drops a bullet whose life is over. The trainer's hitscan raises both the step and the velocity and shortens the life for one phase 1.
+- `CArrow` (table `0x442dec8`): `+0x129` bit 0 launched, bit 2 sticks in something, `+0x12C` state (1 flies straight, 2 falls), `+0x130` start, `+0x1BC` seconds since the launch, `+0x1C0` number of the shooter's handle, `+0x230` values (`+0x38` speed, `+0x54` gravity), `+0x23C` factor of the tension. State 1 ends (`0x1d2a380`) after the distance `+0x1F0`, or when byte `+0x11C` of the values is 0 after the time `+0x124` of the values x `+0x238` of the arrow. The gravity is then `+0x128` of the values plus `+0x670` of the arrow. Launch `0x1d2a5f0`. `0x1d21c60(arrow)` turns it to its velocity.
+- `CRocket` (`0x443b588`): `+0xA9` bit 0 launched, `+0xAC` state (1 launch, 2 falling, 3 engine, 4 seeking), `+0x1C4` age, `+0x1D0` the shooter's handle, `+0x8A8` velocity taken over from the shooter.
+- `CSimpleProjectile` (`0x443ce88`): `+0xA9` bit 0 launched, `+0xB8` age, `+0xC0` number of the shooter's handle, `+0xD0` gravity. Launch `0x1dc8490`.
+- Method 38 of each is its update. `0xf48d00(self)` gives the `CParticlePhysComponent`: method 56 sets the velocity, method 58 gets it, and its body (`+0x150`) has the velocity at `+0x88` and the gravity at `+0xE8` to `+0xF0`. Three times -1 there means the gravity of the physics world, `+0x10C`. `0x7125870(body, seconds, under water)` moves it: only gravity, no drag in the air.
+- `0xceaff0(entity, place, 0)` moves an entity, `0xce9420(entity, angles)` turns it, `0x252c00(angles, direction)` makes angles from a direction.
+- Strategies: arrows `0x443d5c8`, projectiles `0x443b7b0`, automatic crossbow `0x443d898`.
+
 ### What rays and bodies collide with
 
 - The collision filter is Havok's hkpGroupFilter, changed by the game: `0x35EC060(filter, out, info, info)`. A body's info has its layer in the lowest 5 bits. A ray's info is `0x10000` plus a mask, where bit n is for layer n + 1; layer 0 always counts. Two bodies are looked up in the filter's table at `+0x50`, one row of 32 bits for each layer.

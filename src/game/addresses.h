@@ -158,9 +158,29 @@ constexpr int kLayerBits = 15;                       // the lowest bits of the m
 constexpr int kAllHits = 0x12;                       // the kind of test that gives everything on the way. With bit 0 set only the nearest
 constexpr Function kTerrainHeight = {0x5dbaa0, {0x0f, 0x28, 0xc1, 0x0f, 0x28, 0xca, 0xe9, 0x05}};
 constexpr uint32_t kTerrain = 0x4f744b8;
-// The updates of things that fly by themselves: CSimpleProjectile and CProjectile. Arrows, rockets and flares have their own.
-constexpr Method kFlyers[] = {{0x443ce88, 0x1e20770}, {0x43ff688, 0x1e20200}};
-constexpr int kFlyerClasses = 2, kFlyerIndex = 38;
+// The updates of things that fly by themselves: CSimpleProjectile, CProjectile, CArrow and CRocket.
+constexpr Method kFlyers[] = {{0x443ce88, 0x1e20770}, {0x43ff688, 0x1e20200}, {0x442dec8, 0x1d2fc60}, {0x443b588, 0x1e20250}};
+enum FlyerKind { kSimple, kPlain, kArrow, kRocket };
+constexpr FlyerKind kFlyerKinds[] = {kSimple, kPlain, kArrow, kRocket};
+constexpr int kFlyerClasses = 4, kFlyerIndex = 38;
+// Bit 0 of the flags: it was shot. The age is in seconds since then. The owner is a handle's number, and with rockets the handle.
+constexpr int kFlyerFlags = 0xA9, kSimpleAge = 0xB8, kSimpleOwner = 0xC0;
+constexpr int kArrowFlags = 0x129, kArrowState = 0x12C, kArrowAge = 0x1BC, kArrowOwner = 0x1C0;
+// An arrow flies in two parts, which are its states 1 and 2: first straight ahead, then it falls. The first one ends after
+// a distance from the start, or with another setting after a time that depends on how far the bow was drawn.
+constexpr uint8_t kArrowSticks = 4;  // of the flags
+constexpr int kArrowStraight = 0x1F0, kArrowDrawn = 0x238, kArrowValues = 0x230, kArrowAddedGravity = 0x670;
+constexpr int kArrowByDistance = 0x11C, kArrowTime = 0x124, kArrowFalls = 0x128;  // of the values
+constexpr int kWorldGravity = 0x10C;  // of the physics world. A body with a gravity of -1, -1, -1 takes this
+
+constexpr int kRocketState = 0xAC, kRocketAge = 0x1C4, kRocketOwner = 0x1D0;                    // state 3 and 4: the engine runs
+constexpr Function kRigidOf = {0xf48d00, {0xe9, 0xbb, 0xff, 0x4c, 0x08, 0xcc, 0xcc, 0xcc}};     // CParticlePhysComponent, or null
+constexpr int kSetVelocityIndex = 56, kGetVelocityIndex = 58;  // methods of that
+constexpr int kRigidBody = 0x150, kBodyGravity = 0xF0;         // gravity: only the part that goes up, so it is negative
+constexpr Function kPlaceEntity = {0xceaff0, {0xe9, 0xeb, 0x00, 0x00, 0x00, 0xcc, 0xcc, 0xcc}};
+constexpr Function kTurnEntity = {0xce9420, {0x45, 0x33, 0xc0, 0xe9, 0x08, 0x00, 0x00, 0x00}};
+constexpr Function kAnglesOf = {0x252c00, {0xe9, 0x2b, 0xa2, 0xad, 0x05, 0xcc, 0xcc, 0xcc}};
+constexpr Function kFaceArrow = {0x1d21c60, {0x48, 0x8b, 0xc4, 0x48, 0x89, 0x78, 0x20, 0x55}};  // turns an arrow to where it flies
 constexpr int kHitNormal = 0xC;
 constexpr int kHitSize = 0x30, kHitBody = 0x18;  // in the ray's result: the place first, and the number of the body
 constexpr int kStrategyWeapon = 0x50, kWeaponOwner = 0x70, kFlying = 0x7A8;  // the list: pointer, space, count
@@ -175,7 +195,8 @@ constexpr Function kSetLook = {0x1a76920, {0xe9, 0x1b, 0x86, 0x6d, 0x0a, 0xcc, 0
 constexpr int kWeaponStrategy = 0x1E0, kEntityShown = 0xE8;  // of the weapon, and of its entity: the highest bit
 constexpr float kOnTarget = 0.12f;                           // meters beside the target that still count as on it
 constexpr int kStrategyValues = 0xC0, kGravity = 0x518, kFallsFrom = 0x51C, kWeaponGravity = 0x7E0, kWeaponFallsFrom = 0x7E4;
-constexpr int kBulletVelocity = 0x34, kBulletFlown = 0x54;
+constexpr int kBulletStep = 0x1C, kBulletVelocity = 0x34, kBulletAge = 0x4C, kBulletLife = 0x50, kBulletFlown = 0x54;
+constexpr int kFliesSlowly = 0x510;  // value of the strategy: without it the game's own bullets arrive at once
 
 // The name of what somebody holds: an inventory has the number of the item in each hand, the item points to
 // its description, and that has the number of a text in the game's language.

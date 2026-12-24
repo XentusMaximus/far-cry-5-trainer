@@ -299,6 +299,7 @@ void Update(Object* self, float seconds, uint64_t phase, uint64_t unused) {
         FollowThrows(self);
         UpdateClassics(self);
         UpdateMoves(self);
+        NoteHands(self);
         Autoshoot(self);
     } else if (g_wanted || g_aimOn || g_predictThrows || g_jam) {
         AfterAi(self, kActor == kPerson ? kHuman : kActor == kBeast ? kAnimal : kVehicle);
@@ -404,7 +405,7 @@ void Poll() {
         installed = true;
     }
     View v = CurrentView();
-    bool tracers = g_traceMine || g_traceOthers || AimRuns();
+    bool tracers = g_traceMine || g_traceOthers || AimRuns() || g_hitscan;
     if (tracers && Status() == State::kRunning) {
         static bool installed;
         if (!installed) InstallTracers();

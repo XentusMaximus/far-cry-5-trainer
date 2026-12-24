@@ -15,7 +15,6 @@ using TerrainHeightFn = float (*)(void* unused, float x, float y);
 HeldWeaponFn g_heldGadget;
 AimThrowFn g_aimThrow;
 TerrainHeightFn g_terrainHeight;
-UpdateFn g_flyers[kFlyerClasses];
 bool g_throwsReady;
 
 struct Launch { Vector from, speed; };
@@ -420,32 +419,25 @@ void FollowThrows(Object* pawn) {
 }
 
 // Finds what others throw, and what the player throws without aiming first.
-template <int N>
-void FlyerUpdate(Object* self, float seconds, uint64_t phase, uint64_t unused) {
-    if (g_throwsWork && (g_traceThrows || g_traceOthersThrows) && g_state == LONG(State::kRunning)) {
-        Object* handle = nullptr;
-        uint64_t id = 0;
-        auto look = [&] {
-            handle = At<Object*>(self, 8);
-            if (handle && At<Object*>(handle, 0x10)) id = At<uint64_t>(handle, 0);
-        };
-        if (!Guarded(look)) {
-            if (InterlockedExchange(&g_throwsWork, 0)) Log("Throws: what flies is not built as expected, so throws have no tracers until the next start");
-        } else if (id) Follow(handle, id, kFlyers[N].table);
-    }
-    g_flyers[N](self, seconds, phase, unused);
+void FollowFlyer(Object* self, uint32_t table) {
+    if (!g_throwsReady || !g_throwsWork || !(g_traceThrows || g_traceOthersThrows)) return;
+    Object* handle = nullptr;
+    uint64_t id = 0;
+    auto look = [&] {
+        handle = At<Object*>(self, 8);
+        if (handle && At<Object*>(handle, 0x10)) id = At<uint64_t>(handle, 0);
+    };
+    if (!Guarded(look)) {
+        if (InterlockedExchange(&g_throwsWork, 0)) Log("Throws: what flies is not built as expected, so throws have no tracers until the next start");
+    } else if (id) Follow(handle, id, table);
 }
-
-constexpr UpdateFn kFlyerDetours[kFlyerClasses] = {FlyerUpdate<0>, FlyerUpdate<1>};
 
 void InstallThrows() {
     bool path = Resolve(kHeldGadget, g_heldGadget) && Resolve(kAimThrow, g_aimThrow) && Resolve(kCastRay, g_castRay) && Resolve(kMakeFilter, g_makeFilter) &&
                 Resolve(kDropFilter, g_dropFilter) && Resolve(kDropHits, g_dropHits) && Resolve(kPhysicsOf, g_physicsOf) && Resolve(kBodiesOf, g_bodiesOf) &&
                 Resolve(kBodyOf, g_bodyOf) && Resolve(kTerrainHeight, g_terrainHeight);
     if (!path) InterlockedExchange(&g_pathWorks, 0);
-    bool ok = true;
-    for (const Method& m : kFlyers) ok = ok && Is(m, kFlyerIndex);
-    for (int i = 0; i < kFlyerClasses; i++) ok = ok && Swap(kFlyers[i], kFlyerIndex, kFlyerDetours[i], g_flyers[i]);
+    bool ok = InstallFlyers(false);
     if (!ok) InterlockedExchange(&g_throwsWork, 0);
     g_throwsReady = ok;
     Log(ok && path ? "Throws: ready" : "Throws: the game's code for throwing is not what was expected");

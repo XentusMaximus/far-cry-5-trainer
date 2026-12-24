@@ -261,8 +261,10 @@ void BulletUpdate(Object* strategy, float seconds, uint64_t phase, uint64_t unus
     Object* owner = nullptr;
     int now = int(uint32_t(phase)), count = 0, left = 0;
     bool trace = g_traceMine || g_traceOthers;
-    bool wanted = (trace || AimRuns()) && g_tracersWork && g_state == LONG(State::kRunning) && (now == 1 || now == 2), mine = false;
+    bool wanted = (trace || AimRuns() || g_hitscan) && g_tracersWork && g_state == LONG(State::kRunning) && (now == 1 || now == 2), mine = false;
     Bullet before[kMostBullets], after[kMostBullets];
+    Hurry hurries[kMostBullets] = {};
+    int hurried = 0;
     if (wanted) {
         auto look = [&] {
             count = ReadBullets(strategy, before);
@@ -276,12 +278,19 @@ void BulletUpdate(Object* strategy, float seconds, uint64_t phase, uint64_t unus
         if (!Guarded(look)) { TracersFailed(); count = 0; }
         auto aim = [&] { AimBullets(strategy, At<Object*>(strategy, kStrategyWeapon), before, count); };
         if (count && mine && now == 1 && AimRuns() && g_aimReady && g_aimWorks && !Guarded(aim)) AimFailed("a bullet");
+        auto hurry = [&] { HurryBullets(strategy, count, seconds, hurries); };
+        if (count && mine && now == 1 && g_hitscan && g_hitscanWorks) {
+            hurried = count;
+            if (!Guarded(hurry)) HitscanFailed();
+        }
         if (!(mine ? g_traceMine : g_traceOthers)) count = 0;
         auto strikes = [&] { for (int i = 0; i < count; i++) if (before[i].hit) FindStrike(before[i], owner); };
         if (count && now == 2 && g_strikesWork && !Guarded(strikes)) StrikesFailed(before, count);
         if (count && now == 1) FindNewBullets(strategy, mine, before, count);
     }
     g_bullets[N](strategy, seconds, phase, unused);
+    auto calm = [&] { CalmBullets(strategy, hurried, hurries); };
+    if (hurried && !Guarded(calm)) HitscanFailed();
     if (!count || now != 2) return;
     auto look = [&] { left = ReadBullets(strategy, after); };
     if (!Guarded(look)) return TracersFailed();
@@ -293,7 +302,27 @@ void BulletUpdate(Object* strategy, float seconds, uint64_t phase, uint64_t unus
 
 constexpr UpdateFn kBulletDetours[kBulletClasses] = {BulletUpdate<0>, BulletUpdate<1>, BulletUpdate<2>, BulletUpdate<3>, BulletUpdate<4>};
 
+void FollowShot(Object* self, uint64_t id, bool isNew, bool mine, const Vector& at, const Vector& aside, bool sticks) {
+    ULONGLONG now = GetTickCount64();
+    AcquireSRWLockExclusive(&g_flightLock);
+    auto f = std::find_if(g_flights.begin(), g_flights.end(), [&](const Flight& f) { return f.strategy == self && !f.ended && f.mark == uint32_t(id) && f.index == int(id >> 32); });
+    if (f != g_flights.end()) {
+        const float* last = f->shot.points[f->shot.count - 1];
+        if (Length(at, {last[0], last[1], last[2]}) > 0.01f) f->seen = now;  // else it lies somewhere, and ends by itself
+        AddPoint(*f, at);
+        if (sticks) { f->hit = true; f->ended = now; }
+    } else if (isNew && !sticks) {
+        if (g_flights.size() >= kMostFlights) g_flights.erase(g_flights.begin());
+        Flight n = {{}, aside, false, self, {}, int(id >> 32), uint32_t(id), now, 0, 0};
+        n.shot.mine = mine;
+        AddPoint(n, at);
+        g_flights.push_back(n);
+    }
+    ReleaseSRWLockExclusive(&g_flightLock);
+}
+
 void InstallTracers() {
+    InstallFlyers(false);
     bool ok = Resolve(kRayResult, g_rayResult);
     for (const Method& m : kBullets) ok = ok && Is(m, kBulletIndex);
     for (int i = 0; i < kBulletClasses; i++) ok = ok && Swap(kBullets[i], kBulletIndex, kBulletDetours[i], g_bullets[i]);

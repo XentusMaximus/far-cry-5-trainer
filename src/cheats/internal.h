@@ -3,6 +3,7 @@
 #include "aim.h"
 #include "classics.h"
 #include "moves.h"
+#include "projectiles.h"
 #include "spin.h"
 #include "steady.h"
 #include "throws.h"
@@ -59,6 +60,7 @@ extern volatile LONG g_predictThrows, g_traceThrows, g_traceOthersThrows;
 
 void InstallThrows();
 void FollowThrows(Object* pawn);  // after each update of the player
+void FollowFlyer(Object* self, uint32_t table);
 
 // ---------------------------------------------------------------- tracers.cpp
 
@@ -95,6 +97,9 @@ struct Way {
 float Length(const Vector& a, const Vector& b);
 void AddPoint(Way& way, const Vector& p);
 void InstallTracers();
+// The same for something that flies by itself, after each update of it. aside: from there to the muzzle, for the first time.
+void FollowShot(Object* self, uint64_t id, bool isNew, bool mine, const Vector& at, const Vector& aside, bool sticks);
+bool Muzzle(Object* strategy, bool mine, Vector& out);
 
 // ---------------------------------------------------------------- aim.cpp
 
@@ -102,7 +107,7 @@ extern volatile LONG g_sprintFire;  // from moves.cpp
 using WishFn = void (*)(Object* pawn, int wish, float seconds);
 extern WishFn g_wish;
 
-extern volatile LONG g_aimOn, g_aimReady, g_aimWorks;  // ready: the functions are known
+extern volatile LONG g_aimOn, g_aimHeld, g_aimReady, g_aimWorks;  // held: the key for turning the view. ready: the functions are known
 
 using LookOfFn = Object* (*)(Object* pawn);
 using GetLookFn = Vector* (*)(Object* look, Vector* out);
@@ -113,10 +118,32 @@ extern GetLookFn g_getLook;
 inline bool AimRuns() { return g_aimOn || g_sprintFire; }  // shots in a sprint are aimed here too, also without a target
 
 void AimFailed(const char* what);
+Object* InHands();           // the player's weapon, or nullptr
+void NoteHands(Object* pawn);  // before Autoshoot
 void Autoshoot(Object* pawn);  // after each update of the player
 void AimView(Object* camera);
 void AimBullets(Object* strategy, Object* weapon, Bullet* bullets, int count);
 void InstallAim();
+
+struct Flying { float speed, gravity, from, early; };  // gravity is negative, and starts after that many meters. early: the one before. speed 0: it hits at once
+
+Aim CurrentAim();
+uint64_t CurrentTarget();  // or 0
+// Where somebody is now, and where to aim to hit them.
+bool PointOn(uint64_t target, const Vector& from, const Vector& forward, const Aim& aim, const Flying& flying, Vector& at, Vector& lead);
+void RememberFlying(Object* weapon, const Flying& flying);  // how the player's weapon shoots. Without a weapon it is the held one
+
+// ---------------------------------------------------------------- projectiles.cpp
+
+extern volatile LONG g_hitscan, g_hitscanWorks;
+
+struct Hurry { bool on; Vector step, velocity; float life; };  // what a bullet had before
+
+void HurryBullets(Object* strategy, int count, float seconds, Hurry* hurries);
+void CalmBullets(Object* strategy, int count, const Hurry* hurries);
+void HitscanFailed();
+bool ArrivesAtOnce(Object* strategy);
+bool InstallFlyers(bool steer);
 
 // ---------------------------------------------------------------- bob.cpp
 

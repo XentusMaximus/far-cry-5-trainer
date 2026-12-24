@@ -2,6 +2,7 @@
 #include "aim.h"
 #include "classics.h"
 #include "moves.h"
+#include "projectiles.h"
 #include "spin.h"
 #include "view.h"
 #include "weapons.h"
@@ -23,7 +24,7 @@ static const struct { const char* key; bool Settings::*value; } kKeys[] = {
     {"nooverheat", &Settings::noHeat}, {"throwables", &Settings::throwables}, {"rapidfire", &Settings::rapid}, {"nobob", &Settings::noBob},
     {"stamina", &Settings::stamina}, {"oxygen", &Settings::oxygen}, {"buffs", &Settings::buffs}, {"stealth", &Settings::stealth}, {"jam", &Settings::jam}, {"fishingline", &Settings::line},
     {"money", &Settings::money}, {"perks", &Settings::perks}, {"components", &Settings::components}, {"homeopathics", &Settings::potions}, {"crafting", &Settings::crafting}, {"shop", &Settings::shop},
-    {"speed", &Settings::fast}, {"bunnyhop", &Settings::hop}, {"sprintfire", &Settings::sprintFire}, {"slowmotion", &Settings::slow},
+    {"speed", &Settings::fast}, {"bunnyhop", &Settings::hop}, {"sprintfire", &Settings::sprintFire}, {"hitscan", &Settings::hitscan}, {"slowmotion", &Settings::slow},
     {"fov", &Settings::fov}, {"viewmodel", &Settings::hands}, {"third", &Settings::third},
     {"aim.magic", &Settings::aimMagic}, {"aim.visible", &Settings::aimVisible}, {"aim.enemies", &Settings::aimEnemies}, {"aim.friendlies", &Settings::aimFriendlies}, {"aim.animals", &Settings::aimAnimals}, {"aim.shoot", &Settings::aimShoot},
     {"pitch.middle", &Settings::pitchMiddle}, {"watermark", &Settings::watermark}};
@@ -79,6 +80,7 @@ void Apply() {
                                   s.fast ? s.fastSpeed : 1, s.slow ? s.slowSpeed : 1};
     entities::SetClassics(classics);
     entities::SetMoves(!g_suspended && s.hop, !g_suspended && s.sprintFire);
+    entities::SetHitscan(!g_suspended && s.hitscan);
     entities::View v;
     auto fov = [](float degrees) { return degrees < 20 ? 20 : degrees > 150 ? 150 : degrees; };
     if (!g_suspended) v = {s.fov && s.degrees > 0, fov(s.degrees), s.hands && s.handsDegrees > 0, fov(s.handsDegrees), {s.right / 100, s.forward / 100, s.up / 100},

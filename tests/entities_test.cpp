@@ -10,6 +10,7 @@
 #include "../src/cheats/bob.cpp"
 #include "../src/cheats/classics.cpp"
 #include "../src/cheats/moves.cpp"
+#include "../src/cheats/projectiles.cpp"
 #include "../src/cheats/spin.cpp"
 #include "../src/cheats/throws.cpp"
 #include "../src/cheats/tracers.cpp"
@@ -995,6 +996,9 @@ static void AimCamera(uint8_t*, float, uint64_t, uint64_t) {  // what the camera
     reinterpret_cast<void (*)(uint8_t*, const float*)>(g_game.base + 0x37de50)(g_render + 8, &angles.x);
     Put(g_render, kEye, Vector{10, 20, 31});
 }
+static uint8_t* g_rigid;
+static Vector g_flies, g_placed;
+static int g_faced;
 static void TestAim(uint8_t* base, Fake& player, Fake& enemy) {
     DWORD old;
     VirtualProtect(base + 0x410a288, 0x80, PAGE_READWRITE, &old);  // the DLL is loaded here without what it imports
@@ -1202,6 +1206,144 @@ static void TestAim(uint8_t* base, Fake& player, Fake& enemy) {
     fire(1);
     CHECK(got(0, 0x28).y == 1 && Length(got(0, 0x10), eye) == 0);
 
+    // Bullets that arrive at once, moved like in the game's phase 1.
+    {
+        static bool s_ray, s_falls; static float s_step;
+        UpdateFn plain = g_bullets[0];
+        g_bullets[0] = [](uint8_t*, float seconds, uint64_t phase, uint64_t) {
+            if (phase != 1) return;
+            float t = std::min(At<float>(list, kBulletLife) - At<float>(list, kBulletAge), seconds);
+            Vector v = At<Vector>(list, kBulletVelocity), step = s_falls ? v * t : At<Vector>(list, kBulletStep);  // the step stays until it falls
+            s_step = Length(step, {});
+            Put(list, 0, s_ray ? 3 : -1);
+            if (s_ray) { Put(list, 0x1C, step); Put(list, kBulletAge, At<float>(list, kBulletAge) + t); }
+        };
+        auto shot = [&](bool ray) {
+            s_ray = ray;
+            Put(strategy, kFlying + 0xC, 1u);
+            Put(list, 0, -1); Put(list, 0x10, eye); Put(list, 0x1C, Vector{0, 5, 0}); Put(list, 0x28, Vector{0, 1, 0}); Put(list, kBulletVelocity, Vector{0, 500, 0});
+            Put(list, 0x40, 0); Put(list, kBulletAge, 0.0f); Put(list, kBulletLife, 0.8f); Put(list, kBulletFlown, 0.0f);
+            BulletUpdate<0>(strategy, 0.01f, 1, 0);
+        };
+        auto same = [&] { return Length(got(0, kBulletVelocity), {0, 500, 0}) < 0.01f; };
+        Put(values, kFliesSlowly, uint8_t(1));
+        shot(true); CHECK(std::fabs(s_step - 5) < 0.01f);  // off
+        SetHitscan(true);
+        s_falls = true; shot(true); CHECK(std::fabs(s_step - 400) < 0.1f && same()); s_falls = false;
+        shot(true); CHECK(std::fabs(s_step - 400) < 0.1f && same() && std::fabs(got(0, kBulletStep).y - 400) < 0.1f && At<float>(list, kBulletLife) <= At<float>(list, kBulletAge));
+        shot(false); CHECK(same() && got(0, kBulletStep).y == 5 && At<float>(list, kBulletLife) == 0.8f && At<float>(list, kBulletAge) == 0);  // no ray, so again next time
+        Put(weapon, kWeaponOwner, enemy.handle); shot(true); CHECK(std::fabs(s_step - 5) < 0.01f); Put(weapon, kWeaponOwner, player.handle);
+        Put(values, kFliesSlowly, uint8_t(0)); shot(true); CHECK(std::fabs(s_step - 5) < 0.01f); Put(values, kFliesSlowly, uint8_t(1));
+        Aim a; a.mode = kSilentAim; a.degrees = 20; a.visible = false; SetAim(a); look({0, 0, 0}); fill(); frame();
+        shot(true); CHECK(HasTarget() && Length(Unit(got(0, kBulletVelocity)), Unit(head - eye)) < 0.0001f && s_step > 399);  // straight at the target
+        SetHitscan(false); SetAim({}); Put(values, kFliesSlowly, uint8_t(0));
+        g_bullets[0] = plain;
+        CHECK(HitscanWorks() && AimWorks());
+    }
+
+    // Arrows and rockets. The game's own code for angles, and a made-up body.
+    {
+        CHECK(g_steerReady && g_flyerHooked[0] && g_flyerHooked[1] && g_flyerHooked[2] && g_flyerHooked[3]);
+        uint8_t *body = New(0x200), *entity = New(0x200), *handle = New(64), *flyer = New(0x1000);
+        void** methods = reinterpret_cast<void**>(New(0x400));
+        methods[kGetVelocityIndex] = reinterpret_cast<void*>(+[](uint8_t*, Vector* out) { *out = g_flies; return out; });
+        methods[kSetVelocityIndex] = reinterpret_cast<void*>(+[](uint8_t*, const Vector* v) { g_flies = *v; });
+        g_rigid = New(0x200); Put(g_rigid, 0, methods); Put(g_rigid, kRigidBody, body);
+        g_rigidOf = [](uint8_t*) { return g_rigid; };
+        g_place = [](uint8_t* e, const Vector* v, int) { g_placed = *v; Put(e, 0x60, *v); };
+        g_turn = [](uint8_t*, const Vector* angles) { g_placed = *angles; };
+        g_faceArrow = [](uint8_t*) { g_faced++; };
+        for (UpdateFn& f : g_flyers) f = [](uint8_t*, float, uint64_t, uint64_t) {};
+        Put(handle, 0x10, entity); Put(flyer, 8, handle);
+        uint64_t next = 700;
+        uint8_t* values = New(0x200);
+        auto shoot = [&](FlyerKind kind, float speed, float gravity) {
+            memset(flyer + 0x10, 0, 0xff0);
+            Put(handle, 0, next++); Put(entity, 0x60, eye); Put(body, kBodyGravity, gravity);
+            g_flies = {0, speed, 0};
+            uint64_t me = At<uint64_t>(player.handle, 0);
+            if (kind == kArrow) { Put(flyer, kArrowFlags, uint8_t(1)); Put(flyer, kArrowState, 2); Put(flyer, kArrowOwner, me); Put(flyer, kArrowValues, values); }
+            else { Put(flyer, kFlyerFlags, uint8_t(1)); Put(flyer, kSimpleOwner, me); }
+            if (kind == kRocket) { Put(flyer, kRocketState, 1); Put(flyer, kRocketOwner, player.handle); }
+        };
+        auto update = [&](FlyerKind kind) { (kind == kArrow ? FlyerUpdate<2> : kind == kRocket ? FlyerUpdate<3> : FlyerUpdate<0>)(flyer, 0.01f, 1, 0); };
+        // How near it comes to somebody who is at a place and moves.
+        auto nearest = [&](Vector at, float gravity, float speed) {
+            float best = 1e9f;
+            for (float t = 0; t < 6; t += 0.002f) best = std::min(best, Length(eye + g_flies * t + Vector{0, 0, 0.5f * gravity * t * t}, at + Vector{speed * t, 0, 0}));
+            return best;
+        };
+        Aim a; a.mode = kSilentAim; a.degrees = 60; a.visible = false; SetAim(a);
+        look({0, 0, 0}); g_people.clear(); g_target = {}; person(12, {4, 60, 36}, kHostile, 3); frame();
+        CHECK(HasTarget());
+        for (FlyerKind kind : {kArrow, kSimple}) {
+            for (float speed : {45.0f, 90.0f}) {
+                shoot(kind, speed, -9.8f); g_faced = 0; update(kind);
+                float near_ = nearest(head, -9.8f, 3);
+                printf("projectile %d at %.0f m/s passes %.3f m beside\n", int(kind), speed, near_);
+                CHECK(near_ < 0.25f && std::fabs(Length(g_flies, {}) - speed) < 0.01f && g_faced == (kind == kArrow));
+                Vector v = g_flies = {0, speed, 0}; update(kind); CHECK(Length(v, g_flies) == 0);  // only once
+            }
+        }
+        // First straight ahead, then falling, after a distance or a time.
+        for (bool byDistance : {true, false}) {
+            shoot(kArrow, 100, 0); Put(flyer, kArrowState, 1);
+            Put(values, kArrowByDistance, uint8_t(byDistance)); Put(flyer, kArrowStraight, 12.0f); Put(values, kArrowTime, 0.24f); Put(flyer, kArrowDrawn, 0.5f); Put(values, kArrowFalls, -20.0f);
+            update(kArrow);
+            float best = 1e9f;
+            Vector p = eye, v = g_flies;
+            for (float t = 0; t < 2; t += 0.0005f) {
+                if (byDistance ? Length(p, eye) > 12 : t > 0.12f) v.z -= 20 * 0.0005f;
+                p = p + v * 0.0005f;
+                best = std::min(best, Length(p, head + Vector{3 * t, 0, 0}));
+            }
+            printf("an arrow of two parts passes %.3f m beside\n", best);
+            CHECK(best < 0.15f);
+        }
+        shoot(kSimple, 45, -1); Put(body, kBodyGravity - 8, Vector{-1, -1, -1}); Put(At<uint8_t*>(base, kPhysicsWorld), kWorldGravity + 8, -9.8f); update(kSimple);
+        CHECK(nearest(head, -9.8f, 3) < 0.25f); Put(body, kBodyGravity - 8, Vector{0, 0, 0});
+        // Tracers.
+        {
+            std::vector<Shot> shots;
+            SetTracers(true, false, 0.3f); g_flights.clear(); CHECK(g_flyerHooked[2]);
+            shoot(kArrow, 45, 0); update(kArrow); CHECK(g_flights.size() == 1);
+            Put(flyer, kArrowAge, 1.0f); Put(entity, 0x60, eye + Vector{0, 10, 0}); update(kArrow); Put(entity, 0x60, eye + Vector{0, 20, -1}); update(kArrow);
+            Shots(shots); CHECK(shots.size() == 1 && shots[0].count == 3 && shots[0].mine && shots[0].ended == 0);
+            Put(flyer, kArrowFlags, uint8_t(1 | kArrowSticks)); update(kArrow); update(kArrow);
+            Shots(shots); CHECK(shots.size() == 1 && shots[0].ended > 0 && g_flights.size() == 1);
+            Sleep(400); Shots(shots); CHECK(shots.empty());
+            shoot(kArrow, 45, 0); Put(flyer, kArrowOwner, uint64_t(2)); update(kArrow); CHECK(g_flights.empty());  // somebody else's
+            SetTracers(false, true, 0.3f); shoot(kRocket, 45, 0); Put(flyer, kRocketOwner, enemy.handle); update(kRocket); CHECK(g_flights.size() == 1 && !g_flights[0].shot.mine);
+            SetTracers(false, false, 1); g_flights.clear(); CHECK(g_traceFlyersWork);
+            person(12, {4, 60, 36}, kHostile, 3); frame();
+        }
+        shoot(kArrow, 45, -9.8f); Put(flyer, kArrowOwner, uint64_t(2)); update(kArrow); CHECK(g_flies.y == 45);        // somebody else's
+        shoot(kArrow, 45, -9.8f); Put(flyer, kArrowAge, 2.0f); update(kArrow); CHECK(g_flies.y == 45);                 // shot before
+        shoot(kArrow, 45, -9.8f); Put(flyer, kArrowFlags, uint8_t(0)); update(kArrow); CHECK(g_flies.y == 45);         // still on the bow
+        Put(flyer, kArrowFlags, uint8_t(1)); update(kArrow); CHECK(g_flies.y != 45);
+        shoot(kArrow, 10, -9.8f); update(kArrow); CHECK(Length(Unit(g_flies), Unit(head - eye)) < 0.2f);               // out of reach
+        // A rocket is turned again and again, and not any more once it has gone by.
+        shoot(kRocket, 40, 0); update(kRocket); CHECK(nearest(head, 0, 3) < 0.1f && std::fabs(Length(g_flies, {}) - 40) < 0.01f);
+        g_flies = {0, 80, 0}; Put(flyer, kRocketState, 3); update(kRocket); CHECK(nearest(head, 0, 3) < 0.1f);
+        Put(entity, 0x60, Vector{4, 80, 36}); g_flies = {0, 80, 0}; update(kRocket); CHECK(g_flies.y == 80);
+        Put(entity, 0x60, eye); update(kRocket); CHECK(g_flies.y == 80);
+        // Snap only corrects a little, and needs the key.
+        a.mode = kSnapAim; SetAim(a); HoldAim(false); look({0, 0, 0}); frame();
+        shoot(kArrow, 90, -9.8f); g_flies = Unit(head - eye) * 90; Vector v = g_flies; update(kArrow); CHECK(Length(v, g_flies) == 0);
+        HoldAim(true); shoot(kArrow, 90, -9.8f); g_flies = v; update(kArrow); CHECK(nearest(head, -9.8f, 3) < 0.25f);
+        shoot(kArrow, 90, -9.8f); g_flies = {90, 0, 0}; update(kArrow); CHECK(g_flies.x == 90);
+        HoldAim(false);
+        a.mode = kNoAim; a.magic = true; SetAim(a); frame();
+        shoot(kArrow, 45, -9.8f); update(kArrow);
+        CHECK(std::fabs(Length(At<Vector>(entity, 0x60), head) - 1) < 0.01f && Dot(Unit(g_flies), Unit(head - eye)) > 0.999f);
+        SetAim({}); shoot(kArrow, 45, -9.8f); update(kArrow); CHECK(g_flies.y == 45);
+        CHECK(g_steerWorks);
+        a.mode = kSilentAim; a.magic = false; SetAim(a);
+        g_rigidOf = [](uint8_t*) { return reinterpret_cast<uint8_t*>(0x1234); };
+        shoot(kArrow, 45, -9.8f); update(kArrow); CHECK(!g_steerWorks && AimWorks());  // ends alone
+        SetAim({}); g_people.clear();
+    }
+
     // In a sprint a shot goes to the target, and without one to where the player looks.
     {
         uint8_t *state = New(0x1000), *realState = At<uint8_t*>(player.pawn, kPawnState);
@@ -1231,7 +1373,7 @@ static void TestAim(uint8_t* base, Fake& player, Fake& enemy) {
         s_held = weapon;
         uint8_t *place = New(64), *body = New(0x200);
         Put(weapon, 8, place); Put(place, 0x10, body); Put(body, kEntityShown, uint8_t(0x80)); Put(weapon, kWeaponStrategy, strategy);
-        auto shoots = [&] { s_wishes = 0; fill(); frame(3); Autoshoot(player.pawn); return s_wishes == 1; };
+        auto shoots = [&] { s_wishes = 0; fill(); frame(3); NoteHands(player.pawn); Autoshoot(player.pawn); return s_wishes == 1; };
         g_covered = false; look({0, 0, 0});
         AllowShooting(true); CHECK(!shoots());  // off
         a.shoot = true; SetAim(a); CHECK(shoots());
@@ -1704,7 +1846,7 @@ static uint8_t g_body[16];
 static void TestThrows(uint8_t* base, Fake& player) {
     InstallThrows();
     CHECK(g_throwsReady && ThrowsWork());
-    for (int i = 0; i < kFlyerClasses; i++) CHECK(At<void*>(base + kFlyers[i].table, kFlyerIndex * 8) == reinterpret_cast<void*>(kFlyerDetours[i]));
+    for (int i = 0; i < 2; i++) CHECK(At<void*>(base + kFlyers[i].table, kFlyerIndex * 8) == reinterpret_cast<void*>(kFlyerDetours[i]));
     // The game's own curve, without a ground to stop at.
     auto curve = reinterpret_cast<void (*)(const Vector*, const Vector*, int, float, void*, float*, uint8_t)>(base + 0x1a52d40);
     struct { Vector* first; uint32_t space, count; } list = {};

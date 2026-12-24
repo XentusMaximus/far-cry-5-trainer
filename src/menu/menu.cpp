@@ -4,6 +4,7 @@
 #include "cheats/cheats.h"
 #include "cheats/classics.h"
 #include "cheats/moves.h"
+#include "cheats/projectiles.h"
 #include "cheats/spin.h"
 #include "cheats/throws.h"
 #include "cheats/tracers.h"
@@ -461,7 +462,7 @@ static void AimPage() {
         changed |= ui::Slider("Smoothing", &s.aimSmooth, 0, 1, "%.2f s");
         ui::Hint("Turns your view to the target.");
     } else if (int(s.aimMode) == entities::kSilentAim) {
-        ui::Hint("Your view stays where it is. Only your bullets fly to the target.");
+        ui::Hint("Your view stays where it is. Only your bullets, arrows and rockets fly to the target.");
     }
     ui::EndCard();
     ui::BeginCard("AUTOSHOOT");
@@ -597,7 +598,7 @@ static void CheatsStatus(const char* broken) {
 }
 
 static const char* ClassicsBroken() {
-    return entities::ClassicsWork() && entities::MovesWork() ? nullptr : "One of these did not find what it needs in the game and is left alone. FarCry5Trainer.log says which.";
+    return entities::ClassicsWork() && entities::MovesWork() && entities::HitscanWorks() ? nullptr : "One of these did not find what it needs in the game and is left alone. FarCry5Trainer.log says which.";
 }
 
 static void PlayerPage() {
@@ -630,7 +631,8 @@ static void PlayerPage() {
     changed |= ui::Switch("Rapid fire", &s.rapid);
     if (s.rapid) changed |= ui::Slider("Rate", &s.rapidSpeed, 1.5f, 5, "%.1fx");
     changed |= ui::Switch("Shoot while sprinting", &s.sprintFire);
-    ui::Hint("With infinite ammo you never reload.");
+    changed |= ui::Switch("Hitscan bullets", &s.hitscan);
+    ui::Hint("With infinite ammo you never reload. Hitscan bullets hit at once and do not fall.");
     ui::EndCard();
     ui::BeginCard("CAMERA");
     changed |= ui::Switch("No camera bob", &s.noBob);
@@ -743,7 +745,7 @@ static void TracersPage() {
     g_visualsDirty |= ui::Slider("Fade out over", &t.fade, 0, 5, "%.1f s");
     g_visualsDirty |= ui::Slider("Thickness", &t.width, 1, 8, "%.1f");
     g_visualsDirty |= ui::Switch("Show through walls", &t.throughWalls);
-    ui::Hint("For bullets and throws. The time starts when a bullet hits something, or a thrown thing is gone or lies still.");
+    ui::Hint("For shots and throws. The time starts when a shot hits something, or a thrown thing is gone or lies still.");
     ui::EndCard();
     if (t.Any() || w.Any()) {
         ui::BeginCard("STATUS");
@@ -756,7 +758,7 @@ static void TracersPage() {
             ImGui::TextWrapped("Reading the bullets did not work as expected, so tracers are off until the next start. Details are in FarCry5Trainer.log.");
         else if (state != entities::State::kRunning) ui::Hint("Starting...");
         else if (!visuals::LastFrame().camera) ui::Hint("Waiting for the game to draw the world.");
-        else ui::Hint("Ready. Arrows, rockets and flames have no tracers.");
+        else ui::Hint("Ready. Flames have no tracers.");
         ui::EndCard();
     }
     ui::EndCards();
