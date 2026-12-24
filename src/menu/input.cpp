@@ -106,6 +106,20 @@ bool PassToWindows(const KBDLLHOOKSTRUCT& k) {
     return (k.flags & LLKHF_ALTDOWN) || held(VK_LWIN) || held(VK_RWIN) || (k.vkCode == VK_ESCAPE && held(VK_CONTROL));
 }
 
+// What this key types on the person's keyboard layout, with the Shift and AltGr that are held now.
+void TypeKey(BYTE vk, UINT scan) {
+    auto held = [](int key) { return (GetAsyncKeyState(key) & 0x8000) != 0; };
+    BYTE state[256] = {};
+    if (held(VK_SHIFT)) state[VK_SHIFT] = 0x80;
+    if (held(VK_CONTROL)) state[VK_CONTROL] = 0x80;
+    if (held(VK_MENU)) state[VK_MENU] = 0x80;
+    if (GetKeyState(VK_CAPITAL) & 1) state[VK_CAPITAL] = 1;
+    HKL layout = GetKeyboardLayout(GetWindowThreadProcessId(g_target, nullptr));
+    WCHAR text[8];
+    int n = ToUnicodeEx(vk, scan, state, text, 8, 1 << 2, layout);  // bit 2: leave dead keys alone
+    for (int i = 0; i < n; i++) if (text[i] >= 32) Push({Event::Text, text[i], true, 0});
+}
+
 LRESULT CALLBACK KeyHook(int code, WPARAM msg, LPARAM lp) {
     if (code != HC_ACTION) return CallNextHookEx(nullptr, code, msg, lp);
     const KBDLLHOOKSTRUCT& k = *reinterpret_cast<const KBDLLHOOKSTRUCT*>(lp);
@@ -124,15 +138,47 @@ LRESULT CALLBACK KeyHook(int code, WPARAM msg, LPARAM lp) {
 
     g_blockedKey[vk] = true;
     if (key != ImGuiKey_None) Push({Event::Key, key, true, 0});
-    BYTE state[256] = {};
-    if (GetAsyncKeyState(VK_SHIFT) & 0x8000) state[VK_SHIFT] = 0x80;
-    if (GetAsyncKeyState(VK_CONTROL) & 0x8000) state[VK_CONTROL] = 0x80;
-    if (GetKeyState(VK_CAPITAL) & 1) state[VK_CAPITAL] = 1;
-    HKL layout = GetKeyboardLayout(GetWindowThreadProcessId(g_target, nullptr));
-    WCHAR text[8];
-    int n = ToUnicodeEx(vk, k.scanCode, state, text, 8, 1 << 2, layout);  // bit 2: leave dead keys alone
-    for (int i = 0; i < n; i++) if (text[i] >= 32) Push({Event::Text, text[i], true, 0});
+    TypeKey(vk, k.scanCode);
     return 1;
+}
+
+// In the game typing never arrived through the key hook, probably because the game uses DirectInput in this same process.
+// So keys are read directly too. A key that the hook blocks never shows up here, so nothing is typed twice.
+bool g_keysStart;  // the menu just opened: keys that are down now were not meant for it
+void PollKeys() {
+    static bool was[256];
+    static ULONGLONG repeat[256];
+    const bool active = Active(), start = g_keysStart;
+    const ULONGLONG now = GetTickCount64();
+    g_keysStart = false;
+    for (int vk = VK_BACK; vk < 255; vk++) {
+        switch (vk) {
+        case VK_INSERT: case VK_END: case VK_LWIN: case VK_RWIN: case VK_SNAPSHOT: case VK_CAPITAL: case VK_NUMLOCK:
+        case VK_SHIFT: case VK_CONTROL: case VK_MENU:
+            continue;
+        }
+        if (vk >= VK_LSHIFT && vk <= VK_RMENU) continue;
+        const SHORT state = GetAsyncKeyState(vk);
+        const bool down = active && (state & 0x8000);
+        if (start) { was[vk] = down; repeat[vk] = ~0ull; continue; }
+        const bool pressed = active && !was[vk] && (down || (state & 1));  // bit 0: a press between two frames
+        const UINT scan = MapVirtualKeyW(vk, MAPVK_VK_TO_VSC_EX);
+        const LPARAM flags = LPARAM(scan & 0xFF) << 16 | (scan & 0xFF00 ? LPARAM(KF_EXTENDED) << 16 : 0);
+        const ImGuiKey key = pressed || was[vk] != down ? ImGui_ImplWin32_KeyEventToImGuiKey(vk, flags) : ImGuiKey_None;
+        if (pressed) {
+            static bool told = false;
+            if (!told) Log("Input: keys are read directly");
+            told = true;
+            if (key != ImGuiKey_None) Push({Event::Key, key, true, 0});
+            repeat[vk] = now + 450;
+        }
+        if (pressed || (down && now >= repeat[vk])) {
+            if (!pressed) repeat[vk] = now + 40;
+            TypeKey(BYTE(vk), scan & 0xFF);
+        }
+        if (!down && (pressed || was[vk]) && key != ImGuiKey_None) Push({Event::Key, key, false, 0});
+        was[vk] = down;
+    }
 }
 
 DWORD WINAPI Thread(LPVOID) {
@@ -190,6 +236,7 @@ void Capture(HWND hwnd) {
     g_y = g_height / 2.0f;
     ReleaseSRWLockExclusive(&g_lock);
     g_target = hwnd;
+    g_keysStart = true;
     PostThreadMessageW(g_threadId, kUpdate, 0, 0);
 }
 
@@ -201,6 +248,7 @@ void Release() {
 bool Working() { return !g_refused; }
 
 void Feed() {
+    PollKeys();
     std::vector<Event> events;
     float x, y;
     RECT r = {};
@@ -216,6 +264,7 @@ void Feed() {
     io.AddMousePosEvent(x, y);
     io.AddKeyEvent(ImGuiMod_Shift, (GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0);
     io.AddKeyEvent(ImGuiMod_Ctrl, (GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0);
+    io.AddKeyEvent(ImGuiMod_Alt, (GetAsyncKeyState(VK_MENU) & 0x8000) != 0);
     for (const Event& e : events) {
         switch (e.kind) {
         case Event::Button: io.AddMouseButtonEvent(e.code, e.down); break;

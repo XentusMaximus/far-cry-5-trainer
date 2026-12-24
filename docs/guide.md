@@ -7,6 +7,7 @@ Press **Insert** to show or hide the menu. While it is open, the mouse and keybo
 Switch on **Recolor** in a card on the **Lighting** page and set its color, strength and brightness. These work without picking anything:
 
 - **Sun**: the sun you see in the sky and its glow, without changing the light in the world. Flares of other lights, such as headlights, use the same shader and change too.
+- **Moon**: the moon you see in the sky. Its shadows and craters stay, and so does the light at night.
 - **Sunlight**: the light that the sun puts on the world, on clouds and in fog, and the sun itself while **Sun** is off.
 - **Sky**: the color of the sky and of the haze in the distance.
 - **Light from the sky**: the soft light in the shade.

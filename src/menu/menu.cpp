@@ -23,22 +23,13 @@
 #include <cstring>
 #include <string>
 
-// A text box that keeps what is typed until it is finished. Returns true then.
-static bool NameBox(const char* id, const char* hint, uint64_t key, const std::string& saved, std::string& out) {
-    static uint64_t editing = 0;
-    static char text[64];
-    char shown[64];
-    snprintf(shown, sizeof(shown), "%s", editing == key ? text : saved.c_str());
+// A text box. Returns true on every change, so that closing the menu while typing loses nothing.
+static bool NameBox(const char* id, const char* hint, const std::string& saved, std::string& out) {
+    char text[64];
+    snprintf(text, sizeof(text), "%s", saved.c_str());
     ImGui::SetNextItemWidth(-1);
-    ImGui::InputTextWithHint(id, hint, shown, sizeof(shown));
-    if (ImGui::IsItemActive()) {
-        editing = key;
-        memcpy(text, shown, sizeof(text));
-    }
-    if (!ImGui::IsItemDeactivated()) return false;
-    editing = 0;
-    if (saved == shown) return false;
-    out = shown;
+    if (!ImGui::InputTextWithHint(id, hint, text, sizeof(text))) return false;
+    out = text;
     return true;
 }
 
@@ -66,7 +57,7 @@ static bool HitRow(const capture::Hit& h) {
     }
     ui::Hint("%s, %s, %dx", game.empty() ? "no name in the game" : game.c_str(),
                         h.compute ? "compute" : h.blended ? "see-through" : "solid", h.draws);
-    if (NameBox("##label", "Your name for it, such as fire or smoke", h.hash, label, typed)) SetLabel(h.hash, typed.c_str());
+    if (NameBox("##label", "Your name for it, such as fire or smoke", label, typed)) SetLabel(h.hash, typed.c_str());
     ImGui::PopID();
     ImGui::Spacing();
     return changed;
@@ -105,13 +96,13 @@ static bool Picker() {
         ImGui::Text("Pick %d", capture::Saved());
         ImGui::SameLine();
         std::string typed;
-        if (NameBox("##note", "What did you click? For example: campfire at night", ~0ull, note, typed)) {
+        if (NameBox("##note", "What did you click? For example: campfire at night", note, typed)) {
             note = typed;
             capture::SetNote(note.c_str());
         }
     }
     ui::Hint("%s", "These drew the point you clicked. Press Try to paint one pink, then add the right one to a group. "
-                       "Names are saved in bin\\labels.txt.");
+                       "Names are saved in labels.txt beside the DLL.");
     ImGui::Spacing();
     static const char* const kTitles[] = {"Things in the world", "Whole screen (changes everything)", "Compute (can only be named)"};
     int listed = 0;
@@ -165,6 +156,8 @@ static void GroupCard(int i, const char* title) {
     if (i == shaders::kSunItself) {
         ui::Hint("%s", g.count ? "The sun you see and its glow. Flares of other lamps change too."
                                : "The game has not loaded the sun yet.");
+    } else if (i == kMoon) {
+        ui::Hint("%s", g.count ? "The moon you see, not the light it gives." : "The game has not loaded the moon yet.");
     } else if (i >= kLights) {
         ui::Hint(g.count ? g.count == 1 ? "%d shader" : "%d shaders" : "Nothing here yet. Add it on the Picker page.", g.count);
         if (g.enabled && g.count && ui::Button("Forget these shaders")) {
@@ -182,6 +175,7 @@ static void LightPage() {
     GroupCard(kSun, "SUNLIGHT");
     GroupCard(kAmbient, "LIGHT FROM THE SKY");
     ui::NextColumn();
+    GroupCard(kMoon, "MOON");
     GroupCard(kSky, "SKY");
     GroupCard(kLamps, "LAMPS AND FIRELIGHT");
     ui::EndCards();

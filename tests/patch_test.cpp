@@ -15,15 +15,15 @@ int main(int argc, char** argv) {
         uint32_t lights = FindLights(code.data(), code.size());
         const char* file = argv[i] + strlen(argv[i]);
         while (file > argv[i] && file[-1] != '/' && file[-1] != '\\') file--;
-        int output = file[0] == 'p' ? 5 : -1;
-        std::vector<uint8_t> out = PatchShader(code.data(), code.size(), output, 9);
-        if (out.empty() && output >= 0) out = PatchShader(code.data(), code.size(), output = -1, 9);
+        int output = file[0] == 'p' ? 6 : -1;
+        std::vector<uint8_t> out = PatchShader(code.data(), code.size(), output, 11);
+        if (out.empty() && output >= 0) out = PatchShader(code.data(), code.size(), output = -1, 11);
         ID3DBlob *text = nullptr, *back = nullptr;
         bool ok = out.empty() ? !lights : SUCCEEDED(D3DDisassemble(out.data(), out.size(), 0, nullptr, &text));
         // The compiler library re-reads the container, which checks the checksum too.
         if (!out.empty()) ok = ok && SUCCEEDED(D3DGetBlobPart(out.data(), out.size(), D3D_BLOB_INPUT_SIGNATURE_BLOB, 0, &back));
-        printf("%s %s sun %d sky %d ambient %d lamps %d output %d \"%s\"\n", ok ? "ok  " : "FAIL", file, lights & 1, lights >> 1 & 1,
-               lights >> 2 & 1, lights >> 3 & 1, !out.empty() && output >= 0, GameName(code.data(), code.size()).c_str());
+        printf("%s %s sun %d sky %d ambient %d lamps %d moon %d output %d \"%s\"\n", ok ? "ok  " : "FAIL", file, lights & 1, lights >> 1 & 1,
+               lights >> 2 & 1, lights >> 3 & 1, lights >> kMoon & 1, !out.empty() && output >= 0, GameName(code.data(), code.size()).c_str());
         if (text) {
             std::string name = std::string("patched/") + file + ".asm";
             if (FILE* o = fopen(name.c_str(), "wb")) { fwrite(text->GetBufferPointer(), 1, strlen((char*)text->GetBufferPointer()), o); fclose(o); }

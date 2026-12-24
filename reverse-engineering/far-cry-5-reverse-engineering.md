@@ -368,14 +368,19 @@ All of this is used by the trainer and confirmed in the running game: bunnyhop, 
 | Sun on clouds | `CSunShadowProvider`, `SunColor` |
 | Reflections | `CEnvMapReLightingParameterProvider`, `LightColor` |
 | The sun itself | `CCelestialBodyShaderParameterProvider`, `SunRadiance` (byte 132) |
+| The moon itself | `CCelestialBodyShaderParameterProvider`, `MoonSunShineRadiance` (byte 160) and `MoonEarthShineRadiance` (byte 176) |
 | Sky | `CBrunetonSkyParameterProvider`, `TintAndMultiply` |
 | Lamps and fires | structured buffer `LightsLightingData`, color at byte 16 |
 | Light from the sky | written by `cs_13ac4ecbb8d16a87` to `g_SkyParamBuffer` |
 
 - Single shaders, by the trainer's own hash: sky `cs_6cabfa32faf585f7`, fire `ps_800925ea58cc5108`, smoke `ps_a140d94783dc714f`, clouds `ps_226c727032bcf92a`, disc of the sun `ps_2fc3da68453a5db6`, glow of the sun `ps_79de662d2003fe0a`.
 - `ps_5d5c8b31ceb83665` also changes the pixel when the sun is picked, but it only makes a half-size copy of the picture.
+- **The moon in the sky** is one draw, `ps_25bb06d67271a538` (found with the picker). It calculates a real moon, 384400 km away and lit by the sun, so the phase is right by itself:
+  - `MoonSunShineRadiance` lights the side that faces the sun. It was 0.23, 0.26, 0.32 in one pick. `MoonEarthShineRadiance` lights the dark side and was about 0.00002, so that side looks black.
+  - Texture 1 is the color of the ground, texture 2 its bumps. The air in front of the moon is added afterwards, in the same shader.
+  - The trainer changes the two radiances as the shader reads them. That keeps craters, phase and the air as they are. The values are small enough to show a color, so they need no scaling like the sun's. Confirmed in the game.
 - **The sun in the sky** is drawn in two parts, and the light on the world is separate from both (seen):
-  - **Disc:** the shader multiplies `SunRadiance` with how much light the air and fog let through and with the exposure. The result in one pick was about 4800, 3600, 2800, where the sky behind it was between 2 and 11. Any color that bright turns white, so the trainer recolors the output and multiplies it with 1/300. The same buffer holds `HDRMul` (128), `SunDirection` (144), `MoonSunShineRadiance` (160), `MoonEarthShineRadiance` (176) and `MoonDirectionWS` (192), for the moon.
+  - **Disc:** the shader multiplies `SunRadiance` with how much light the air and fog let through and with the exposure. The result in one pick was about 4800, 3600, 2800, where the sky behind it was between 2 and 11. Any color that bright turns white, so the trainer recolors the output and multiplies it with 1/300. The same buffer holds `HDRMul` (128), `SunDirection` (144) and `MoonDirectionWS` (192).
   - **Glow:** a texture called `FlareDiffuseSampler` times a color from the vertex shader, added in a half-size picture with 16 draws a frame. Nothing in the shader says which light it belongs to, so flares of other lights probably use it too (a guess).
 - **Exposure** is the first value in the structured buffer `ExposureBuffer`. The disc and the glow multiply with it and then limit the result to 8192.
 - **Camera:** buffer `CViewportShaderParameterProvider`: inverse projection at byte 0, inverse view at 64, view-projection at 256, camera position at 688. `clip = dot(row, position)`.
@@ -413,7 +418,6 @@ This is how the chams, the wireframe and the outline get the exact shape of a mo
 - The turning of the head (section 6) passes a test with the game's own code. How it looks in the real game is not confirmed yet.
 - Whether headlights and lamps use the same glow shader as the sun is not checked.
 - How the game picks a simpler model for far away people was not looked at. It decides how dense the wireframe looks at a distance.
-- The moon should be recolorable like the sun, through the values named in section 11. Not tried.
 - Particles such as smoke get their sunlight in vertex shaders, which are not patched.
 - The buffer value `FireGlowEV` in `CGlobalShaderParameterProvider` exists and is not used yet.
 - `properties.csv` is incomplete, and it was read by a script that pairs each name with the number next to it. **Check an offset before writing to it.** Entries of nested groups can count from the start of the group.

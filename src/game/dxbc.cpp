@@ -113,19 +113,21 @@ struct Sites {
     int ambientSlot = -1;         // writes the light that comes from the whole sky
 
     explicit Sites(const Names& n) {
-        static const struct { const char *buffer, *name; } kSunNames[] = {
-            {"CTileLightingParameterProvider", "SunColor"},         // solid things
-            {"CTileLightingBlendedParameterProvider", "SunColor"},  // see-through things, water and fog
-            {"CSunShadowProvider", "SunColor"},                     // clouds
-            {"CEnvMapReLightingParameterProvider", "LightColor"},   // reflections
-            {"CCelestialBodyShaderParameterProvider", "SunRadiance"},  // the sun itself
+        static const struct { const char *buffer, *name; int group; } kColors[] = {
+            {"CTileLightingParameterProvider", "SunColor", kSun},         // solid things
+            {"CTileLightingBlendedParameterProvider", "SunColor", kSun},  // see-through things, water and fog
+            {"CSunShadowProvider", "SunColor", kSun},                     // clouds
+            {"CEnvMapReLightingParameterProvider", "LightColor", kSun},   // reflections
+            {"CCelestialBodyShaderParameterProvider", "SunRadiance", kSun},  // the sun itself
+            {"CCelestialBodyShaderParameterProvider", "MoonSunShineRadiance", kMoon},    // the lit side of the moon
+            {"CCelestialBodyShaderParameterProvider", "MoonEarthShineRadiance", kMoon},  // its dark side
         };
         for (const Names::Variable& v : n.variables) {
             int slot = n.Slot(v.buffer.c_str(), kBindConstants);
             if (slot < 0) continue;
-            for (auto& s : kSunNames)
+            for (auto& s : kColors)
                 if (v.buffer == s.buffer && v.name == s.name && v.offset % 16 <= 4)
-                    vectors.push_back({slot, v.offset / 16, int(v.offset % 16 / 4), kSun});
+                    vectors.push_back({slot, v.offset / 16, int(v.offset % 16 / 4), s.group});
             if (v.buffer == "CBrunetonSkyParameterProvider" && v.name == "TintAndMultiply" && v.offset % 16 == 0) {
                 tintSlot = slot;
                 tintRow = v.offset / 16;

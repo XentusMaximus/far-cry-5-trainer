@@ -11,7 +11,7 @@
 constexpr uint32_t kLookSlot = 13;  // the last constant buffer slot; no shader of the game was seen using it
 
 // The game's light values that can be found by name. They are also the first group numbers.
-enum Light { kSun, kSky, kAmbient, kLamps, kLights };
+enum Light { kSun, kSky, kAmbient, kLamps, kMoon, kLights };
 
 // Bit mask of the Light values that this shader uses in a way that can be patched.
 uint32_t FindLights(const void* code, size_t size);
