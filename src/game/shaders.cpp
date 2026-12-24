@@ -16,7 +16,8 @@ namespace shaders {
 Group groups[kGroups] = {
     {"Sunlight", "Sun"}, {"Sky", "Sky"}, {"Light from the sky", "Ambient"}, {"Lamps and firelight", "Lamps"},
     {"Moon", "Moon"},
-    {"Sun", "SunItself"}, {"Clouds", "Clouds"}, {"Fire", "Fire"}, {"Smoke", "Smoke"}, {"Other", "Other"}};
+    {"Sun", "SunItself"}, {"Clouds", "Clouds"}, {"Fire", "Fire"}, {"Smoke", "Smoke"},
+    {"Leaves", "Leaves"}, {"Grass", "Grass"}, {"Other", "Other"}};
 
 namespace {
 
@@ -79,6 +80,9 @@ void Register(void* shader, const void* code, SIZE_T size, bool compute) {
     uint32_t lights = FindLights(code, size);
     std::string gameName = GameName(code, size);
     SunPart sun = compute ? SunPart::kNone : FindSun(code, size);
+    // Trees far away are pictures: the nearer ones from ImpostorData, the farthest from one big AlbedoAtlas.
+    const bool leaves = gameName == "Biome_Leaf" || gameName == "ImpostorData" || HasTexture(code, size, "AlbedoAtlas");
+    const bool grass = gameName == "Grass" || gameName == "Biome_Clutter" || HasTexture(code, size, "BaseColorAtlas");
     Exclusive lock;
     Entry*& e = g_byHash[hash];
     if (!e) {
@@ -94,6 +98,8 @@ void Register(void* shader, const void* code, SIZE_T size, bool compute) {
         if (saved != g_saved.end()) e->group = saved->second;
         else if (sun != SunPart::kNone) e->group = kSunItself;
         else if (gameName == "Cloud" || gameName == "CloudDome") e->group = kClouds;
+        else if (leaves) e->group = kLeaves;
+        else if (grass) e->group = kGrass;
         if (compute) e->group = kNone;
     }
     g_byPointer[shader] = e;
@@ -172,8 +178,9 @@ void Load(HMODULE self) {
         // clouds, and the sun is now found by name, so that group's shaders are dropped.
         bool old = version < 2 && (!strncmp(line, "group Sky", 9) || !strncmp(line, "shader Sky", 10));
         if (version < 2 && (!strncmp(line, "group Sun", 9) || !strncmp(line, "shader Sun", 10))) continue;
-        // Before version 3 the moon had to be added to a group by hand. That group would paint over its color.
+        // The moon and leaves once had to be added to a group by hand. Now they have their own, found by name.
         if (version < 3 && strstr(line, "25bb06d67271a538")) continue;
+        if (version < 4 && strstr(line, "5062f510ecf17eff")) continue;
         if (sscanf(line, "group %31s %d %f %f %f %f %f", name, &on, &g.color[0], &g.color[1], &g.color[2], &g.strength, &g.brightness) == 7) {
             int i = old ? int(kClouds) : find();
             if (i == kNone) continue;
@@ -193,7 +200,7 @@ void Save() {
     if (g_folder.empty()) return;
     FILE* f = _wfopen(File(L"FarCry5Trainer.ini").c_str(), L"w");
     if (!f) { Log("Could not write FarCry5Trainer.ini"); return; }
-    fprintf(f, "version 3\n");
+    fprintf(f, "version 4\n");
     for (const Group& g : groups)
         fprintf(f, "group %s %d %f %f %f %f %f\n", g.key, g.enabled, g.color[0], g.color[1], g.color[2], g.strength, g.brightness);
     for (auto& s : g_saved)

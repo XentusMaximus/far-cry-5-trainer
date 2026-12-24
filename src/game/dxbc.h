@@ -23,6 +23,9 @@ std::vector<uint8_t> PatchShader(const void* code, size_t size, int outputGroup,
 // What the game's developers called the shader's own settings, such as "Weapon". Can be empty.
 std::string GameName(const void* code, size_t size);
 
+// Whether the shader reads a texture that the game's developers gave this name.
+bool HasTexture(const void* code, size_t size, const char* name);
+
 // Which part of the sun this pixel shader draws, if any. The glow is also used for the flares of other lights.
 enum class SunPart { kNone, kDisc, kGlow };
 SunPart FindSun(const void* code, size_t size);

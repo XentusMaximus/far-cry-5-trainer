@@ -15,11 +15,11 @@ Switch on **Recolor** in a card on the **Lighting** page and set its color, stre
 
 ## Recolor things
 
-Clouds are found on their own. For fire, smoke and anything else:
+Clouds, leaves and grass are found on their own. **Leaves** covers trees and bushes, near and far. Far away the game draws a tree as one picture, so its trunk changes too. For fire, smoke and anything else:
 
 1. On the **Picker** page, press **Pick something with the mouse** and click the thing in the game, outside the menu.
 2. The menu lists every shader that changed that point. Press **Try** to paint one pink.
-3. When only the right thing is pink, add it to Clouds, Fire, Smoke or Other. Their colors are on the **Things** page.
+3. When only the right thing is pink, add it to the group that fits, or to Other. Their colors are on the **Things** page.
 
 Shaders under "Whole screen" recolor everything, so they are rarely the right ones. One thing can use several shaders. Choices are saved in `FarCry5Trainer.ini`.
 

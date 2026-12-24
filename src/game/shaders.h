@@ -20,7 +20,7 @@ struct Group {
 };
 // The first kLights groups are light values inside the game's lighting shaders, found by name.
 // The others are things in the world: whole shaders that were added to the group.
-enum { kSunItself = kLights, kClouds, kFire, kSmoke, kOther, kGroups };
+enum { kSunItself = kLights, kClouds, kFire, kSmoke, kLeaves, kGrass, kOther, kGroups };
 extern Group groups[kGroups];
 
 void Load(HMODULE self);  // reads the saved groups; call before the hooks are enabled

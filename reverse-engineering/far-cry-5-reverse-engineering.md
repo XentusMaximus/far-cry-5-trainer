@@ -375,6 +375,16 @@ All of this is used by the trainer and confirmed in the running game: bunnyhop, 
 
 - Single shaders, by the trainer's own hash: sky `cs_6cabfa32faf585f7`, fire `ps_800925ea58cc5108`, smoke `ps_a140d94783dc714f`, clouds `ps_226c727032bcf92a`, disc of the sun `ps_2fc3da68453a5db6`, glow of the sun `ps_79de662d2003fe0a`.
 - `ps_5d5c8b31ceb83665` also changes the pixel when the sun is picked, but it only makes a half-size copy of the picture.
+- **Solid things do not write red, green and blue** (read from the shaders of picks 1 to 4). Their first target is 8 bits per channel:
+  - x is the brightness: 0.25 red + 0.5 green + 0.25 blue, all from the **square root** of the color.
+  - y is a color difference plus 0.498. It alternates like a chessboard: 0.5 red - 0.5 blue on one pixel, -0.25 red + 0.5 green - 0.25 blue on the next.
+  - z and w hold values of the material and flags.
+  - Changing x, y and z like a color gives wrong colors. The trainer looks for `dp3 r, l(0.25, 0.5, 0.25, 0), color` and changes the color right before it. All 48 shaders of solid things that were saved have it.
+- **Leaves and grass**, by the names in the shaders (recoloring them is confirmed in the game):
+  - Leaves nearby: material `Biome_Leaf`, such as `ps_5062f510ecf17eff` (picked). It also has shaders that only write depth, without a color.
+  - Trees further away are pictures: `ps_760c60bf01178aef` with `CImpostorDataProvider`, and the farthest `ps_8e384fa9d1765969` with the texture `AlbedoAtlas`.
+  - Grass: material `Grass`, small plants `Biome_Clutter`, and probably grass far away `ps_b2db12071fc25d80` with the texture `BaseColorAtlas`.
+  - Trunks are `Biome_Trunk`, and the far landscape is `Backdrop`. The trainer leaves both alone.
 - **The moon in the sky** is one draw, `ps_25bb06d67271a538` (found with the picker). It calculates a real moon, 384400 km away and lit by the sun, so the phase is right by itself:
   - `MoonSunShineRadiance` lights the side that faces the sun. It was 0.23, 0.26, 0.32 in one pick. `MoonEarthShineRadiance` lights the dark side and was about 0.00002, so that side looks black.
   - Texture 1 is the color of the ground, texture 2 its bumps. The air in front of the moon is added afterwards, in the same shader.

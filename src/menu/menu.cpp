@@ -158,6 +158,10 @@ static void GroupCard(int i, const char* title) {
                                : "The game has not loaded the sun yet.");
     } else if (i == kMoon) {
         ui::Hint("%s", g.count ? "The moon you see, not the light it gives." : "The game has not loaded the moon yet.");
+    } else if (i == shaders::kLeaves || i == shaders::kGrass) {
+        ui::Hint("%s", !g.count ? "The game has not loaded any yet."
+                       : i == shaders::kLeaves ? "Trees and bushes, near and far. Far away, the trunks change too."
+                                               : "Grass and small plants on the ground.");
     } else if (i >= kLights) {
         ui::Hint(g.count ? g.count == 1 ? "%d shader" : "%d shaders" : "Nothing here yet. Add it on the Picker page.", g.count);
         if (g.enabled && g.count && ui::Button("Forget these shaders")) {
@@ -184,9 +188,11 @@ static void LightPage() {
 static void ThingsPage() {
     if (ShadersMissing()) return;
     ui::BeginCards();
+    GroupCard(shaders::kLeaves, "LEAVES");
     GroupCard(shaders::kClouds, "CLOUDS");
     GroupCard(shaders::kSmoke, "SMOKE");
     ui::NextColumn();
+    GroupCard(shaders::kGrass, "GRASS");
     GroupCard(shaders::kFire, "FIRE");
     GroupCard(shaders::kOther, "OTHER");
     ui::EndCards();

@@ -15,9 +15,9 @@ int main(int argc, char** argv) {
         uint32_t lights = FindLights(code.data(), code.size());
         const char* file = argv[i] + strlen(argv[i]);
         while (file > argv[i] && file[-1] != '/' && file[-1] != '\\') file--;
-        int output = file[0] == 'p' ? 6 : -1;
-        std::vector<uint8_t> out = PatchShader(code.data(), code.size(), output, 11);
-        if (out.empty() && output >= 0) out = PatchShader(code.data(), code.size(), output = -1, 11);
+        int output = file[0] == 'p' ? 11 : -1;
+        std::vector<uint8_t> out = PatchShader(code.data(), code.size(), output, 13);
+        if (out.empty() && output >= 0) out = PatchShader(code.data(), code.size(), output = -1, 13);
         ID3DBlob *text = nullptr, *back = nullptr;
         bool ok = out.empty() ? !lights : SUCCEEDED(D3DDisassemble(out.data(), out.size(), 0, nullptr, &text));
         // The compiler library re-reads the container, which checks the checksum too.

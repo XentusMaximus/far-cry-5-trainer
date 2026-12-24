@@ -8,6 +8,7 @@ namespace {
 
 enum : uint32_t {
     kAdd = 0, kCall = 4, kCallc = 5, kDp3 = 16, kLabel = 44, kMad = 50, kCustomData = 53, kMov = 54, kMul = 56,
+    kSqrt = 75,
     kRet = 62, kRetc = 63, kDclConstantBuffer = 89, kDclIndexRange = 91, kDclOutput = 101, kDclTemps = 104,
     kDclGlobalFlags = 106, kInterfaceCall = 120, kLoadStructured = 167, kStoreStructured = 168,
 };
@@ -27,6 +28,7 @@ uint32_t Source(uint32_t swizzle) { return 2 | 1u << 2 | swizzle << 4 | kTemp <<
 uint32_t Constant(uint32_t swizzle) { return 2 | 1u << 2 | swizzle << 4 | kConstant << 12 | 2u << 20; }
 constexpr uint32_t kXyzw = 0xE4, kXxxx = 0x00;
 constexpr uint32_t kImm4 = 0x4002;
+constexpr uint32_t kSaturate = 1u << 13;  // on an instruction: keeps the result between 0 and 1
 
 uint32_t Bits(float f) { uint32_t v; memcpy(&v, &f, 4); return v; }
 
@@ -236,6 +238,17 @@ bool ParseStore(const uint32_t* t, size_t i, size_t len, Structured& s) {
     return true;
 }
 
+// Solid things do not write red, green and blue. They write the brightness, and one of two color differences that
+// alternate from pixel to pixel, both made from the square root of the color. This finds the first step of that,
+// dp3 r.x, l(0.25, 0.5, 0.25, 0), color, and gives the register and components that hold the square roots.
+bool EncodesColor(const uint32_t* t, size_t i, size_t len, uint32_t& reg, int (&at)[3]) {
+    if (t[i] != Op(kDp3, 10) || len != 10 || !Plain(t[i + 1], kTemp, 1) || t[i + 3] != kImm4) return false;
+    if (t[i + 4] != Bits(0.25f) || t[i + 5] != Bits(0.5f) || t[i + 6] != Bits(0.25f) || !Plain(t[i + 8], kTemp, 1)) return false;
+    reg = t[i + 9];
+    for (int c = 0; c < 3; c++) at[c] = Reads(t[i + 8], c);
+    return at[0] != at[1] && at[0] != at[2] && at[1] != at[2];
+}
+
 bool Rewrite(const uint32_t* t, size_t count, const Sites& sites, int outputGroup, int groups, std::vector<uint32_t>& out,
              uint32_t& found) {
     if (count < 2 || t[1] > count || t[1] < 2) return false;
@@ -249,7 +262,9 @@ bool Rewrite(const uint32_t* t, size_t count, const Sites& sites, int outputGrou
         return t[i] >> 24 & 0x7F;
     };
 
-    uint32_t temps = 0, mask = 0;
+    uint32_t temps = 0, mask = 0, encodedReg = 0;
+    int encodedAt[3];
+    bool encoded = false;  // the output is not a plain color, see EncodesColor
     for (size_t i = 2; i < end;) {
         uint32_t op = t[i] & 0x7FF;
         size_t len = length(i);
@@ -258,6 +273,7 @@ bool Rewrite(const uint32_t* t, size_t count, const Sites& sites, int outputGrou
         if (op == kDclTemps && len == 2) temps = t[i + 1];
         if (op == kDclConstantBuffer && len == 4 && t[i + 2] == kLookSlot) return false;
         if (outputGroup >= 0) {
+            encoded |= EncodesColor(t, i, len, encodedReg, encodedAt);
             if (op == kDclIndexRange && TypeOf(t[i + 1]) == kOutput) return false;
             if (op == kDclOutput && len == 3 && TypeOf(t[i + 1]) == kOutput && t[i + 2] == 0) mask |= t[i + 1] >> 4 & 15;
         }
@@ -270,7 +286,7 @@ bool Rewrite(const uint32_t* t, size_t count, const Sites& sites, int outputGrou
     const uint32_t triples = vectors + uint32_t(sites.vectors.size());
     const uint32_t total = triples + (sites.ambientSlot >= 0 ? 18 : 0);
     if (total > 4096) return false;
-    Rewriter rw{t, end, sites, outputGroup >= 0, color, vectors};
+    Rewriter rw{t, end, sites, outputGroup >= 0 && !encoded, color, vectors};
 
     // Changes the color in register `reg`, whose red, green and blue are in components at[0..2].
     auto recolor = [&](uint32_t reg, const int (&at)[3], int group) {
@@ -326,7 +342,14 @@ bool Rewrite(const uint32_t* t, size_t count, const Sites& sites, int outputGrou
             }
         }
         // Harmless before a conditional return: a later return writes the output again.
-        if (outputGroup >= 0 && (op == kRet || op == kRetc)) finish();
+        if (rw.output && (op == kRet || op == kRetc)) finish();
+        if (encoded && EncodesColor(t, i, len, encodedReg, encodedAt)) {
+            const uint32_t reg = encodedReg, rgb = Dest(kTemp, 1u << encodedAt[0] | 1u << encodedAt[1] | 1u << encodedAt[2]);
+            out.insert(out.end(), {Op(kMul, 7), rgb, reg, Source(kXyzw), reg, Source(kXyzw), reg});
+            recolor(reg, encodedAt, outputGroup);
+            out.insert(out.end(), {Op(kMov, 5) | kSaturate, rgb, reg, Source(kXyzw), reg});
+            out.insert(out.end(), {Op(kSqrt, 5), rgb, reg, Source(kXyzw), reg});
+        }
 
         // The sky's light is written value by value: nine numbers for red, then green, then blue, twice.
         Structured s;
@@ -540,6 +563,14 @@ std::string GameName(const void* code, size_t size) {
         }
     }
     return engine;
+}
+
+bool HasTexture(const void* code, size_t size, const char* name) {
+    std::vector<Chunk> chunks;
+    if (!Chunks(code, size, chunks)) return false;
+    for (const Chunk& c : chunks)
+        if (c.tag == FourCC("RDEF") && Names(c).Slot(name, kBindTexture) >= 0) return true;
+    return false;
 }
 
 bool FindSceneView(const void* code, size_t size, int& constants, int& depth) {
