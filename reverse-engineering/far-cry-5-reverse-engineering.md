@@ -322,6 +322,27 @@ Read from the code and tested with the game's own functions on made-up objects. 
 - **Shop:** `[0x4FD27B8] + 0x60` is the list (`+0x20` entries of a number and a pointer, `+0x2C` count). The state of each number is in a map at `0x507AA10`, read with `0xDE24D0(map, &number)`: 0 locked, 1 for sale, 3 owned. Reasons for a lock, in the item: `+0x220` found, `+0x221` quests, `+0x248` resistance level, `+0x2F0` outposts, `+0x388` perks; `+0x3C0` online, `+0x3C1` Ubisoft Club, `+0x3C8` and `+0x3C9` add-ons.
 - The script functions SetCraftingFulfill, SetCraftingUnlockAll, SetShopItemsUnlockAll and GiveSkillPoints do nothing in this build.
 
+## 10b. Jumping, sprinting and firing
+
+All of this is used by the trainer and confirmed in the running game: bunnyhop, shooting while sprinting and autoshoot.
+
+- **Input:** `0x1BAC780(pawn)` = pawn state `+0xBF0`, the part that reads the player's actions (`+0x240` = pawn). Actions are the crc32 of their names in lower case (`jump` = `0xA7B30616`).
+- **Wishes:** the input tells the pawn a wish, kept in a list at pawn `+0x88` (0x10 bytes each: number, `+8` seconds). `0xEECC90(pawn, wish, seconds)` tells one that ends by itself, `0xEECD50(pawn, wish)` one that stays, `0xEF2740(pawn, wish)` takes it back, `0xF01E70(pawn, wish)` asks for it.
+- **Jump:** if `0x1B96DE0(input)` allows it, wish `0x35` for 0.1 seconds. The states for walking then start the jump when the player is not in the air.
+- **In the air:** method 87 of `[0xF48950(pawn, 0) + 0x4E0]`.
+- **States of the pawn:** pawn `+0x70`. `0xF01330(states, kind)` = is in a state of that kind: `0x5D` shooting (`CStateShoot`), `0x2C` reloading (`CStateReload`), `0x2F` `CStatePrepareWeapon`, `0x24` melee.
+- **What may be done meanwhile:** `0xEEFC60(states, action)` asks every state the pawn is in, with numbers of their own: `0x11` sprint, `0x43` shoot. Slot 1 of each state's last table answers 0 no, 1 yes, 2 no opinion. One no is enough to forbid it, and at least one yes is needed.
+- **Flags** at `0x1BAE140(pawn) + 8`: `0x40` jump now (cleared when done), `0x80` sprints.
+- **Whether a sprint goes on:** `0x1B97010(input)`, asked in each update by `0x1BFAA10`. `0x1B972C0(input)` ends it. It needs the way forward (`input +0x1CC`), no aiming (pawn state `+0x311`) and leave from all states. The sprint is the highest bit of pawn state `+0x1A8`.
+- **Shooting in a sprint:** the shot is allowed, but `CStateShoot` (table `0x44BC768`, slot 1, `0x20DC940`) answers no to sprinting, so the first shot ends the sprint. The trainer changes that answer to no opinion for the player.
+- **Waiting for the weapon:** `CStateShoot` is entered at once, but its shots only begin when method 7 of `CPawnLocomotionPlayer` (table `0x43F7A98`, `0x1AD1ED0`) says yes. That needs the pose of sprinting, `+0x124`, to be back at 0. Nothing else asks this method. Seen in the game: with only the change above, the shot came when the sprint ended.
+- **Where shots in a sprint go:** exactly where the player looks (0.0 degrees off in the log), although the weapon is drawn in its sprint pose. Turning the bullets to a target works the same as when standing.
+- **Firing without the trigger:** wish 7 with a short time, told again in each frame. The game keeps to the weapon's rate, and takes the wish back after each shot of a weapon that needs one pull per shot. This is how autoshoot works. Only weapons with the bullet strategy (`[weapon + 0x1E0]` has table `0x4439FA0`) are fired, and only while they are out: the highest bit of the byte at `[[weapon + 8] + 0x10] + 0xE8`. Pawn state `+0x312` says that the player pulls the trigger. A wish that ends by itself replaces the one that stays, so it must not be told then.
+- **How a layer of states works:** pawn `+0x70`, list `+0x30`, 0x1B8 bytes per layer: state `+0xE0` with its phase `+0xF0`, next state `+0x188`. Phase 2 waits for slot 27 of the state's last table, and phase 3 runs it (`0xF18150`).
+- **Trigger:** `0x1BC4FA0(input, event)`. Most weapons get wish 7. Those that fire when the trigger is let go (`0x1D73DC0(weapon)`) end the sprint there, unless the weapon's method 42 (`bCanUseWhenRunning`, value `+0x1BDC`) says yes.
+- **Reloading in a sprint** is numbered stat 31 (`0x1D74990(weapon)` asks the weapon and its pawn). It is asked for by reloading and by staying in the sprint, not by the shot.
+- **Where the stats are:** `[pawn + 0x48]`: `+8` list of 16 bit places, -1 = none, `+0x28` values of 0x28 bytes: list of sources, then `+0x10` and `+0x18` amounts to add, `+0x14` and `+0x1C` factors, `+0x20` the most. The largest float means not set. A stat that is a yes or no counts as yes above 1, starting from 1. `0x1414270(stats, stat, &source)` adds a source, `0x144FD10` removes it, `0x1419530(stats, stat)` works the values out again and passes over sources it does not know.
+
 ## 11. Rendering
 
 - Direct3D 11 with deferred contexts, so hooks must cover those too.

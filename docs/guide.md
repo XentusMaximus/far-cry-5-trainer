@@ -71,6 +71,7 @@ The **Aim** page, for the solo campaign only:
 
 - **Snap** turns your view to the target while you hold the key you choose. **Smoothing** is about how long the turn takes.
 - **Silent** leaves your view alone and turns only the bullets you fire.
+- **Autoshoot** fires by itself as soon as a target can be hit. With snap it waits until your view is on the target. It works with guns, not with bows, launchers, flamethrowers or melee weapons, and not while the menu is open.
 - **Magic bullet** starts your bullets right in front of the target, so cover does not stop them. It works with every mode, also with the mode off.
 - **Targets**: enemies, friendlies and animals each have a switch. Neutral people are never targets. Animals are all of them, also tame ones.
 - A target has to be inside the circle around the middle of the screen. The one nearest to the middle is picked, and kept while it stays inside.
@@ -129,6 +130,8 @@ The **Player** page has the cheats for your body, your weapons and your enemies,
 - **Rapid fire** makes the weapon in your hands fire 1.5 to 5 times as fast, at most 3000 shots a minute. Semi-automatic weapons still need a click for each shot, and weapons that wait for their animation, such as pump or bolt-action ones, keep their pace.
 - **Infinite stamina** and **infinite oxygen**: both stay full.
 - **Infinite buff duration**: a homeopathic keeps working at the time that was left when you switched this on. When you switch it off, the time it worked longer is taken back, and what should be over ends.
+- **Auto bunnyhop**: hold Space, and you jump again on every landing. The first jump is your own, so holding Space on a ladder or in a car does nothing extra.
+- **Shoot while sprinting**: firing no longer ends your sprint. Reloading does not end it either. The shots go to the aimbot's target, or where you look when there is none.
 - **Super speed**: you walk and sprint 1.1 to 5 times as fast.
 - **Stealth mode**: the senses of people and animals pass over you. Who already fights you can need a moment to forget you.
 - **Jam enemies' weapons**: hostile people aim at you, but no shot comes out. They can still throw things and hit you.

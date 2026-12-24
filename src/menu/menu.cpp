@@ -3,6 +3,7 @@
 #include "cheats/aim.h"
 #include "cheats/cheats.h"
 #include "cheats/classics.h"
+#include "cheats/moves.h"
 #include "cheats/spin.h"
 #include "cheats/throws.h"
 #include "cheats/tracers.h"
@@ -463,6 +464,11 @@ static void AimPage() {
         ui::Hint("Your view stays where it is. Only your bullets fly to the target.");
     }
     ui::EndCard();
+    ui::BeginCard("AUTOSHOOT");
+    changed |= ui::Switch("Enabled##shoot", &s.aimShoot);
+    ui::Hint(!s.Aims() ? "Needs a mode or magic bullet." : int(s.aimMode) == entities::kSnapAim && !s.aimMagic
+        ? "Fires by itself once your view is on the target. For guns only." : "Fires by itself as soon as a target can be hit. For guns only.");
+    ui::EndCard();
     ui::BeginCard("MAGIC BULLET");
     changed |= ui::Switch("Enabled##magic", &s.aimMagic);
     ui::Hint("Your bullets start right in front of the target, so cover does not stop them. Works with every mode.");
@@ -591,7 +597,7 @@ static void CheatsStatus(const char* broken) {
 }
 
 static const char* ClassicsBroken() {
-    return entities::ClassicsWork() ? nullptr : "One of these did not find what it needs in the game and is left alone. FarCry5Trainer.log says which.";
+    return entities::ClassicsWork() && entities::MovesWork() ? nullptr : "One of these did not find what it needs in the game and is left alone. FarCry5Trainer.log says which.";
 }
 
 static void PlayerPage() {
@@ -605,6 +611,8 @@ static void PlayerPage() {
     changed |= ui::Switch("Infinite buff duration", &s.buffs);
     changed |= ui::Switch("Super speed", &s.fast);
     if (s.fast) changed |= ui::Slider("Speed", &s.fastSpeed, 1.1f, 5, "%.1fx");
+    changed |= ui::Switch("Auto bunnyhop", &s.hop);
+    ui::Hint("Hold Space to jump again on every landing.");
     ui::EndCard();
     ui::BeginCard("ENEMIES");
     changed |= ui::Switch("Stealth mode", &s.stealth);
@@ -621,6 +629,7 @@ static void PlayerPage() {
     changed |= ui::Switch("Infinite throwables", &s.throwables);
     changed |= ui::Switch("Rapid fire", &s.rapid);
     if (s.rapid) changed |= ui::Slider("Rate", &s.rapidSpeed, 1.5f, 5, "%.1fx");
+    changed |= ui::Switch("Shoot while sprinting", &s.sprintFire);
     ui::Hint("With infinite ammo you never reload.");
     ui::EndCard();
     ui::BeginCard("CAMERA");

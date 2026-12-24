@@ -9,6 +9,7 @@
 #include "../src/cheats/aim.cpp"
 #include "../src/cheats/bob.cpp"
 #include "../src/cheats/classics.cpp"
+#include "../src/cheats/moves.cpp"
 #include "../src/cheats/spin.cpp"
 #include "../src/cheats/throws.cpp"
 #include "../src/cheats/tracers.cpp"
@@ -250,6 +251,99 @@ static void TestCheats(uint8_t* base, Fake& player, Fake& enemy) {
 
 static uint8_t *g_bagType, *g_abilitiesType, *g_speedState;
 static int g_dollars, g_roomLeft, g_took;
+static void TestMoves(uint8_t* base, Fake& player, uint8_t* enemyPawn) {
+    UpdateMoves(player.pawn);  // nothing before it is installed
+    InstallMoves();
+    CHECK(MovesWork() && g_movesReady);
+    using AllowsFn = bool (*)(uint8_t* bonuses, int stat);
+    auto allows = [&](uint8_t* pawn) { return reinterpret_cast<AllowsFn>(base + 0x143d400)(pawn + 0x18, kFireInSprint); };
+
+    // Firing in a sprint, with the game's own lists: one place for values is free, and one belongs to stat 40.
+    uint8_t *stats = New(256), *values = New(256), *sources[2] = {New(64), New(64)};
+    int16_t* numbers = reinterpret_cast<int16_t*>(New(1024));
+    int16_t* unused = reinterpret_cast<int16_t*>(New(64));
+    for (int i = 0; i < 300; i++) numbers[i] = -1;
+    numbers[40] = 1; unused[0] = 0;
+    Put(stats, 8, numbers); Put(stats, 16, 300u); Put(stats, 20, 300u);
+    Put(stats, 0x18, unused); Put(stats, 0x20, 8u); Put(stats, 0x24, 1u);
+    Put(stats, 0x28, values); Put(stats, 0x30, 2u); Put(stats, 0x34, 2u);
+    for (int i = 0; i < 2; i++) { Put(values, i * 40, sources[i]); Put(values, i * 40 + 8, 8u); }
+    Put(values, 40 + 0x14, 0.5f);
+    uint8_t* realStats = At<uint8_t*>(player.pawn, kPawnStats);
+    Put(player.pawn, kPawnStats, stats);
+    CHECK(!allows(player.pawn));
+    SetMoves(false, true); UpdateMoves(player.pawn);
+    CHECK(allows(player.pawn) && numbers[kFireInSprint] == 0 && At<uint32_t>(values, 12) == 1);
+    UpdateMoves(player.pawn); CHECK(At<uint32_t>(values, 12) == 1);  // only one source
+    reinterpret_cast<void (*)(uint8_t*, int)>(base + 0x1419530)(stats, kFireInSprint);  // perks changed: worked out again
+    CHECK(!allows(player.pawn)); UpdateMoves(player.pawn); CHECK(allows(player.pawn));
+    SetMoves(false, false); UpdateMoves(player.pawn);
+    CHECK(!allows(player.pawn) && numbers[kFireInSprint] == -1 && At<uint32_t>(stats, 0x24) == 1 && unused[0] == 0);
+    CHECK(numbers[40] == 1 && At<float>(values, 40 + 0x14) == 0.5f);
+    SetMoves(false, true); UpdateMoves(player.pawn); CHECK(allows(player.pawn));  // and on again
+    SetMoves(false, false); UpdateMoves(player.pawn); CHECK(!allows(player.pawn));
+    Put(player.pawn, kPawnStats, realStats);
+
+    // The game's own question whether a sprint is possible, in two states: one on the ground that says yes, and shooting.
+    CHECK(At<void*>(base + kShootAllows.table, kAllowsIndex * 8) == reinterpret_cast<void*>(&ShootAllows));
+    static const int s_bases[] = {0, 0x40};
+    static void* s_ground[] = {nullptr, reinterpret_cast<void*>(+[](uint8_t*, int) { return int(kYes); }), reinterpret_cast<void*>(+[](uint8_t*, int kind) { return kind == 2 ? 0 : 1; })};
+    uint8_t *list = New(0x400), *states = New(256), *ground = New(256), *shoot = New(256);
+    for (uint8_t* state : {ground, shoot}) Put(state, 0x20, s_bases);
+    Put(ground, 0x60, s_ground);
+    Put(shoot, 0x60, base + kShootAllows.table); Put(shoot, 0x68, player.pawn);
+    Put(list, 0x188 - 0xa8, ground + 0x20); Put(list, 0x1b8 + 0x188 - 0xa8, shoot + 0x20);
+    Put(states, 0x30, list); Put(states, 0x38, 2u); Put(states, 0x3c, 2u);
+    auto may = [&](int action) { return reinterpret_cast<bool (*)(uint8_t*, int)>(base + 0xeefc60)(states, action); };
+    CHECK(!may(kToSprint) && !may(0x12) && may(0x43));
+    SetMoves(false, true); CHECK(may(kToSprint) && !may(0x12) && may(0x43));
+    Put(shoot, 0x68, enemyPawn); CHECK(!may(kToSprint));  // somebody else's
+    Put(shoot, 0x68, player.pawn);
+    SetMoves(false, false); CHECK(!may(kToSprint));
+
+    // Whether the weapon is up, with the game's own code: not in the pose of a sprint on the ground.
+    uint8_t *locomotion = New(0x400), *walker = New(256);
+    Put(locomotion, 0, base + kWeaponUp.table); Put(locomotion, 0x10, walker); Put(walker, 0x70, states);
+    auto up = [&] { return reinterpret_cast<bool (*)(uint8_t*)>(At<void*>(At<uint8_t*>(locomotion, 0), kWeaponUpIndex * 8))(locomotion); };
+    CHECK(up()); Put(locomotion, kSprintPose, 1.0f); CHECK(!up());
+    SetMoves(false, true); CHECK(up()); SetMoves(false, false); CHECK(!up());
+
+    // The game's reader of the trigger, with a weapon that is not made for sprinting and one that fires when let go.
+    for (int i = 0; i < 2; i++) CHECK(At<void*>(base + kUsableInSprint[i].table, kUsableIndex * 8) == (i ? reinterpret_cast<void*>(&Usable<1>) : reinterpret_cast<void*>(&Usable<0>)));
+    uint8_t *weapon = New(0x1000), *shared = New(0x3000);
+    Put(weapon, 0, base + kUsableInSprint[0].table); Put(weapon, 0x108, shared);
+    auto usable = [&] { return reinterpret_cast<bool (*)(uint8_t*)>(At<void*>(At<uint8_t*>(weapon, 0), kUsableIndex * 8))(weapon); };
+    SetMoves(false, true); CHECK(!usable());  // everybody else gets the weapon's own answer
+    shared[0x1bf4] = 1; CHECK(usable());
+    SetMoves(false, false);
+
+    // Bunnyhop. The wish is made and asked for with the game's own functions.
+    static bool s_air, s_can = true;
+    uint8_t *motion = New(0x600), *body = New(64), *input = New(0x300), *wishes = New(256);
+    void** table = reinterpret_cast<void**>(New(0x400));
+    static uint8_t *s_motion, *s_input;
+    s_motion = motion; s_input = input;
+    table[kInAirIndex] = reinterpret_cast<void*>(+[](uint8_t*) { return s_air; });
+    Put(body, 0, table); Put(motion, kMotionBody, body); Put(input, kInputPawn, player.pawn);
+    CHECK(g_inputOf(player.pawn) == At<uint8_t*>(player.pawn, kPawnState) + 0xBF0);
+    g_motionOf = [](uint8_t*, int) { return s_motion; }; g_inputOf = [](uint8_t*) { return s_input; }; g_canJump = [](uint8_t*) { return s_can; };
+    uint8_t before[16]; memcpy(before, player.pawn + 0x88, 16);
+    auto clear = [&] { Put(player.pawn, 0x88, wishes); Put(player.pawn, 0x90, 8u); Put(player.pawn, 0x94, 0u); };
+    auto wants = [&] { bool w = reinterpret_cast<bool (*)(uint8_t*, int)>(base + 0xf01e70)(player.pawn, kWishToJump); clear(); return w; };
+    clear(); SetMoves(true, false); HoldJump(true);
+    UpdateMoves(player.pawn); CHECK(!wants());                 // no jump yet
+    s_air = true; UpdateMoves(player.pawn); CHECK(!wants());
+    s_air = false; UpdateMoves(player.pawn); CHECK(At<int>(wishes, 0) == kWishToJump && At<float>(wishes, 8) == kJumpWishTime && wants());
+    UpdateMoves(player.pawn); CHECK(wants());                  // until the game does it
+    s_can = false; UpdateMoves(player.pawn); CHECK(!wants()); s_can = true;
+    HoldJump(false); UpdateMoves(player.pawn); CHECK(!wants());
+    HoldJump(true); UpdateMoves(player.pawn); CHECK(!wants());  // let go in between
+    s_air = true; UpdateMoves(player.pawn); s_air = false; Sleep(kLandingTime + 50); UpdateMoves(player.pawn); CHECK(!wants());
+    s_air = true; UpdateMoves(player.pawn); s_air = false; SetMoves(false, false); UpdateMoves(player.pawn); CHECK(!wants());
+    memcpy(player.pawn + 0x88, before, 16); HoldJump(false);
+    CHECK(MovesWork());
+}
+
 static void TestClassics(uint8_t* base, Fake& player, Fake& enemy) {
     InstallClassics();
     CHECK(ClassicsWork() && g_classicsReady);
@@ -1107,6 +1201,56 @@ static void TestAim(uint8_t* base, Fake& player, Fake& enemy) {
     SetAim({});
     fire(1);
     CHECK(got(0, 0x28).y == 1 && Length(got(0, 0x10), eye) == 0);
+
+    // In a sprint a shot goes to the target, and without one to where the player looks.
+    {
+        uint8_t *state = New(0x1000), *realState = At<uint8_t*>(player.pawn, kPawnState);
+        Put(player.pawn, kPawnState, state); Put(state, kSprints, uint8_t(0x80));
+        auto beside = [&] { return Length(eye + got(0, 0x28) * distance, head); };
+        look({0.1f, 0, 0.3f}); fill(); frame(2);
+        Vector forward = At<Vector>(g_render, kForward);
+        fire(1); CHECK(got(0, 0x28).y == 1);  // the switch is off
+        SetMoves(false, true); frame();
+        fire(1); CHECK(Length(got(0, 0x28), forward) < 0.001f && Length(got(0, 0x10), eye) == 0);  // no aimbot
+        Aim a; a.mode = kSilentAim; a.degrees = 60; SetAim(a); g_covered = false; g_target = {};
+        look({0, 0, 0}); fill(); frame();
+        CHECK(HasTarget()); fire(1); CHECK(beside() < 0.1f);
+        fire(3); CHECK(Length(eye + got(1, 0x28) * distance, head) < 0.1f);
+        g_covered = true; Sleep(320); fill(); frame(); CHECK(!HasTarget());
+        look({0.1f, 0, 0.3f}); frame(); forward = At<Vector>(g_render, kForward);
+        fire(1); CHECK(Length(got(0, 0x28), forward) < 0.001f);  // nobody to be seen
+        Put(state, kSprints, uint8_t(0)); fire(1); CHECK(got(0, 0x28).y == 1);  // not in a sprint: the game's own way
+        SetMoves(false, false);
+
+        // Autoshoot.
+        static int s_wishes; static uint8_t* s_held;
+        WishFn wish = g_wish; auto held = g_heldWeapon;
+        CHECK(reinterpret_cast<uint8_t*>(wish) == base + kWish.at);
+        g_wish = [](uint8_t*, int wish, float) { s_wishes += wish == kWishToShoot; };
+        g_heldWeapon = [](uint8_t** handle, int) { InterlockedDecrement(reinterpret_cast<volatile LONG*>(*handle + 8)); return s_held; };
+        s_held = weapon;
+        uint8_t *place = New(64), *body = New(0x200);
+        Put(weapon, 8, place); Put(place, 0x10, body); Put(body, kEntityShown, uint8_t(0x80)); Put(weapon, kWeaponStrategy, strategy);
+        auto shoots = [&] { s_wishes = 0; fill(); frame(3); Autoshoot(player.pawn); return s_wishes == 1; };
+        g_covered = false; look({0, 0, 0});
+        AllowShooting(true); CHECK(!shoots());  // off
+        a.shoot = true; SetAim(a); CHECK(shoots());
+        AllowShooting(false); CHECK(!shoots()); AllowShooting(true);
+        Put(state, kTrigger, uint8_t(1)); CHECK(!shoots()); Put(state, kTrigger, uint8_t(0));
+        Put(body, kEntityShown, uint8_t(0)); CHECK(!shoots()); Put(body, kEntityShown, uint8_t(0x80));
+        Put(strategy, 0, base + 0x443ec98); CHECK(!shoots()); Put(strategy, 0, base + kBulletStrategyTable);  // a bat
+        s_held = nullptr; CHECK(!shoots()); s_held = weapon;
+        a.visible = false; SetAim(a); g_covered = true; CHECK(!shoots() && HasTarget());  // a target, but behind cover
+        a.magic = true; SetAim(a); CHECK(shoots()); a.magic = false; g_covered = false;
+        a.enemies = false; SetAim(a); Sleep(320); CHECK(!shoots()); a.enemies = true;
+        a.mode = kSnapAim; SetAim(a); HoldAim(false); look({0, 0, 0}); CHECK(!shoots());
+        HoldAim(true); CHECK(shoots());                            // turned to it
+        a.smooth = 2; SetAim(a); look({0, 0, 0}); CHECK(!shoots());  // still on the way
+        g_wish = wish; g_heldWeapon = held; g_covered = true;
+        AllowShooting(false); SetAim({});
+        Put(weapon, 8, enemy.handle);
+        Put(player.pawn, kPawnState, realState);
+    }
     // Broken objects only end the aim assistance.
     aim.mode = kSnapAim;
     SetAim(aim);
@@ -1818,6 +1962,7 @@ int main(int argc, char** argv) {
     TestSpin(base, player);
     TestThrows(base, player);
     TestClassics(base, player, enemy);
+    TestMoves(base, player, enemy.pawn);
     printf(g_bad ? "%d FAILED\n" : "all ok\n", g_bad);
     return g_bad;
 }

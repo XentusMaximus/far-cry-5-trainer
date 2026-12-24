@@ -168,7 +168,7 @@ void CameraUpdate(Object* camera, float seconds, uint64_t phase, uint64_t unused
         if (!Guarded(change)) return ViewFailed("the camera");
     }
     auto aim = [&] { AimView(camera); };
-    if (g_aimOn && g_aimReady && g_aimWorks && !Guarded(aim)) AimFailed("the way the player looks");
+    if (AimRuns() && g_aimReady && g_aimWorks && !Guarded(aim)) AimFailed("the way the player looks");
     auto third = [&] { ThirdPerson(camera, view); };
     if (g_thirdWorks && !Guarded(third)) {
         InterlockedExchange(&g_thirdWorks, 0);

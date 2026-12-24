@@ -261,7 +261,7 @@ void BulletUpdate(Object* strategy, float seconds, uint64_t phase, uint64_t unus
     Object* owner = nullptr;
     int now = int(uint32_t(phase)), count = 0, left = 0;
     bool trace = g_traceMine || g_traceOthers;
-    bool wanted = (trace || g_aimOn) && g_tracersWork && g_state == LONG(State::kRunning) && (now == 1 || now == 2), mine = false;
+    bool wanted = (trace || AimRuns()) && g_tracersWork && g_state == LONG(State::kRunning) && (now == 1 || now == 2), mine = false;
     Bullet before[kMostBullets], after[kMostBullets];
     if (wanted) {
         auto look = [&] {
@@ -275,7 +275,7 @@ void BulletUpdate(Object* strategy, float seconds, uint64_t phase, uint64_t unus
         };
         if (!Guarded(look)) { TracersFailed(); count = 0; }
         auto aim = [&] { AimBullets(strategy, At<Object*>(strategy, kStrategyWeapon), before, count); };
-        if (count && mine && now == 1 && g_aimOn && g_aimReady && g_aimWorks && !Guarded(aim)) AimFailed("a bullet");
+        if (count && mine && now == 1 && AimRuns() && g_aimReady && g_aimWorks && !Guarded(aim)) AimFailed("a bullet");
         if (!(mine ? g_traceMine : g_traceOthers)) count = 0;
         auto strikes = [&] { for (int i = 0; i < count; i++) if (before[i].hit) FindStrike(before[i], owner); };
         if (count && now == 2 && g_strikesWork && !Guarded(strikes)) StrikesFailed(before, count);

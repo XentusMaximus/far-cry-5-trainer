@@ -14,10 +14,12 @@ struct Aim {
     float degrees = 10;    // how far from the middle of the view a target may be
     float distance = 200;  // meters
     float smooth = 0;      // seconds that turning the view takes, about
+    bool shoot = false;    // fires by itself as soon as there is a target that can be hit
     bool On() const { return mode != kNoAim || magic; }
 };
 void SetAim(const Aim& aim);
 void HoldAim(bool held);  // whether the view may be turned now
+void AllowShooting(bool allowed);  // whether the player is in the game, and not in the menu or another window
 bool AimWorks();
 bool HasTarget();
 

@@ -2,6 +2,7 @@
 #include "game/internal.h"
 #include "aim.h"
 #include "classics.h"
+#include "moves.h"
 #include "spin.h"
 #include "steady.h"
 #include "throws.h"
@@ -97,6 +98,10 @@ void InstallTracers();
 
 // ---------------------------------------------------------------- aim.cpp
 
+extern volatile LONG g_sprintFire;  // from moves.cpp
+using WishFn = void (*)(Object* pawn, int wish, float seconds);
+extern WishFn g_wish;
+
 extern volatile LONG g_aimOn, g_aimReady, g_aimWorks;  // ready: the functions are known
 
 using LookOfFn = Object* (*)(Object* pawn);
@@ -105,7 +110,10 @@ using GetLookFn = Vector* (*)(Object* look, Vector* out);
 extern LookOfFn g_lookOf;
 extern GetLookFn g_getLook;
 
+inline bool AimRuns() { return g_aimOn || g_sprintFire; }  // shots in a sprint are aimed here too, also without a target
+
 void AimFailed(const char* what);
+void Autoshoot(Object* pawn);  // after each update of the player
 void AimView(Object* camera);
 void AimBullets(Object* strategy, Object* weapon, Bullet* bullets, int count);
 void InstallAim();
@@ -183,5 +191,12 @@ bool StaysInBag(Object* inventory, uint64_t item, int reason);
 void UpdateClassics(Object* pawn);
 void PollClassics();
 void InstallClassics();
+
+// ---------------------------------------------------------------- moves.cpp
+
+extern volatile LONG g_anyMove;
+
+void UpdateMoves(Object* pawn);  // after each update of the player
+void InstallMoves();
 
 }  // namespace entities

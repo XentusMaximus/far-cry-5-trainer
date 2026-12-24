@@ -2,6 +2,7 @@
 // test camera. The stand-in for the game (dx11_app) puts a wall in front of the second one.
 #include "cheats/aim.h"
 #include "cheats/classics.h"
+#include "cheats/moves.h"
 #include "cheats/spin.h"
 #include "cheats/throws.h"
 #include "cheats/tracers.h"
@@ -20,6 +21,9 @@ void KeepDrawn(const std::vector<Place>&) {}
 void SetCheats(const Cheats& c) { if (c.god || c.ammo || c.noSpread || c.noRecoil || c.noHeat || c.throwables || c.noBob || c.fireSpeed != 1) g_wanted = true; }
 void SetClassics(const Classics& c) { if (c.stamina || c.money || c.time != 1 || c.speed != 1) g_wanted = true; }
 void AddTime(int) {}
+void SetMoves(bool, bool) {}
+void HoldJump(bool) {}
+bool MovesWork() { return true; }
 bool ClassicsWork() { return true; }
 static bool g_third;
 void SetView(const View& v) { g_third = v.third; }
@@ -32,6 +36,7 @@ void SetAim(const Aim&) {}
 void SetSpin(const Spin&) {}
 bool SpinWorks() { return true; }
 void HoldAim(bool) {}
+void AllowShooting(bool) {}
 bool AimWorks() { return true; }
 bool HasTarget() { return GetTickCount64() % 2000 < 1000; }
 static bool g_mine, g_others;

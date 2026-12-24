@@ -9,6 +9,7 @@
 #include "game/fade.h"
 #include "cheats/aim.h"
 #include "cheats/cheats.h"
+#include "cheats/moves.h"
 #include "game/entities.h"
 #include "backends/imgui_impl_dx11.h"
 #include "backends/imgui_impl_win32.h"
@@ -177,6 +178,8 @@ void PollInput() {
     if (third && !thirdWas && !(g_open && ImGui::GetIO().WantTextInput)) cheats::ToggleThird();
     thirdWas = third;
     int aimKey = int(cheats::settings.aimKey);
+    entities::HoldJump(!g_open && down(VK_SPACE));
+    entities::AllowShooting(focused && !g_open);
     entities::HoldAim(focused && !g_open && (aimKey <= 0 || down(aimKey)));
     if (off && !offWas && !(g_open && ImGui::GetIO().WantTextInput)) {
         // The DLL and its hooks stay: another overlay may have hooked on top of them.

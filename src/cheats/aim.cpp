@@ -7,7 +7,7 @@
 namespace entities {
 
 volatile LONG g_aimOn, g_aimReady, g_aimWorks = 1;  // ready: the functions are known
-volatile LONG g_aimHeld;
+volatile LONG g_aimHeld, g_mayShoot;
 
 using LocalLookFn = Vector* (*)(Vector* out, Object** handle, const Vector* angles);
 using SetLookFn = void (*)(Object* look, const Vector* angles);
@@ -16,11 +16,16 @@ LookOfFn g_lookOf;
 GetLookFn g_getLook;
 LocalLookFn g_localLook;
 SetLookFn g_setLook;
-Aim g_aim;  // guarded by g_lock, like the next two
+Aim g_aim;  // guarded by g_lock, like the next three
 
-struct Target { uint64_t id; ULONGLONG time; };
+struct Target { uint64_t id; ULONGLONG time; bool clear; };  // clear: nothing is in the way
 
 Target g_target;
+
+// How the player looked in the last frame, with the pawn that this was for.
+struct Sight { Vector from, forward; Object* pawn; ULONGLONG time; };
+
+Sight g_sight;
 
 struct Flying { float speed, gravity, from; };
 
@@ -139,10 +144,13 @@ void PickTarget(Object* pawn, const Vector& from, const Vector& forward, const A
     }
     ReleaseSRWLockShared(&g_lock);
     uint64_t id = 0;
-    for (int i = 0; i < count && !id; i++)
-        if (!aim.visible || aim.magic || CanSee(pawn, from, choices[i].point)) id = choices[i].id;
+    bool clear = false;
+    for (int i = 0; i < count && !id; i++) {
+        clear = aim.magic || ((aim.visible || aim.shoot) && CanSee(pawn, from, choices[i].point));
+        if (clear || !aim.visible) id = choices[i].id;
+    }
     AcquireSRWLockExclusive(&g_lock);
-    g_target = {id, now};
+    g_target = {id, now, clear};
     for (auto it = g_people.begin(); it != g_people.end();) it = now - it->second.time > 2000 ? g_people.erase(it) : std::next(it);
     ReleaseSRWLockExclusive(&g_lock);
 }
@@ -198,17 +206,69 @@ void AimView(Object* camera) {
     Vector from = At<Vector>(render, kEye), forward = At<Vector>(render, kForward);
     if (g_behind.render == render && !memcmp(&g_behind.eye, &from, sizeof(from))) return;  // not worked out again since it was moved
     if (std::fabs(Dot(forward, forward) - 1) > 0.02f) return;
+    AcquireSRWLockExclusive(&g_lock);
+    g_sight = {from, forward, pawn, GetTickCount64()};
+    ReleaseSRWLockExclusive(&g_lock);
+    if (!g_aimOn) return;
     Aim aim = CurrentAim();
     PickTarget(pawn, from, forward, aim);
     if (aim.mode == kSnapAim) TurnView(pawn, from, forward, aim);
 }
 
+Sight CurrentSight() {
+    AcquireSRWLockShared(&g_lock);
+    Sight s = g_sight;
+    ReleaseSRWLockShared(&g_lock);
+    if (GetTickCount64() - s.time > 300) s.pawn = nullptr;
+    return s;
+}
+
+bool IsGun(Object* weapon) {
+    Object* strategy = At<Object*>(weapon, kWeaponStrategy);
+    if (!strategy || At<uint8_t*>(strategy, 0) != g_game.base + kBulletStrategyTable) return false;
+    Object* entity = At<Object*>(At<Object*>(weapon, 8), 0x10);
+    return entity && At<uint8_t>(entity, kEntityShown) & 0x80;  // not in the holster
+}
+
+// Tells the pawn the wish that the trigger gives. The game decides whether and how fast the weapon fires. With guns that
+// need a pull for each shot it takes the wish back after one, and the next frame gives it again.
+void Autoshoot(Object* pawn) {
+    if (!g_aimOn || !g_mayShoot || !g_aimReady || !g_aimWorks || !g_wish || !g_heldWeapon) return;
+    Aim aim = CurrentAim();
+    Sight sight = CurrentSight();
+    if (!aim.shoot || sight.pawn != pawn) return;
+    AcquireSRWLockShared(&g_lock);
+    bool clear = g_target.clear;
+    ReleaseSRWLockShared(&g_lock);
+    Vector at, lead;
+    if (!clear || !TargetPoint(sight.from, sight.forward, aim, nullptr, at, lead)) return;
+    if (aim.mode == kSnapAim && !aim.magic) {  // the bullet goes where the player looks, so that has to be on the target
+        if (!g_aimHeld) return;
+        Vector way = lead - sight.from;
+        Vector beside = Cross(sight.forward, way);
+        if (Dot(way, sight.forward) <= 0 || Dot(beside, beside) > kOnTarget * kOnTarget) return;
+    }
+    auto shoot = [&] {
+        Object *state = At<Object*>(pawn, kPawnState), *weapon = HeldWeapon(pawn);
+        if (!state || At<uint8_t>(state, kTrigger) || !weapon || !IsGun(weapon)) return;  // the player's own finger comes first
+        g_wish(pawn, kWishToShoot, kShootWishTime);
+        static volatile LONG logged;
+        if (!InterlockedExchange(&logged, 1)) Log("Aim: first shot by itself, at a target %.0f m away", Length(at, sight.from));
+    };
+    if (!Guarded(shoot)) AimFailed("the weapon in the player's hands");
+}
+
 // Turns the bullets that the player has just fired to the target, before the game asks what is in their way.
+// In a sprint, shots without a target are kept on where the player looks. The game already does so, seen in its log.
 // The pellets of one shot keep their places next to each other.
 void AimBullets(Object* strategy, Object* weapon, Bullet* bullets, int count) {
     Aim aim = CurrentAim();
     Object *first = At<Object*>(strategy, kFlying), *values = At<Object*>(strategy, kStrategyValues);
     bool done[kMostBullets] = {};
+    Sight sight = CurrentSight();
+    Object* state = g_sprintFire && sight.pawn ? At<Object*>(sight.pawn, kPawnState) : nullptr;
+    bool sprints = state && At<uint8_t>(state, kSprints) & 0x80;
+    bool turns = aim.magic || aim.mode == kSilentAim || (sprints && aim.mode == kSnapAim && g_aimHeld);
     for (int i = 0; i < count; i++) {
         if (done[i] || At<float>(first + i * kBulletSize, kBulletFlown) > 0.01f) continue;
         Vector middle = {0, 0, 0}, from = bullets[i].at;
@@ -226,8 +286,10 @@ void AimBullets(Object* strategy, Object* weapon, Bullet* bullets, int count) {
         g_flying = f;
         ReleaseSRWLockExclusive(&g_lock);
         Vector at, lead;
-        if (Dot(middle, middle) < 0.5f || !(aim.magic || aim.mode == kSilentAim) || !TargetPoint(from, middle, aim, &f, at, lead)) return;
-        Vector way = Unit((aim.magic ? at : lead) - from);
+        if (Dot(middle, middle) < 0.5f) return;
+        bool found = turns && TargetPoint(from, sprints ? sight.forward : middle, aim, &f, at, lead);
+        if (!found && !sprints) return;
+        Vector way = found ? Unit((aim.magic ? at : lead) - from) : sight.forward;
         // The rotation from the middle of the shot to the target.
         Vector axis = Cross(middle, way);
         float cosine = Dot(middle, way);
@@ -244,15 +306,17 @@ void AimBullets(Object* strategy, Object* weapon, Bullet* bullets, int count) {
             memcpy(b + 0x1C, &mine.step, sizeof(Vector));
             memcpy(b + 0x28, &mine.way, sizeof(Vector));
             memcpy(b + kBulletVelocity, &velocity, sizeof(Vector));
-            if (!aim.magic) continue;
+            if (!found || !aim.magic) continue;
             // The game puts a bullet that has not flown yet back to the eye, so this one has flown a little.
             Vector start = at - way * std::min(0.35f, 0.5f * Length(at, from));
             float flown = 0.02f;
             memcpy(b + 0x10, &start, sizeof(start));
             memcpy(b + kBulletFlown, &flown, sizeof(flown));
         }
-        static volatile LONG logged;
-        if (!InterlockedExchange(&logged, 1))
+        static volatile LONG logged, sprinted;
+        if (sprints && InterlockedIncrement(&sprinted) <= 8)
+            Log("Aim: shot in a sprint turned by %.1f degrees to %s", std::acos(std::min(cosine, 1.0f)) * 57.29578f, found ? "the target" : "where the player looks");
+        if (found && !InterlockedExchange(&logged, 1))
             Log("Aim: first bullet turned by %.1f degrees, %.0f m, speed %.0f m/s, gravity %.1f after %.0f m", std::acos(std::min(cosine, 1.0f)) * 57.29578f,
                 Length(at, from), f.speed, f.gravity, f.from);
     }
@@ -261,6 +325,10 @@ void AimBullets(Object* strategy, Object* weapon, Bullet* bullets, int count) {
 void InstallAim() {
     bool ok = g_viewWorks && g_thirdWorks && g_tracersWork && Resolve(kLookOf, g_lookOf) && Resolve(kGetLook, g_getLook) &&
               Resolve(kLocalLook, g_localLook) && Resolve(kSetLook, g_setLook) && Resolve(kBodyOf, g_bodyOf);
+    if (!Resolve(kWish, g_wish)) {
+        g_wish = nullptr;
+        Log("Aim: the trigger was not found, so there is no autoshoot");
+    }
     if (!ok) InterlockedExchange(&g_aimWorks, 0);
     Log(ok ? "Aim: ready" : "Aim: the game's code is not what was expected");
     InterlockedExchange(&g_aimReady, ok);
@@ -273,6 +341,7 @@ void SetAim(const Aim& aim) {
     InterlockedExchange(&g_aimOn, aim.On());
 }
 
+void AllowShooting(bool allowed) { InterlockedExchange(&g_mayShoot, allowed); }
 void HoldAim(bool held) { InterlockedExchange(&g_aimHeld, held); }
 bool AimWorks() { return g_aimWorks && g_viewWorks && g_tracersWork; }
 

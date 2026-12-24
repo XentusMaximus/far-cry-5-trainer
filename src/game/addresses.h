@@ -172,6 +172,8 @@ constexpr Function kGetLook = {0x1a562e0, {0xe9, 0x7b, 0xd5, 0x6a, 0x0a, 0xcc, 0
 constexpr Function kLocalLook = {0x1a94d80, {0xe9, 0xeb, 0x4e, 0x6f, 0x0a, 0xcc, 0xcc, 0xcc}};
 constexpr Function kSetLook = {0x1a76920, {0xe9, 0x1b, 0x86, 0x6d, 0x0a, 0xcc, 0xcc, 0xcc}};
 // How a bullet falls: values of the strategy, each times one of the weapon.
+constexpr int kWeaponStrategy = 0x1E0, kEntityShown = 0xE8;  // of the weapon, and of its entity: the highest bit
+constexpr float kOnTarget = 0.12f;                           // meters beside the target that still count as on it
 constexpr int kStrategyValues = 0xC0, kGravity = 0x518, kFallsFrom = 0x51C, kWeaponGravity = 0x7E0, kWeaponFallsFrom = 0x7E4;
 constexpr int kBulletVelocity = 0x34, kBulletFlown = 0x54;
 
@@ -229,5 +231,40 @@ constexpr Function kShopState = {0xde24d0, {0xe9, 0x5b, 0xb2, 0xe2, 0x07, 0xcc, 
 constexpr int kProgressLocks[] = {0x220, 0x221, 0x248, 0x2F0, 0x388};  // found, quests, resistance level, outposts, perks
 constexpr int kPaidLocks[] = {0x3C0, 0x3C1, 0x3C9};                    // online, Ubisoft Club, a paid add-on
 constexpr int kDlcFlag = 0x3C8, kDlcNumber = 0x3C4;
+
+// Jumping. What reads the player's keys asks whether a jump is possible, and then tells the pawn a wish that ends by itself.
+constexpr Function kCanJump = {0x1b96de0, {0xe9, 0xdb, 0xd3, 0x9b, 0x0a, 0xcc, 0xcc, 0xcc}};
+constexpr Function kWish = {0xeecc90, {0xe9, 0x4b, 0x12, 0x20, 0x08, 0xcc, 0xcc, 0xcc}};
+constexpr Function kInputOf = {0x1bac780, {0xe9, 0x2b, 0x41, 0x9e, 0x0a, 0xcc, 0xcc, 0xcc}};
+constexpr int kInputPawn = 0x240, kWishToJump = 0x35;
+constexpr int kWishToShoot = 7;
+constexpr float kShootWishTime = 0.06f;               // told again in each frame, so this is how long it goes on after that
+constexpr float kJumpWishTime = 0.1f;                 // what the game uses for the key
+constexpr DWORD kLandingTime = 1000;                  // how long after a landing the wish is still told, in milliseconds
+constexpr Function kMotionOf = {0xf48950, {0xe9, 0x0b, 0xe7, 0x4c, 0x08, 0xcc, 0xcc, 0xcc}};
+constexpr int kMotionBody = 0x4E0, kInAirIndex = 87;
+// The numbered stats of a pawn: a list with the place of each one's values or -1, and a list of values. Those begin with
+// the list of where they come from, then two amounts, each for above and below 0, and the most that it can be.
+constexpr int kPawnStats = 0x48;
+constexpr int kStatNumbers = 8, kStatValues = 0x28, kStatSize = 0x28, kListCount = 12;
+constexpr int kStatParts[] = {0x10, 0x14, 0x18, 0x1C, 0x20}, kStatFactor = 0x14;
+constexpr float kNoValue = 3.402823466e+38f;
+constexpr int kFireInSprint = 31;                     // asked for by 0x1d74990, for reloading
+constexpr Function kAddStat = {0x1414270, {0x4c, 0x8b, 0xdc, 0x49, 0x89, 0x5b, 0x08, 0x49}};
+constexpr Function kRemoveStat = {0x144fd10, {0xe9, 0x1b, 0xa7, 0x3e, 0x09, 0xcc, 0xcc, 0xcc}};
+// Each state that a pawn is in says whether something else may be done meanwhile. CStateShoot says no to sprinting, which
+// ends the sprint with the first shot.
+constexpr Method kShootAllows = {0x44bc768, 0x20dc940};
+constexpr int kAllowsIndex = 1, kToSprint = 0x11;
+enum { kNo, kYes, kNoOpinion };
+constexpr int kSprints = 0x1A8, kAims = 0x311, kTrigger = 0x312;  // in the pawn's state; sprinting is the highest bit
+constexpr int kForwardKey = 0x1CC;                                   // of the input
+constexpr int kStateBases = -0x40, kStatePawn = -0x38;  // from the start of the part that is asked
+// CWeapon, bCanUseWhenRunning: what reads the trigger ends the sprint for weapons without it, and asks at one place.
+constexpr Method kUsableInSprint[] = {{0x44390e0, 0x1d74f70}, {0x44018e0, 0x1d74f70}};
+constexpr int kUsableIndex = 42, kTriggerAsks = 0x1bc523f;
+// CPawnLocomotionPlayer: whether the weapon has come up again after a sprint. Only the start of CStateShoot asks.
+constexpr Method kWeaponUp = {0x43f7a98, 0x1ad1ed0};
+constexpr int kWeaponUpIndex = 7, kSprintPose = 0x124;
 
 }  // namespace entities

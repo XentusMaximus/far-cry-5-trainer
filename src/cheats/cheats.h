@@ -10,7 +10,7 @@ struct Settings {
     // The usual ones of a trainer, see entities::Classics.
     bool stamina = false, oxygen = false, buffs = false, stealth = false, jam = false, line = false;
     bool money = false, perks = false, components = false, potions = false, crafting = false, shop = false;
-    bool fast = false, slow = false;
+    bool fast = false, slow = false, hop = false, sprintFire = false;  // hop: jump again on each landing while Space is held
     float fastSpeed = 2, slowSpeed = 0.4f;  // how many times as fast the player and the game are
     bool watermark = true;  // name, frames per second and time in the corner of the screen
     // The field of view, and the hands with the weapon: degrees, and centimeters to the right, forward and up.
@@ -21,7 +21,7 @@ struct Settings {
     float thirdBack = 2.5f, thirdRight = 0.5f, thirdUp = 0.2f, thirdKey = VK_F7;
     // Aim assistance, see entities::Aim. The key is what has to be held to turn the view, or 0 for always.
     float aimMode = 0, aimPart = 0, aimDegrees = 10, aimDistance = 200, aimSmooth = 0, aimKey = VK_RBUTTON;
-    bool aimMagic = false, aimVisible = true, aimEnemies = true, aimFriendlies = false, aimAnimals = false;
+    bool aimMagic = false, aimVisible = true, aimEnemies = true, aimFriendlies = false, aimAnimals = false, aimShoot = false;
     // The body in third person, see entities::Spin.
     float yawMode = 0, yawAngle = 0, yawSpeed = 1.5f, yawWidth = 60;
     float pitchMode = 0, pitchAngle = 0, pitchSpeed = 1, pitchWidth = 60;
@@ -29,7 +29,7 @@ struct Settings {
     float lookMode = 0, lookAngle = 0, lookSpeed = 1, lookWidth = 120;  // the head up and down. pitch above is the whole body
     bool Spins() const { return yawMode != 0 || lookMode != 0 || pitchMode != 0; }
     bool Aims() const { return aimMode != 0 || aimMagic; }
-    bool Any() const { return god || ammo || noSpread || noRecoil || noHeat || throwables || rapid || noBob || stamina || oxygen || buffs || stealth || fast || jam; }
+    bool Any() const { return god || ammo || noSpread || noRecoil || noHeat || throwables || rapid || noBob || stamina || oxygen || buffs || stealth || fast || jam || hop || sprintFire; }
     bool AnyItem() const { return money || perks || components || potions || crafting || shop || slow || line; }
 };
 extern Settings settings;
