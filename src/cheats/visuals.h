@@ -1,0 +1,99 @@
+#pragma once
+#include <d3d11.h>
+
+// Chams, boxes, skeletons and health bars, drawn over the finished picture.
+namespace visuals {
+
+// Everybody belongs to one of these, and each has its own switches and colors.
+// The player's own body, arms and weapon come after them and only have chams.
+enum Group { kHostiles, kFriendlies, kNeutrals, kAnimals, kVehicles, kGroups, kSelf = kGroups, kArms, kWeapon, kStyles };
+enum Mode { kTextured, kFlat, kMetallic, kPrisma };
+enum BoxStyle { kNoBox, kFullBox, kCorners };
+
+struct Style {
+    float visible[3], hidden[3], box[3], bones[3];  // colors
+    bool chams = false, throughWalls = true, skeleton = false, health = false;
+    int mode = kTextured, boxStyle = kNoBox;
+    bool Any() const { return chams || skeleton || health || boxStyle; }
+};
+
+// Lines along the way of each bullet.
+struct Tracers {
+    bool mine = false, others = false;
+    float mineColor[3] = {0.25f, 0.85f, 1.0f}, othersColor[3] = {1.0f, 0.35f, 0.15f};
+    float show = 1.0f, fade = 1.0f;  // seconds after the hit: at full strength, and then until it is gone
+    float width = 2;                 // at a height of 1080 pixels
+    bool throughWalls = true;
+    bool marks = true;               // a cross where a bullet has hit somebody
+    float markColor[3] = {1, 1, 1}, markSize = 10;  // pixels from its middle to an end, at a height of 1080
+    bool Any() const { return mine || others; }
+};
+
+// Shows how far from the middle a target of the aim assistance may be.
+struct Circle {
+    bool on = true;
+    float color[3] = {1, 1, 1}, found[3] = {1.0f, 0.3f, 0.3f};  // found: while there is a target
+};
+
+struct Settings {
+    Tracers tracers;
+    Circle circle;
+    bool model = true;       // color the game's own model instead of a simple body
+    float distance = 200;    // meters
+    float strength = 0.7f;   // of the chams, 0 to 1
+    Style groups[kStyles] = {
+        {{1.0f, 0.15f, 0.1f}, {1.0f, 0.75f, 0.0f}, {1, 1, 1}, {1, 1, 1}},
+        {{0.1f, 0.9f, 0.3f}, {0.0f, 0.55f, 0.5f}, {0.4f, 1, 0.55f}, {1, 1, 1}},
+        {{1.0f, 0.9f, 0.25f}, {0.65f, 0.45f, 0.9f}, {1, 0.95f, 0.5f}, {1, 1, 1}},
+        {{1.0f, 0.5f, 0.1f}, {0.75f, 0.3f, 0.65f}, {1, 0.75f, 0.45f}, {1, 1, 1}},
+        {{0.2f, 0.6f, 1.0f}, {0.3f, 0.25f, 0.9f}, {0.5f, 0.8f, 1}, {1, 1, 1}},
+        {{0.25f, 0.85f, 1.0f}, {0.2f, 0.35f, 0.8f}, {1, 1, 1}, {1, 1, 1}},
+        {{0.25f, 0.85f, 1.0f}, {0.25f, 0.85f, 1.0f}, {1, 1, 1}, {1, 1, 1}},
+        {{0.85f, 0.35f, 1.0f}, {0.85f, 0.35f, 1.0f}, {1, 1, 1}, {1, 1, 1}}};
+    bool Any() const { for (const Style& g : groups) if (g.Any()) return true; return false; }
+    bool Chams() const { for (const Style& g : groups) if (g.chams) return true; return false; }
+};
+extern Settings settings;
+
+void Load(HMODULE self);
+void Save();
+void SetSuspended(bool suspended);
+
+// Called by the hooks. The game's lighting shader is given the camera and the depth of the scene,
+// so both are copied when it runs.
+void OnCreateCompute(ID3D11ComputeShader* shader, const void* code, SIZE_T size);
+void OnCreateVertex(ID3D11VertexShader* shader, const void* code, SIZE_T size);
+void OnCreatePixel(ID3D11PixelShader* shader);  // after shaders::OnCreatePixel
+bool WantsDispatches();
+void BeforeDispatch(ID3D11DeviceContext* context);
+
+// When the last draw was a character or a weapon, this points the context at our own layer until it is
+// destroyed. The layer has its own depth, so people behind walls are in it too.
+bool WantsDraws();
+class ModelDraw {
+public:
+    explicit ModelDraw(ID3D11DeviceContext* context);
+    ~ModelDraw();
+    explicit operator bool() const { return m_active; }
+private:
+    ID3D11DeviceContext* m_context;
+    bool m_active = false;
+    ID3D11RenderTargetView* m_targets[8];
+    ID3D11DepthStencilView* m_depth;
+    ID3D11DepthStencilState* m_state;
+    UINT m_ref;
+};
+
+// Called once per frame from Present.
+void Frame(IDXGISwapChain* chain, ID3D11Device* device, ID3D11DeviceContext* context);
+void Reset();  // the device is going away
+
+struct Stats { int people, animals, vehicles, shown, parts; bool camera; };
+Stats LastFrame();
+
+// A picture for the menu of a person, an animal or a car, with the current settings of its group.
+// It is drawn in the next Frame, so ask for it again as long as it is shown.
+void WantPreview(UINT width, UINT height, int group, bool occluded);
+ID3D11ShaderResourceView* Preview();  // null until it has been drawn
+
+}  // namespace visuals

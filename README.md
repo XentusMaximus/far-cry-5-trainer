@@ -1,0 +1,71 @@
+# IceWare for Far Cry 5
+
+An internal trainer for the single-player campaign of Far Cry 5. It runs inside the game, opens with one key, and changes how the world looks and how the game plays.
+
+![The Chams page with its preview](docs/chams.png)
+
+> **Solo campaign only.** Do not use it in co-op or Arcade. The trainer does not start while Easy Anti-Cheat is running, and it does nothing to get around it.
+
+## Features
+
+| Page | What it does |
+|---|---|
+| **Lighting**, **Things** | Recolors the sun, sunlight, sky, lamps, clouds, fire and smoke |
+| **Picker** | Click anything in the game to find what draws it, then give it a color |
+| **Chams**, **ESP** | Colored models, boxes, skeletons and health bars, set separately for hostiles, friendlies, neutral people, animals and vehicles |
+| **Local** | Chams for your own arms, weapon and body |
+| **Tracers** | Lines that follow each bullet, and hitmarkers |
+| **View** | Field of view, weapon position, third person and a watermark |
+| **Aim** | Aimbot (snap or silent) and magic bullets, with a choice of targets |
+| **Player** | God mode, infinite ammo and throwables, no spread, recoil, overheat or camera bob, rapid fire |
+| **Fun** | Spinbot for your own character in third person |
+
+<p>
+  <img src="docs/aim.png" width="49%" alt="The Aim page">
+  <img src="docs/player.png" width="49%" alt="The Player page">
+</p>
+
+The [user guide](docs/guide.md) explains every page.
+
+## Requirements
+
+- Windows 10 or 11, 64-bit
+- Far Cry 5 from Ubisoft Connect. The visuals and cheats work with one build of the game and switch themselves off on any other. Recoloring does not depend on the build.
+
+## Getting started
+
+1. Open `build.bat` in a text editor and set `GAME` to your game's `bin` folder, the one with `FarCry5.exe`.
+2. Double-click `build.bat`. The first time, it offers to download a compiler into the `tools` folder (236 MB, about 900 MB unpacked). Nothing gets installed in Windows.
+3. Copy `game-folder\winmm.dll` into the game's `bin` folder. You only need to do this once, and no file of the game is replaced.
+4. Start the game and load your save.
+
+| Key | Action |
+|---|---|
+| **Insert** | Show or hide the menu |
+| **End** | Switch everything off. Insert brings it back |
+| **F7** | Third person (can be changed) |
+
+**To play without the trainer**, rename `winmm.dll` in the game's folder to `winmm.dll.off`. Always do this before co-op or Arcade.
+
+## How it works
+
+The game loads `winmm.dll` from its own folder. This one passes every call on to the real Windows file and starts the trainer. The trainer draws its menu with Dear ImGui over DirectX 11, patches the game's shaders to change colors, and replaces pointers in the game's method tables for the cheats. No file of the game is changed.
+
+```
+src/
+  dllmain.cpp   start, DirectX and input hooks
+  game/         reading the game: addresses, memory, people, shaders
+  cheats/       one file for each feature
+  menu/         pages, look and input
+tests/          tests, and a small program that stands in for the game
+docs/           user guide and developer notes
+reverse-engineering/   what is known about the game's code
+```
+
+To work on the code, start with the [developer notes](docs/development.md) and the [reverse engineering notes](reverse-engineering/far-cry-5-reverse-engineering.md).
+
+## Credits
+
+[Dear ImGui](https://github.com/ocornut/imgui) by Omar Cornut and [MinHook](https://github.com/TsudaKageyu/minhook) by Tsuda Kageyu. Their licenses are in `third_party`.
+
+This is a fan project and has no connection to Ubisoft.

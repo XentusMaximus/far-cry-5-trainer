@@ -1,0 +1,1380 @@
+// Runs the files that read and change the game against the game's own FC_m64.dll, which is loaded without being started,
+// with a person and a player built by hand in memory.
+// Usage: entities_test.exe path\to\FC_m64.dll
+// All in one, so that the tests reach what the files keep to themselves.
+#include "../src/game/memory.cpp"
+#include "../src/game/entities.cpp"
+#include "../src/game/hidden.cpp"
+#include "../src/cheats/aim.cpp"
+#include "../src/cheats/bob.cpp"
+#include "../src/cheats/spin.cpp"
+#include "../src/cheats/tracers.cpp"
+#include "../src/cheats/view.cpp"
+#include "../src/cheats/weapons.cpp"
+#include <algorithm>
+#include <cstdio>
+using namespace entities;
+
+static int g_bad;
+#define CHECK(x) do { bool good_ = (x); printf("%s  %s\n", good_ ? "ok  " : "FAIL", #x); g_bad += !good_; } while (0)
+
+template <typename T> static void Put(void* object, size_t offset, T value) { memcpy(static_cast<uint8_t*>(object) + offset, &value, sizeof(T)); }
+static uint8_t* New(size_t size) { return static_cast<uint8_t*>(VirtualAlloc(nullptr, size, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE)); }
+
+static uint8_t *g_graphicType, *g_countersType, *g_agentType, *g_skeletonNow, *g_animalAgentType;
+static uint8_t* GraphicType(uint8_t*) { return g_graphicType; }
+static uint8_t* CountersType(uint8_t*) { return g_countersType; }
+static uint8_t* AgentType(uint8_t*) { return g_agentType; }
+static uint8_t* AnimalAgentType(uint8_t*) { return g_animalAgentType; }
+static uint8_t* Skeleton(uint8_t*) { return g_skeletonNow; }
+
+struct Fake {
+    uint8_t *pawn = New(0x4000), *handle = New(64), *entity = New(0x200), *health = New(64), *agent = New(0x1000), *graphic = New(0x1000);
+    Fake(uint64_t id, float x) {
+        Put(pawn, 8, handle); Put(handle, 0, id); Put(handle, 8, LONG(1)); Put(handle, 0x10, entity); Put(entity, 8, id);
+        Put(entity, 0x60, x); Put(entity, 0x64, 20.0f); Put(entity, 0x68, 30.0f);
+        void** list = reinterpret_cast<void**>(New(64));
+        uint8_t* counters = New(256);
+        auto table = [](void* type) { void** t = reinterpret_cast<void**>(New(1024)); t[1] = type; return t; };
+        void** g = table(reinterpret_cast<void*>(&GraphicType));
+        g[kSkeletonIndex] = reinterpret_cast<void*>(&Skeleton);
+        Put(graphic, 0, g); Put(counters, 0, table(reinterpret_cast<void*>(&CountersType))); Put(agent, 0, table(reinterpret_cast<void*>(&AgentType)));
+        list[2] = graphic; list[3] = counters; list[4] = agent;
+        Put(entity, 0xA8, list); Put(entity, 0xB4, 5u);
+        Put(counters, 0x48, health); Put(health, 0x18, 75.0f); Put(health, 0x1C, 100.0f);
+        const float m[4][4] = {{0, 1, 0, 0}, {-1, 0, 0, 0}, {0, 0, 1, 0}, {x, 20, 30, 1}};  // turned by 90 degrees
+        memcpy(graphic + 0x2A0, m, sizeof(m));
+    }
+};
+
+// A job with two inputs, one output and a count, as the game packs it. Calls the game's own readers on it.
+static uint8_t* g_out;
+static void AllHidden(uint8_t*) { g_out[0] = g_out[1] = g_out[2] = 1; }
+static void TestHidden(uint8_t* base) {
+    uint8_t *job = New(256), *args = job + 0x50, *context = New(64);
+    Box* boxes = reinterpret_cast<Box*>(New(256));
+    g_out = New(16);
+    boxes[0] = {{12, 19, 30}, {14, 21, 32}};    // around the enemy
+    boxes[1] = {{12, 19, 40}, {14, 21, 42}};    // above
+    boxes[2] = {{50, 50, 30}, {60, 60, 32}};    // far away
+    // Two kinds of inputs come before the outputs; how the game splits them does not matter for the sums.
+    Put(args, 0, uint32_t(2 | 0 << 5 | 0 << 10 | 1 << 15 | 1 << 20));
+    Put(args, 8, context); Put(args, 16, boxes); Put(args, 24, g_out); Put(args, 32, uint64_t(3));
+    uint8_t* list = args;
+    auto input = reinterpret_cast<uint8_t* (*)(uint8_t**, unsigned)>(base + 0x2f12f0);
+    auto output = reinterpret_cast<uint8_t* (*)(uint8_t**, unsigned)>(base + 0x2f1320);
+    auto number = reinterpret_cast<uint64_t (*)(uint8_t**, unsigned)>(base + 0x2f1350);
+    CHECK(input(&list, 1) == reinterpret_cast<uint8_t*>(boxes) && output(&list, 0) == g_out && number(&list, 0) == 3);
+
+    void** pointer = reinterpret_cast<void**>(base + kHiddenTestPointer);
+    HookHiddenTest();
+    CHECK(!g_keepTried);  // the game has not filled it in yet
+    DWORD old;
+    VirtualProtect(pointer, 8, PAGE_READWRITE, &old);
+    *pointer = base + kHiddenTest.at;
+    HookHiddenTest();
+    CHECK(*pointer == reinterpret_cast<void*>(&HiddenTest) && g_hiddenTest == reinterpret_cast<JobFn>(base + kHiddenTest.at));
+    g_hiddenTest = &AllHidden;
+    HiddenTest(job);
+    CHECK(g_out[0] == 1 && g_out[1] == 1 && g_out[2] == 1);
+    Person at13 = {}; at13.position[0] = 13; at13.position[1] = 20; at13.position[2] = 30;
+    KeepDrawn({PlaceOf(at13)});
+    HiddenTest(job);
+    CHECK(g_out[0] == 0 && g_out[1] == 1 && g_out[2] == 1);
+}
+
+// A shot, flame and thrown item of the player, with the game's own code for using up a clip.
+static uint8_t *g_base, *g_values, *g_fire;
+static int g_removed;
+static struct { int infinite; float recoil, roll, offset, spread, angle; } g_seen;
+static void UseClip(uint8_t* weapon) { reinterpret_cast<int (*)(uint8_t*, int)>(g_base + 0x1e38b90)(weapon, 1); }
+static void TestShoot(uint8_t* weapon, uint8_t*) {
+    g_seen = {g_values[0x1DC0], At<float>(g_values, 0x224), At<float>(g_values, 0x228), At<float>(g_values, 0x254), At<float>(weapon, 0x408), At<float>(g_fire, 0x4AC)};
+    UseClip(weapon);
+}
+static void TestFlame(uint8_t* strategy, float) { UseClip(At<uint8_t*>(strategy, 0x50)); }
+static int TestRemove(uint8_t*, uint64_t, int amount, int) { g_removed += amount; return amount; }
+
+static void TestCheats(uint8_t* base, Fake& player, Fake& enemy) {
+    uint8_t *game = New(256), *world = New(256), *rules = New(256);
+    Put(base, kGamePointer, game); Put(game, kWorldInGame, world); Put(world, kRulesInWorld, rules);
+    auto reader = reinterpret_cast<uint32_t (*)(uint8_t*)>(base + kGodModeReader.at);
+    SetCheats({true, true, true, true});
+    UpdateGodMode();
+    CHECK(reader(rules) == 1);
+    SetCheats({});
+    UpdateGodMode();
+    CHECK(reader(rules) == 0);
+    Put(rules, kGodMode, 2u);  // set by the game itself
+    SetCheats({true}); UpdateGodMode(); SetCheats({}); UpdateGodMode();
+    CHECK(reader(rules) == 2);
+
+    InstallWeapons();
+    CHECK(g_weaponsWork);
+    CHECK(Is({0x44390e0, 0}, kShootIndex) == false && At<void*>(base + 0x44390e0, kShootIndex * 8) == reinterpret_cast<void*>(kShootDetours[0]));
+    g_base = base; g_shoot[0] = &TestShoot; g_flame = &TestFlame; g_removeItem = &TestRemove;
+    uint8_t *weapon = New(0x1000), *resource = New(0x3000), *strategy = New(0x1000), *nobody = New(64), *inventory = New(64);
+    g_values = resource + 0x18; g_fire = New(0x1000);
+    Put(weapon, 0x108, resource); Put(weapon, 0x1E0, strategy); Put(weapon, 0x70, nobody); Put(weapon, 0x408, 3.0f);
+    Put(strategy, 0, base + kBulletStrategyTable); Put(strategy, 0xC0, g_fire); Put(strategy, 0x50, weapon);
+    g_values[0x330] = 1; Put(g_values, 0x328, 30); Put(weapon, kClip, 30);
+    for (int at : {0x21C, 0x220, 0x224, 0x228, 0x22C, 0x234, 0x254}) Put(g_values, at, 2.0f);
+    for (int at : {0x4A0, 0x4A4, 0x4A8, 0x4AC}) Put(g_fire, at, 4.0f);
+    uint8_t before[0x3000], fireBefore[0x1000];
+    memcpy(before, resource, sizeof(before)); memcpy(fireBefore, g_fire, sizeof(fireBefore));
+    auto same = [&] { return !memcmp(before, resource, sizeof(before)) && !memcmp(fireBefore, g_fire, sizeof(fireBefore)) && At<float>(weapon, 0x408) == 3; };
+
+    Shoot<0>(weapon, player.pawn);
+    CHECK(At<int>(weapon, kClip) == 29 && g_seen.recoil == 2 && g_seen.spread == 3);  // all off
+    SetCheats({false, true, true, true});
+    Shoot<0>(weapon, player.pawn);
+    CHECK(g_seen.infinite == 1 && g_seen.recoil == 0 && g_seen.roll == 0 && g_seen.offset == 0 && g_seen.spread == 0 && g_seen.angle == 0);
+    CHECK(same() && At<int>(weapon, kClip) == 29);
+    Shoot<0>(weapon, enemy.pawn);
+    CHECK(g_seen.infinite == 0 && g_seen.recoil == 2 && g_seen.angle == 4 && same() && At<int>(weapon, kClip) == 28);
+    SetCheats({false, false, false, true});
+    Shoot<0>(weapon, player.pawn);
+    CHECK(g_seen.infinite == 0 && g_seen.recoil == 0 && g_seen.spread == 3 && g_seen.angle == 4 && same() && At<int>(weapon, kClip) == 27);
+
+    SetCheats({false, true});
+    Flame(strategy, 0);
+    CHECK(At<int>(weapon, kClip) == 26);  // not the player's
+    uint8_t* owned = New(64);
+    Object* real = g_player; g_player = owned; Put(weapon, 0x70, owned);
+    Flame(strategy, 0);
+    CHECK(At<int>(weapon, kClip) == 26);
+    Put(inventory, 8, owned);
+    CHECK(RemoveItem(inventory, 5, 1, kUsedByWeapon) == 1 && g_removed == 0);
+    CHECK(RemoveItem(inventory, 5, 1, 0) == 1 && g_removed == 1);
+    // Thrown things: found with the game's own lookup in an inventory with a grenade (7) and a medkit (9).
+    Cheats c;
+    c.throwables = true;
+    SetCheats(c);
+    g_removed = 0;
+    static uint8_t *s_grenade = New(64), *s_medkit = New(64);
+    Put(s_grenade, 0, base + kThrowables[0]); Put(s_medkit, 0, base + 0x447ca98);
+    CHECK(g_findItem == reinterpret_cast<FindItemFn>(base + kFindItem.at));
+    g_findItem = [](uint8_t*, uint64_t item) -> uint8_t* { return item == 7 ? s_grenade : item == 9 ? s_medkit : nullptr; };
+    CHECK(RemoveItem(inventory, 7, 1, 0) == 1 && RemoveItem(inventory, 7, 1, 7) == 1 && g_removed == 0);
+    CHECK(RemoveItem(inventory, 9, 1, 0) == 1 && RemoveItem(inventory, 8, 1, 0) == 1 && g_removed == 2);
+    CHECK(RemoveItem(inventory, 7, 3, 0) == 3 && RemoveItem(inventory, 7, 1, 12) == 1 && g_removed == 6);  // not thrown
+    // Rapid fire: the game's own function, called directly as the player's state does, gives the new rate.
+    auto rate = [&] { return reinterpret_cast<float (*)(uint8_t*)>(base + 0x1d96c60)(weapon); };
+    Put(weapon, 0, base + kFireRates[0].table); Put(weapon, kOwnRate, 600.0f);
+    CHECK(rate() == 600);
+    c = {}; c.fireSpeed = 3;
+    SetCheats(c);
+    SpeedUp(weapon);
+    CHECK(rate() == 1800);
+    SpeedUp(weapon);
+    CHECK(rate() == 1800);
+    c.fireSpeed = 5;
+    SetCheats(c); SpeedUp(weapon);
+    CHECK(rate() == 3000);
+    SlowDown();
+    CHECK(rate() == 600 && At<float>(weapon, kOwnRate) == 600);
+    SpeedUp(weapon);
+    Put(weapon, kOwnRate, 700.0f);  // the game puts it back when the weapon is put away
+    SlowDown();
+    CHECK(rate() == 700);
+    SpeedUp(weapon);
+    CHECK(rate() == 3000);
+    SlowDown();
+    Put(weapon, 0x70, nobody);
+    SpeedUp(weapon);
+    CHECK(rate() == 700);
+    Put(weapon, 0, uint64_t(0));
+    memcpy(before, resource, sizeof(before));
+    // Heat, added by the game's own function.
+    c = {}; c.noHeat = true;
+    uint8_t* heat = New(256);
+    heat[kGetsHot] = 1;
+    static int s_cooled;
+    g_coolDown = [](uint8_t* h) { s_cooled++; Put(h, 0, 0.0f); h[0xC] = 0; };
+    Put(weapon, kHeat, 0.4f);
+    SetCheats({}); Shoot<0>(weapon, player.pawn);
+    CHECK(At<float>(weapon, kHeat) == 0.4f);
+    SetCheats(c); Shoot<0>(weapon, player.pawn);
+    CHECK(At<float>(weapon, kHeat) == 0.4f);  // a weapon without heat is not touched
+    Put(weapon, kHeatValues, heat);
+    Shoot<0>(weapon, enemy.pawn);
+    CHECK(At<float>(weapon, kHeat) == 0.4f);
+    g_player = real;
+    Shoot<0>(weapon, player.pawn);
+    CHECK(At<float>(weapon, kHeat) == 0 && !s_cooled);
+    Put(weapon, kHeat, 1.0f); weapon[kTooHot] = 1;
+    Shoot<0>(weapon, player.pawn);
+    CHECK(At<float>(weapon, kHeat) == 0 && s_cooled == 1 && !weapon[kTooHot] && g_weaponsWork);
+    g_removed = 1;
+    SetCheats({false, true});
+    CHECK(RemoveItem(inventory, 5, 1, kUsedByWeapon) == 1 && g_removed == 2);
+
+    Put(weapon, 0x108, uint64_t(0x1234));  // a broken weapon must only end this feature
+    Put(weapon, kClip, 0);
+    SetCheats({false, true, true, true});
+    g_shoot[0] = [](uint8_t*, uint8_t*) { g_removed = 99; };
+    Shoot<0>(weapon, player.pawn);
+    CHECK(!g_weaponsWork && g_removed == 99);
+    SetCheats({});
+}
+
+// The camera's update and the player's way to hold a weapon, with made-up results of the game's own part.
+static uint8_t *g_render, *g_holdList, *g_held, *g_animationType;
+static float g_fovNow, g_handsNow;
+static bool g_works;
+static uint8_t* AnimationType(uint8_t*) { return g_animationType; }
+static void TestCamera(uint8_t*, float, uint64_t, uint64_t) {
+    if (g_works) for (int i = 0; i < 2; i++) { Put(g_render, 0x14 + 4 * i, g_fovNow); Put(g_render, 0x1C + 4 * i, g_handsNow); }
+}
+static void TestHold(uint8_t*, float, uint64_t, uint64_t) {
+    uint32_t count = At<uint32_t>(g_holdList, 0xC);
+    uint8_t* added = At<uint8_t*>(g_holdList, 0) + count * 0x30;
+    Put(added, 0x10, 0.01f); Put(added, 0x14, 0.02f); Put(added, 0x18, 0.03f); Put(added, 0x20, -1);
+    if (g_works) Put(g_holdList, 0xC, count + 1);
+}
+
+static uint8_t* g_state3;
+static bool g_wall;
+static Vector g_eyeNow = {10, 20, 3};
+static void TestThirdCamera(uint8_t*, float, uint64_t, uint64_t) { if (g_works) Put(g_render, kEye, g_eyeNow); }
+
+static void TestThird(uint8_t* base) {
+    CHECK(g_thirdWorks);
+    // The game's own function that writes how a camera is turned: turned by nothing, then a quarter to the left.
+    auto turn = reinterpret_cast<void (*)(uint8_t*, const float*)>(base + 0x37de50);
+    DWORD old;
+    VirtualProtect(base + 0x410a288, 32, PAGE_READWRITE, &old);  // the DLL is loaded here without what it imports
+    Put(base, 0x410a288, static_cast<float (*)(float)>(&sinf));
+    Put(base, 0x410a2a0, static_cast<float (*)(float)>(&cosf));
+    g_render = New(0x1000);
+    auto axis = [&](int at, float x, float y, float z) {
+        Vector v = At<Vector>(g_render, at);
+        bool ok = std::fabs(v.x - x) < 0.001f && std::fabs(v.y - y) < 0.001f && std::fabs(v.z - z) < 0.001f;
+        if (!ok) printf("  axis %x is %.2f %.2f %.2f\n", at, v.x, v.y, v.z);
+        return ok;
+    };
+    const float ahead[3] = {0, 0, 0}, left[3] = {0, 0, 3.14159265f / 2};
+    turn(g_render + 8, ahead);
+    CHECK(axis(kRight, 1, 0, 0) && axis(kForward, 0, 1, 0) && axis(kUp, 0, 0, 1));
+    turn(g_render + 8, left);
+    CHECK(axis(kRight, 0, 1, 0) && axis(kForward, -1, 0, 0) && axis(kUp, 0, 0, 1));
+    turn(g_render + 8, ahead);
+    // The real filter for the ray, made and dropped, must fit in what it is given.
+    alignas(16) uint8_t filter[128];
+    memset(filter, 0x5A, sizeof(filter));
+    void* made = g_makeFilter(filter, kCameraRays, 0);
+    int used = 0;
+    for (int i = 0; i < 128; i++) if (filter[i] != 0x5A) used = i + 1;
+    printf("filter of %d bytes\n", used);
+    CHECK(made == filter && used <= 64);
+    g_dropFilter(filter);
+    Hits none = {};
+    g_dropHits(&none);
+
+    uint8_t *camera = New(0x1000), *pawn = New(0x4000);
+    g_state3 = New(0x1000);
+    Put(pawn, kPawnState, g_state3);
+    Put(g_state3, kArmsShown, uint8_t(1));
+    static uint8_t* s_pawn;
+    s_pawn = pawn;
+    Put(camera, kCameraActive, uint8_t(1));
+    g_camera = &TestThirdCamera;
+    g_renderCamera = [](uint8_t*) { return g_render; };
+    g_pawnOf = [](uint8_t*) { return s_pawn; };
+    g_showArms = [](uint8_t* p, bool arms) { CHECK(p == s_pawn); Put(g_state3, kArmsShown, uint8_t(arms)); };
+    g_physicsOf = [](uint8_t*, int) -> uint8_t* { return nullptr; };
+    g_castRay = [](uint8_t*, const Vector* from, const Vector* along, Hits* hits, void*, uint8_t*, int kind) {
+        CHECK(kind == kCameraTest);
+        if (!g_wall || along->y > -1) return;
+        hits->first = New(0x60);
+        Vector far_ = {from->x, from->y - 2.4f, from->z}, close = {from->x, from->y - 1.2f, from->z};
+        Put(hits->first, 0, far_); Put(hits->first, 0x30, close);
+        hits->space = hits->count = 2;
+    };
+    g_dropHits = [](void*) {};
+    uint8_t* world = At<uint8_t*>(base, kPhysicsWorld);
+    VirtualProtect(base + kPhysicsWorld, 8, PAGE_READWRITE, &old);
+    Put(base, kPhysicsWorld, New(64));
+    auto at = [&](float x, float y, float z) {
+        Vector v = At<Vector>(g_render, kEye);
+        bool ok = std::fabs(v.x - x) < 0.001f && std::fabs(v.y - y) < 0.001f && std::fabs(v.z - z) < 0.001f;
+        if (!ok) printf("  eye is %.2f %.2f %.2f\n", v.x, v.y, v.z);
+        return ok;
+    };
+    View view;
+    SetView(view);
+    g_works = true;
+    CameraUpdate(camera, 0, 0, 0);
+    CHECK(at(10, 20, 3) && At<uint8_t>(g_state3, kArmsShown) == 1);
+    view.third = true;
+    view.back = 3; view.right = 0.5f; view.up = 0.25f;
+    SetView(view);
+    Put(camera, kCameraActive, uint8_t(0));  // another camera is in use
+    CameraUpdate(camera, 0, 0, 0);
+    CHECK(at(10, 20, 3) && At<uint8_t>(g_state3, kArmsShown) == 1);
+    Put(camera, kCameraActive, uint8_t(1));
+    CameraUpdate(camera, 0, 0, 0);
+    CHECK(at(10.5f, 17, 3.25f) && At<uint8_t>(g_state3, kArmsShown) == 0);
+    g_works = false;
+    CameraUpdate(camera, 0, 0, 0);
+    CHECK(at(10.5f, 17, 3.25f));  // not moved twice
+    g_works = g_wall = true;
+    CameraUpdate(camera, 0, 0, 0);
+    CHECK(at(10.5f, 19, 3.25f));  // in front of the nearer wall
+    Put(g_state3, kArmsShown, uint8_t(1));  // the game showed the arms again by itself
+    CameraUpdate(camera, 0, 0, 0);
+    CHECK(At<uint8_t>(g_state3, kArmsShown) == 0);
+    view.third = false;
+    SetView(view);
+    CameraUpdate(camera, 0, 0, 0);
+    CHECK(at(10, 20, 3) && At<uint8_t>(g_state3, kArmsShown) == 1);
+    Put(g_state3, kArmsShown, uint8_t(0));  // now the game wants the body
+    CameraUpdate(camera, 0, 0, 0);
+    CHECK(At<uint8_t>(g_state3, kArmsShown) == 0);
+    view.third = true;
+    SetView(view);
+    Put(pawn, kPawnState, uint64_t(0x1234));  // a broken object must only end this feature
+    CameraUpdate(camera, 0, 0, 0);
+    CHECK(!g_thirdWorks && g_viewWorks);
+    Put(base, kPhysicsWorld, world);
+}
+
+// Bullets: a made-up weapon whose list of bullets is moved like the game moves it.
+static uint8_t *g_list, *g_hits;
+static bool g_first, g_gone;
+static void TestBullets(uint8_t* strategy, float, uint64_t phase, uint64_t) {
+    if (phase != 2) return;
+    for (int i = 0; i < 2; i++) for (int a = 0; a < 3; a++) Put(g_list + i * 0x80, 0x10 + 4 * a, At<float>(g_list + i * 0x80, 0x10 + 4 * a) + At<float>(g_list + i * 0x80, 0x1C + 4 * a));
+    if (!g_gone) return;
+    memmove(g_list, g_list + 0x80, 0x80);  // the first one has hit something
+    Put(strategy, kFlying + 0xC, 1u);
+}
+
+static void TestTracers(uint8_t* base, Fake& player, Fake& enemy) {
+    InstallTracers();
+    CHECK(g_tracersWork);
+    for (int i = 0; i < kBulletClasses; i++) CHECK(At<void*>(base + kBullets[i].table, kBulletIndex * 8) == reinterpret_cast<void*>(kBulletDetours[i]));
+    // The game's own lookup of a ray's result: no result in an empty list.
+    uint8_t *world = New(0x1000), *rays = New(0x4000), *ray = New(0x618);
+    Put(world, 0x118, rays); Put(rays, 0x1C00, ray); Put(rays, 0x1C0C, 1u); Put(ray, 0, 77);
+    auto lookup = reinterpret_cast<RayResultFn>(base + 0x73ac50);
+    CHECK(lookup(rays, 78) == nullptr && lookup(rays, 77) == ray + 8 && lookup(rays, 77) == ray + 8);
+    DWORD old;
+    uint8_t* real = At<uint8_t*>(base, kPhysicsWorld);
+    VirtualProtect(base + kPhysicsWorld, 8, PAGE_READWRITE, &old);
+    Put(base, kPhysicsWorld, world);
+    g_hits = New(64);
+    g_rayResult = [](uint8_t*, int id) -> uint8_t* { return id == 7 ? g_hits : nullptr; };
+    for (UpdateFn& f : g_bullets) f = &TestBullets;
+
+    uint8_t *strategy = New(0x1000), *weapon = New(0x1000);
+    g_list = New(0x1000);
+    Put(strategy, 0, base + kBullets[0].table); Put(strategy, kStrategyWeapon, weapon); Put(strategy, kFlying, g_list); Put(strategy, kFlying + 0xC, 2u);
+    Put(strategy, 0xD4, -1); Put(strategy, 0xC8, 3);
+    Put(weapon, 8, enemy.handle); Put(weapon, kWeaponOwner, player.handle);
+    auto bullet = [&](int i, Vector at, Vector step) {
+        uint8_t* b = g_list + i * 0x80;
+        Put(b, 0, i ? -1 : 7); Put(b, 4, at); Put(b, 0x10, at); Put(b, 0x1C, step); Put(b, 0x28, step); Put(b, 0x40, i); Put(b, 0x48, 5);
+    };
+    bullet(0, {13, 21, 31}, {0, 10, 0}); bullet(1, {13, 21, 31}, {1, 10, 0});
+    std::vector<Shot> shots;
+    BulletUpdate<0>(strategy, 0, 1, 0);
+    Shots(shots);
+    CHECK(shots.empty() && g_flights.empty());  // nothing is switched on
+    SetTracers(true, false, 0.2f);
+    BulletUpdate<0>(strategy, 0, 1, 0);
+    BulletUpdate<0>(strategy, 0, 1, 0);
+    CHECK(g_flights.size() == 2);  // each only once
+    Vector muzzle = {};
+    CHECK(Muzzle(strategy, false, muzzle));
+    printf("muzzle at %.2f %.2f %.2f\n", muzzle.x, muzzle.y, muzzle.z);
+    BulletUpdate<0>(strategy, 0, 2, 0);
+    BulletUpdate<0>(strategy, 0, 2, 0);
+    Shots(shots);
+    auto last = [&](size_t i) { Vector v; memcpy(&v, shots[i].points[shots[i].count - 1], sizeof(v)); return v; };
+    auto own = [&](size_t i) { const Shot& w = g_flights[i].shot; Vector v; memcpy(&v, w.points[w.count - 1], sizeof(v)); return v; };  // without the muzzle
+    CHECK(shots.size() == 2 && shots[0].mine && shots[0].ended == 0 && own(0).y == 41 && own(1).x == 15 && Length(last(0), own(0)) < Length(muzzle, {13, 21, 31}));
+    CHECK(!memcmp(shots[0].points[0], &muzzle, sizeof(muzzle)));
+    CHECK(shots[0].count == 2 && shots[1].count == 2);  // no bend, although the muzzle is beside the bullet's way
+    // It hits two things on its next step and is gone: it ends at the nearer one.
+    uint8_t* found = New(0x100);
+    Put(found, 0, Vector{13, 47, 31}); Put(found, 0x30, Vector{13, 44, 31});
+    Put(g_hits, 0, found); Put(g_hits, 0xC, 2u);
+    g_gone = true;
+    BulletUpdate<0>(strategy, 0, 2, 0);
+    Shots(shots);
+    CHECK(shots.size() == 2 && last(0).y == 44 && shots[0].ended > 0 && own(1).y == 51 && shots[1].ended == 0);
+    Sleep(300);
+    g_gone = false;
+    BulletUpdate<0>(strategy, 0, 2, 0);
+    Shots(shots);
+    CHECK(shots.size() == 1 && shots[0].ended == 0);
+    Sleep(800);  // the weapon is not updated any more
+    Shots(shots);
+    CHECK(shots.empty() && g_flights.empty());
+    // Hitmarkers. Bodies: 1 has the enemy, 2 a thing without health, 3 the player, others are the world.
+    static uint8_t* bodies[4];
+    uint8_t *prop = New(0x200), *propHandle = New(0x100);
+    Put(propHandle, 0x10, prop);
+    void* handles[] = {enemy.handle, propHandle, player.handle};
+    for (int i = 1; i < 4; i++) { bodies[i] = New(0x100); Put(bodies[i], 8, handles[i - 1]); }
+    uint8_t* empty = New(0x1000);
+    CHECK(g_bodyOf(empty, 5) == nullptr);  // the game's own lookup, in a world without bodies
+    g_bodyOf = [](uint8_t*, int id) -> uint8_t* { return id > 0 && id < 4 ? bodies[id] : nullptr; };
+    static uint8_t* health;
+    health = At<uint8_t*>(Component(At<uint8_t*>(enemy.handle, 0x10), g_game.countersClass()), 0x48);
+    float healthy = At<float>(health, 0x18);
+    static bool g_hurts;
+    auto shoot = [&](std::vector<std::pair<int, float>> hits, bool stops, bool hurts) {
+        SetTracers(true, false, 5);
+        g_flights.clear();
+        bullet(0, {13, 21, 31}, {0, 10, 0});
+        Put(strategy, kFlying + 0xC, 1u);
+        Put(health, 0x18, healthy);
+        for (size_t i = 0; i < hits.size(); i++) { Put(found, i * 0x30, Vector{13, 21 + hits[i].second, 31}); Put(found, i * 0x30 + 0x18, hits[i].first); }
+        Put(g_hits, 0xC, uint32_t(hits.size()));
+        g_hurts = hurts;
+        static bool stop; stop = stops;
+        g_bullets[0] = [](uint8_t* s, float, uint64_t phase, uint64_t) {
+            if (phase != 2) return;
+            if (g_hurts) Put(health, 0x18, At<float>(health, 0x18) - 1);
+            if (stop) Put(s, kFlying + 0xC, 0u); else Put(g_list, 0x14, At<float>(g_list, 0x14) + 10);
+        };
+        BulletUpdate<0>(strategy, 0, 1, 0);
+        BulletUpdate<0>(strategy, 0, 2, 0);
+        Shots(shots);
+        Put(health, 0x18, healthy);
+        return shots.size() == 1 && shots[0].struck;
+    };
+    CHECK(shoot({{1, 6}}, true, false) && shots[0].mark[1] == 27 && last(0).y == 27);   // at the end of the line
+    CHECK(shoot({{0, 9}, {1, 6}}, true, false) && last(0).y == 27);                     // a wall behind
+    CHECK(!shoot({{0, 4}, {1, 6}}, true, false) && last(0).y == 25);                    // stopped by a wall in front
+    CHECK(shoot({{0, 4}, {1, 6}}, true, true) && last(0).y == 27);                      // the wall let it through
+    CHECK(shoot({{2, 5.9f}, {1, 6}}, true, false) && !shoot({{2, 3}, {1, 6}}, true, false));  // a helmet, a crate
+    CHECK(!shoot({{0, 6}}, true, false) && !shoot({{2, 6}}, true, false) && !shoot({{3, 6}}, true, false) && !shoot({}, false, false));
+    CHECK(shoot({{1, 6}}, false, false) && shots[0].ended == 0 && std::fabs(shots[0].mark[1] - 27) < 1);  // went through
+    CHECK(g_strikesWork);
+    Put(bodies[1], 8, uint64_t(0x1234));  // a body that is built differently only ends the hitmarkers
+    CHECK(!shoot({{1, 6}}, true, false) && !g_strikesWork && g_tracersWork && shots.size() == 1);
+    g_bullets[0] = &TestBullets;
+    g_flights.clear();
+    SetTracers(true, false, 0.2f);
+    bullet(0, {13, 21, 31}, {0, 10, 0});
+    // Somebody else's, and a curved way that is longer than what is kept.
+    Put(weapon, kWeaponOwner, enemy.handle);
+    Put(strategy, kFlying + 0xC, 1u);
+    BulletUpdate<0>(strategy, 0, 1, 0);
+    CHECK(g_flights.empty());
+    SetTracers(true, true, 5);
+    BulletUpdate<0>(strategy, 0, 1, 0);
+    for (int i = 0; i < 40; i++) { Put(g_list, 0x24, -0.3f * i); BulletUpdate<0>(strategy, 0, 2, 0); }
+    Shots(shots);
+    CHECK(shots.size() == 1 && !shots[0].mine && shots[0].count > 10 && shots[0].count <= Shot::kMost);
+    // A bullet that drops, for four seconds: the line follows it closely, and what is drawn once stays there.
+    auto beside = [](const Shot& s, const Vector& p) {
+        float best = 1e9f;
+        for (int i = 0; i + 1 < s.count; i++) {
+            Vector a, b;
+            memcpy(&a, s.points[i], 12); memcpy(&b, s.points[i + 1], 12);
+            Vector d = {b.x - a.x, b.y - a.y, b.z - a.z};
+            float t = ((p.x - a.x) * d.x + (p.y - a.y) * d.y + (p.z - a.z) * d.z) / (d.x * d.x + d.y * d.y + d.z * d.z);
+            t = std::min(std::max(t, 0.0f), 1.0f);
+            best = std::min(best, Length(p, {a.x + d.x * t, a.y + d.y * t, a.z + d.z * t}));
+        }
+        return best;
+    };
+    Flight drop = {};
+    drop.aside = {0.5f, 0, -0.7f};
+    std::vector<Vector> way;
+    Shot shown = {};
+    float off = 0, shift = 0;
+    int most = 0;
+    for (int i = 0; i <= 240; i++) {
+        float t = i / 60.0f;
+        way.push_back({0, 300 * t, 100 + 5 * t - 4.9f * t * t});
+        AddPoint(drop, way.back());
+        Shot now = FromMuzzle(drop);
+        for (int k = 0; k + 1 < shown.count; k++) { Vector v; memcpy(&v, shown.points[k], 12); shift = std::max(shift, beside(now, v)); }
+        if (i && beside(now, {0.5f, 0, 99.3f}) > 0.001f) shift = 99;
+        shown = now;
+        most = std::max(most, now.count);
+    }
+    for (const Vector& v : way) off = std::max(off, beside(drop.shot, v));
+    printf("curve of %d points, at most %.3f m beside the bullet, drawn parts moved by %.3f m\n", most, off, shift);
+    CHECK(most > 15 && most < Shot::kMost && off < 0.15f && shift < 0.15f);
+    // A straight shot with a hit is one straight line from the muzzle to the hit.
+    Flight straight = {};
+    straight.aside = {1, 0, -0.5f};
+    for (int i = 0; i < 6; i++) AddPoint(straight, {0, 10.0f * i, 0});
+    straight.hit = true;
+    Shot line = FromMuzzle(straight);
+    CHECK(line.count == 2 && line.points[0][0] == 1 && line.points[0][2] == -0.5f && line.points[1][0] == 0 && line.points[1][1] == 50);
+    // The player's muzzle is moved to where the weapon is on the screen.
+    g_eye = {{muzzle.x - 1, muzzle.y, muzzle.z + 1}, {0, 1, 0}, {0, 0, 1}, {1, 0, 0}, 1.5f, GetTickCount64()};
+    g_armsShown = 1;
+    Vector moved;
+    CHECK(Muzzle(strategy, true, moved) && std::fabs(moved.x - muzzle.x - 0.5f) < 0.001f && std::fabs(moved.z - muzzle.z + 0.5f) < 0.001f);
+    // A broken list must only end this feature.
+    Put(strategy, kFlying, uint64_t(0x1234));
+    BulletUpdate<0>(strategy, 0, 1, 0);
+    CHECK(!g_tracersWork && g_state == LONG(State::kRunning));
+    SetTracers(false, false, 1);
+    Put(base, kPhysicsWorld, real);
+}
+
+static void TestView(uint8_t* base, Fake& player) {
+    InstallView();
+    CHECK(g_viewWorks && At<void*>(base + kCamera.table, kCameraIndex * 8) == reinterpret_cast<void*>(&CameraUpdate) &&
+          At<void*>(base + kHold.table, kHoldIndex * 8) == reinterpret_cast<void*>(&Hold));
+    constexpr float kDeg = 3.14159265f / 180;
+    uint8_t* camera = New(0x1000);
+    g_render = New(0x1000);
+    auto fov = [&](int at) { return At<float>(g_render, at) / kDeg; };
+    auto near_ = [](float a, float b) { return std::fabs(a - b) < 0.01f; };
+    Put(camera, 0x5C, 75 * kDeg); Put(camera, 0x60, 55 * kDeg); Put(camera, 0xD0, uint8_t(1));
+    g_camera = &TestCamera; g_renderCamera = [](uint8_t*) { return g_render; };
+    g_fovNow = 75 * kDeg; g_handsNow = 55 * kDeg; g_works = true;
+    CameraUpdate(camera, 0, 0, 0);
+    CHECK(near_(fov(0x14), 75) && near_(fov(0x1C), 55));  // nothing is switched on
+    SetView({true, 100});
+    CameraUpdate(camera, 0, 0, 0);
+    CHECK(near_(fov(0x14), 100) && near_(fov(0x18), 100) && near_(fov(0x1C), 55) && near_(GamesView().degrees, 75) && near_(GamesView().handsDegrees, 55));
+    g_works = false;
+    for (int i = 0; i < 3; i++) CameraUpdate(camera, 0, 0, 0);
+    CHECK(near_(fov(0x14), 100));  // not changed twice when the game does not work it out again
+    g_works = true;
+    g_fovNow = 40 * kDeg;  // zoomed in
+    CameraUpdate(camera, 0, 0, 0);
+    CHECK(near_(std::tan(fov(0x14) * kDeg / 2) / std::tan(40 * kDeg / 2), std::tan(50 * kDeg) / std::tan(37.5f * kDeg)));
+    SetView({false, 90, true, 70});
+    CameraUpdate(camera, 0, 0, 0);
+    CHECK(near_(fov(0x14), 40) && near_(fov(0x1C), 70) && near_(fov(0x20), 70));
+    Put(camera, 0xD0, uint8_t(0));
+    g_fovNow = g_handsNow = 75 * kDeg;
+    SetView({true, 100});
+    CameraUpdate(camera, 0, 0, 0);
+    CHECK(near_(fov(0x14), 100) && near_(fov(0x1C), 100));
+
+    SetView({});
+    TestThird(base);
+    SetView({});
+
+    // The player's animation, found through a component of the real class.
+    g_animationType = g_animationClass();
+    printf("class %s, depth %u\n", At<char*>(g_animationType, 0), At<uint32_t>(g_animationType, 8));
+    uint8_t *component = New(256), *animation = New(256), *skeleton = New(0x1000), *entries = New(4096);
+    void** table = reinterpret_cast<void**>(New(1024));
+    table[1] = reinterpret_cast<void*>(&AnimationType);
+    Put(component, 0, table); Put(component, 0x18, animation); Put(animation, 0x30, skeleton);
+    At<void**>(player.entity, 0xA8)[1] = component;
+    g_holdList = skeleton + kShifts;
+    Put(g_holdList, 0, entries);
+    g_held = New(0x1000);
+    g_hold = &TestHold;
+    g_heldWeapon = [](uint8_t** handle, int) { InterlockedDecrement(reinterpret_cast<volatile LONG*>(*handle + 8)); return g_held; };
+    LONG references = At<LONG>(player.handle, 8);
+    auto shift = [&](int entry, int axis) { return At<float>(entries, entry * 0x30 + 0x10 + 4 * axis); };
+    SetView({false, 90, true, 70, {0.1f, 0.2f, -0.1f}});
+    Hold(player.pawn, 0, 0, 0);
+    CHECK(near_(shift(0, 0) * 100, 11) && near_(shift(0, 1) * 100, 22) && near_(shift(0, 2) * 100, -7));
+    Put(g_held, kAimed, 0.5f);
+    Hold(player.pawn, 0, 0, 0);
+    Put(g_held, kAimed, 1.0f);
+    Hold(player.pawn, 0, 0, 0);
+    CHECK(near_(shift(0, 0) * 100, 11) && near_(shift(1, 0) * 100, 6) && near_(shift(2, 0) * 100, 1) && At<LONG>(player.handle, 8) == references);
+    g_works = false;
+    Hold(player.pawn, 0, 0, 0);
+    CHECK(near_(shift(2, 0) * 100, 1) && g_viewWorks);  // empty hands
+    g_works = true;
+    Put(component, 0x18, uint64_t(0x1234));  // a broken object must only end this feature
+    Hold(player.pawn, 0, 0, 0);
+    CHECK(!g_viewWorks && At<uint32_t>(g_holdList, 0xC) == 4);
+    At<void**>(player.entity, 0xA8)[1] = nullptr;
+    SetView({});
+}
+
+static uint64_t g_phase;
+static void TestUpdate(uint8_t*, float, uint64_t phase, uint64_t) { g_phase = phase; }
+
+// The same fake with the parts of an animal, and then of a vehicle.
+static void TestAnimalAndVehicle(uint8_t* base, Fake& player, uint8_t* poses) {
+    g_animalAgentType = g_game.animalAgentClass();
+    printf("class %s, depth %u\n", At<char*>(g_animalAgentType, 0), At<uint32_t>(g_animalAgentType, 8));
+    Fake wolf(7, 15);
+    uint8_t* agent = New(0x6000);
+    void** table = reinterpret_cast<void**>(New(1024));
+    table[1] = reinterpret_cast<void*>(&AnimalAgentType);
+    Put(agent, 0, table);
+    At<void**>(wolf.entity, 0xA8)[4] = agent;
+    uint8_t* relations = agent + kAnimalRelations.offset;
+    Put(relations, 0, base + kAnimalRelations.table);
+    void** entry = reinterpret_cast<void**>(New(64));
+    entry[0] = player.handle;
+    Put(relations, 0x214, 1u); Put(relations, 0x1c0 + 0 * 16, entry); Put(relations, 0x1c8 + 0 * 16 + 4, 1u);
+    const float box[6] = {-0.5f, -1, 0, 0.5f, 1, 1};  // before it is turned by 90 degrees
+    memcpy(wolf.graphic + kGraphicBox, box, sizeof(box));
+    // Bones on a line from -0.9 to 0.9 along the body, and one far off that must be left out.
+    for (int i = 0; i < kJoints; i++) { Put(poses + i * 32, 0x10, 0.0f); Put(poses + i * 32, 0x14, i == 7 ? 3.0f : -0.9f + 1.8f * i / (kJoints - 1)); Put(poses + i * 32, 0x18, 0.5f); }
+    g_original[3] = &TestUpdate;
+    Update<3>(wolf.pawn, 0.1f, 5, 0);
+    std::vector<Person> all;
+    Snapshot(all);
+    Person* p = nullptr;
+    for (Person& q : all) if (q.id == 7) p = &q;
+    CHECK(p && p->kind == kAnimal && p->relation == kHostile && p->health == 75 && p->skeleton && p->distance == 5);
+    CHECK(g_phase == 5);
+    if (!p) return;
+    Place place = PlaceOf(*p);
+    int points = 0;
+    for (auto& j : p->joints) points += j[3] != 0;
+    printf("animal from %.2f %.2f %.2f to %.2f %.2f %.2f, %d points\n", place.low[0], place.low[1], place.low[2], place.high[0], place.high[1], place.high[2], points);
+    CHECK(points == kJoints - 1 && std::fabs(place.low[0] - 14.1f) < .01f && std::fabs(place.high[0] - 15.9f) < .01f && std::fabs(place.high[1] - 20) < .01f);
+
+    const float car[6] = {-2.4f, -1, 0, 2.4f, 1, 1.7f};
+    memcpy(wolf.graphic + kGraphicBox, car, sizeof(car));
+    auto vehicle = [&] { AfterAi(wolf.pawn, kVehicle); Snapshot(all); p = nullptr; for (Person& q : all) if (q.id == 7) p = &q; };
+    vehicle();
+    CHECK(p && p->kind == kVehicle && p->relation == kUnknown);
+    if (!p) return;
+    place = PlaceOf(*p);
+    CHECK(std::fabs(place.low[0] - 14) < .01f && std::fabs(place.high[1] - 22.4f) < .01f && std::fabs(place.high[2] - 31.7f) < .01f);
+    const float in[3] = {15.5f, 21, 30.5f}, out[3] = {18, 20, 30}, near_[3] = {16.3f, 20, 30};
+    CHECK(Inside(*p, in, 0) && !Inside(*p, out, 0.5f) && Inside(*p, near_, 0.5f) && !Inside(*p, near_, 0));
+    const float world[6] = {14, 17.6f, 30, 16, 22.4f, 31.7f};  // in case the box is one in the world
+    memcpy(wolf.graphic + kGraphicBox, world, sizeof(world));
+    vehicle();
+    Place again = PlaceOf(*p);
+    CHECK(std::fabs(again.low[0] - 14) < .01f && std::fabs(again.high[1] - 22.4f) < .01f);
+    Put(wolf.graphic, kGraphicBox, NAN);
+    vehicle();
+    CHECK(p && p->skeleton && std::fabs(PlaceOf(*p).high[0] - 16.6f) < .01f);
+    Put(wolf.health, 0x18, 0.0f);
+    vehicle();
+    CHECK(!p && g_state == LONG(State::kRunning));
+}
+
+// Aim: the game's own functions for the look angles, on a pawn that stands on something turned, and bullets.
+static uint8_t *g_look, *g_aimPawn;
+static bool g_covered;
+static void AimCamera(uint8_t*, float, uint64_t, uint64_t) {  // what the camera shows follows from the look angles
+    Vector angles;
+    g_getLook(g_look, &angles);
+    reinterpret_cast<void (*)(uint8_t*, const float*)>(g_game.base + 0x37de50)(g_render + 8, &angles.x);
+    Put(g_render, kEye, Vector{10, 20, 31});
+}
+static void TestAim(uint8_t* base, Fake& player, Fake& enemy) {
+    DWORD old;
+    VirtualProtect(base + 0x410a288, 0x80, PAGE_READWRITE, &old);  // the DLL is loaded here without what it imports
+    Put(base, 0x410a288, static_cast<float (*)(float)>(&sinf)); Put(base, 0x410a2a0, static_cast<float (*)(float)>(&cosf));
+    Put(base, 0x410a2f8, static_cast<float (*)(float)>(&asinf)); Put(base, 0x410a2c0, static_cast<float (*)(float, float)>(&atan2f));
+    Put(base, 0x410a298, static_cast<float (*)(float, float)>(&fmodf));
+    InterlockedExchange(&g_viewWorks, 1); InterlockedExchange(&g_thirdWorks, 1); InterlockedExchange(&g_tracersWork, 1);
+    InterlockedExchange(&g_state, LONG(State::kRunning));  // stopped by the test before
+    InstallAim();
+    CHECK(g_aimReady && AimWorks());
+    const float c = std::cos(0.5f), s = std::sin(0.5f);
+    const float turned[3][4] = {{c, s, 0, 0}, {-s, c, 0, 0}, {0, 0, 1, 0}};
+    memcpy(player.entity + 0x30, turned, sizeof(turned));
+    g_look = New(0x400);
+    uint8_t* owner = New(64);
+    Put(g_look, 8, owner); Put(owner, 8, player.handle);
+    g_render = New(0x1000);
+    g_aimPawn = player.pawn;
+    uint8_t* camera = New(0x1000);
+    Put(camera, kCameraActive, uint8_t(1));
+    g_camera = &AimCamera;
+    g_renderCamera = [](uint8_t*) { return g_render; };
+    g_pawnOf = [](uint8_t*) { return g_aimPawn; };
+    g_lookOf = [](uint8_t*) { return g_look; };
+    g_physicsOf = [](uint8_t*, int) -> uint8_t* { return nullptr; };
+    g_castRay = [](uint8_t*, const Vector* from, const Vector* along, Hits* hits, void*, uint8_t*, int) {
+        if (!g_covered) return;
+        hits->first = New(0x60);
+        Put(hits->first, 0, *from + *along * 0.5f);
+        hits->space = hits->count = 1;
+    };
+    g_dropHits = [](void*) {};
+    g_bodyOf = [](uint8_t*, int) -> uint8_t* { return nullptr; };
+    uint8_t* real = At<uint8_t*>(base, kPhysicsWorld);
+    VirtualProtect(base + kPhysicsWorld, 8, PAGE_READWRITE, &old);
+    Put(base, kPhysicsWorld, New(0x1000));
+    SetView({});
+    // Two hostile people and a friend, who is nearest to the middle of the view.
+    auto person = [&](uint64_t id, Vector head, int relation, float speed = 0) {
+        Person p = {};
+        p.id = id; p.relation = relation; p.health = p.maxHealth = 100;
+        auto put = [&](int j, float down) { p.joints[j][0] = head.x; p.joints[j][1] = head.y; p.joints[j][2] = head.z - down; p.joints[j][3] = 1; };
+        put(kHead, 0); put(kNeck, 0.1f); put(kSpine2, 0.4f);
+        Entry e = {};
+        e.person = p; e.time = GetTickCount64(); e.velocity[0] = speed;
+        AcquireSRWLockExclusive(&g_lock);
+        g_people[id] = e;
+        ReleaseSRWLockExclusive(&g_lock);
+    };
+    auto fill = [&] {
+        g_people.clear();
+        person(11, {10, 60, 31}, kFriendly); person(12, {4, 60, 36}, kHostile); person(13, {30, 60, 31}, kHostile);
+    };
+    auto off = [&](Vector to) { return std::acos(std::min(1.0f, Dot(Unit(to - Vector{10, 20, 31}), At<Vector>(g_render, kForward)))) * 57.29578f; };
+    auto look = [&](Vector angles) { Vector local; uint8_t* h = player.handle; g_localLook(&local, &h, &angles); g_setLook(g_look, &local); };
+    auto frame = [&](int times = 1) { for (int i = 0; i < times; i++) CameraUpdate(camera, 0, 0, 0); };
+    const Vector head = {4, 60, 36.08f};
+    Aim aim;
+    aim.mode = kSnapAim;
+    aim.degrees = 20;
+    SetAim(aim);
+    fill();
+    look({0, 0, 0});
+    frame();
+    Vector angles;
+    g_getLook(g_look, &angles);
+    printf("looks at %.4f %.4f %.4f, %.2f degrees off\n", angles.x, angles.y, angles.z, off(head));
+    CHECK(HasTarget() && g_target.id == 12 && std::fabs(angles.z) < 0.001f);  // picked, but the key is not held
+    HoldAim(true);
+    frame(2);
+    printf("%.4f degrees off after the turn\n", off(head));
+    CHECK(off(head) < 0.05f);
+    frame(5);
+    CHECK(off(head) < 0.05f);  // stays there
+    look({0, 0, 0});
+    aim.smooth = 0.3f;
+    SetAim(aim);
+    frame();
+    float start = off(head), last = start;
+    bool closer = true;
+    for (int i = 0; i < 12; i++) { Sleep(15); frame(); closer = closer && off(head) <= last + 0.01f; last = off(head); }
+    printf("smooth: from %.2f to %.2f degrees\n", start, last);
+    CHECK(closer && last < start * 0.6f && last > 0.01f);
+    aim.smooth = 0;
+    g_covered = true;
+    SetAim(aim);
+    look({0, 0, 0});
+    fill();
+    frame(2);
+    CHECK(!HasTarget() && off({10, 60, 31}) < 0.05f);  // behind something
+    aim.visible = false;
+    SetAim(aim);
+    frame(2);
+    CHECK(HasTarget() && off(head) < 0.05f);
+    aim.degrees = 5;
+    SetAim(aim);
+    look({0, 0, 0});
+    Sleep(320);
+    fill();
+    frame(2);
+    CHECK(!HasTarget());  // too far from the middle
+    // Each kind of target has its own switch.
+    {
+        Aim who = aim;
+        auto picks = [&](bool enemies, bool friendlies, bool animals, int relation, Kind kind) {
+            who.degrees = 20; who.enemies = enemies; who.friendlies = friendlies; who.animals = animals;
+            g_people.clear(); g_target = {};
+            person(21, {10, 60, 31}, relation);
+            g_people[21].person.kind = kind;
+            SetAim(who);
+            frame();
+            return HasTarget();
+        };
+        look({0, 0, 0});
+        HoldAim(false);
+        for (int relation = kUnknown; relation <= kAllied; relation++) {
+            bool friendly = relation == kFriendly || relation == kAllied;
+            CHECK(picks(true, false, false, relation, kHuman) == (relation == kHostile));
+            CHECK(picks(false, true, false, relation, kHuman) == friendly);
+            CHECK(!picks(false, false, true, relation, kHuman) && !picks(false, false, false, relation, kHuman));
+            CHECK(picks(false, false, true, relation, kAnimal) && !picks(true, true, false, relation, kAnimal));
+            CHECK(!picks(true, true, true, relation, kVehicle));
+        }
+        HoldAim(true);
+    }
+    // Behind the seam where the angle around jumps from 180 to -180 degrees.
+    aim.degrees = 20;
+    SetAim(aim);
+    g_people.clear();
+    person(14, {9, -20, 28}, kHostile);
+    look({0, 0, -3.1f});
+    frame(2);
+    CHECK(off({9, -20, 28.08f}) < 0.05f);
+    // Leading and falling: the bullet, flown step by step like in the game, meets the target.
+    {
+        const float speed[3] = {4, 0, 0};
+        Vector from = {0, 0, 0}, at = {0, 150, 0}, to = Lead(from, at, speed, {300, -9.8f, 50}), v = Unit(to) * 300, p = from;
+        float t = 0, flown = 0, best = 1e9f;
+        for (; t < 1; t += 0.001f) {
+            if (flown > 50) v.z -= 0.0098f;
+            p = p + v * 0.001f; flown += 0.3f;
+            best = std::min(best, Length(p, {4 * t, 150, 0}));
+        }
+        printf("passes %.3f m beside a moving target\n", best);
+        CHECK(best < 0.2f);
+    }
+
+    // Bullets.
+    static uint8_t* list;
+    list = New(0x1000);
+    uint8_t *strategy = New(0x1000), *weapon = New(0x1000), *values = New(0x1000);
+    Put(strategy, 0, base + kBullets[0].table); Put(strategy, kStrategyWeapon, weapon); Put(strategy, kStrategyValues, values); Put(strategy, kFlying, list);
+    Put(strategy, 0xD4, -1); Put(strategy, 0xC8, 3);
+    Put(weapon, 8, enemy.handle); Put(weapon, kWeaponOwner, player.handle);
+    Put(values, kGravity, -9.8f); Put(weapon, kWeaponGravity, 1.0f);
+    g_bullets[0] = [](uint8_t*, float, uint64_t, uint64_t) {};
+    const Vector eye = {10, 20, 31};
+    auto fire = [&](int pellets) {
+        Put(strategy, kFlying + 0xC, uint32_t(pellets));
+        for (int i = 0; i < pellets; i++) {
+            Vector way = Unit({pellets > 1 ? 0.02f * (i - 1) : 0, 1, 0});
+            uint8_t* b = list + i * 0x80;
+            Put(b, 0, -1); Put(b, 4, eye); Put(b, 0x10, eye); Put(b, 0x1C, way * 8); Put(b, 0x28, way); Put(b, 0x34, way * 500); Put(b, 0x40, i); Put(b, 0x48, 9); Put(b, 0x54, 0.0f);
+        }
+        BulletUpdate<0>(strategy, 0, 1, 0);
+    };
+    auto got = [&](int i, int at) { return At<Vector>(list + i * 0x80, at); };
+    aim.mode = kSilentAim;
+    SetAim(aim);
+    SetTracers(false, false, 1);
+    look({0, 0, 0});
+    Sleep(320);
+    fill();
+    frame();
+    CHECK(HasTarget() && off({10, 60, 31}) < 0.05f);  // the view stays
+    fire(1);
+    float distance = Length(head, eye), beside = Length(eye + got(0, 0x28) * distance, head);
+    printf("silent: %.3f m beside the head, step %.2f, speed %.1f\n", beside, Length({}, got(0, 0x1C)), Length({}, got(0, 0x34)));
+    CHECK(beside < 0.1f && got(0, 0x28).z > Unit(head - eye).z);  // a little above, as it falls
+    CHECK(std::fabs(Length({}, got(0, 0x1C)) - 8) < 0.01f && std::fabs(Length({}, got(0, 0x34)) - 500) < 0.1f && !memcmp(list + 0x10, &eye, sizeof(eye)));
+    fire(3);
+    CHECK(Length(eye + got(1, 0x28) * distance, head) < 0.1f && std::fabs(Length(got(0, 0x28), got(2, 0x28)) - 0.04f) < 0.001f);  // the spread is kept
+    Put(weapon, kWeaponOwner, enemy.handle);
+    fire(1);
+    CHECK(got(0, 0x28).y == 1);  // somebody else's
+    Put(weapon, kWeaponOwner, player.handle);
+    aim.mode = kSnapAim;
+    SetAim(aim);
+    fire(1);
+    CHECK(got(0, 0x28).y == 1);
+    aim.mode = kNoAim;
+    aim.magic = true;
+    aim.visible = true;  // which magic bullets do not need
+    SetAim(aim);
+    SetTracers(true, false, 1);
+    g_flights.clear();
+    frame();
+    fire(1);
+    CHECK(std::fabs(Length(got(0, 0x10), head) - 0.35f) < 0.001f && Dot(Unit(head - got(0, 0x10)), got(0, 0x28)) > 0.9999f && At<float>(list, 0x54) > 0.01f);
+    CHECK(g_flights.size() == 1 && g_flights[0].shot.points[0][1] == 20);  // the line still starts at the player
+    Vector before = got(0, 0x10);
+    BulletUpdate<0>(strategy, 0, 1, 0);
+    CHECK(Length(before, got(0, 0x10)) == 0 && g_flights.size() == 1);  // only once
+    SetAim({});
+    fire(1);
+    CHECK(got(0, 0x28).y == 1 && Length(got(0, 0x10), eye) == 0);
+    // Broken objects only end the aim assistance.
+    aim.mode = kSnapAim;
+    SetAim(aim);
+    g_lookOf = [](uint8_t*) { return reinterpret_cast<uint8_t*>(0x1234); };
+    fill();
+    frame();
+    CHECK(!AimWorks() && g_viewWorks && g_tracersWork && g_state == LONG(State::kRunning));
+    SetAim({});
+    HoldAim(false);
+    g_people.clear();
+    Put(base, kPhysicsWorld, real);
+}
+
+// The head goes up and down. The entries go through the game's own code for a pose: its search for the bones,
+// its list, and the step that turns bones with it.
+static void TestPitch(uint8_t* base, Fake& player, uint8_t* state, uint8_t* camera, const View& view) {
+    InterlockedExchange(&g_pitchWorks, 1);
+    CHECK(g_addShift == reinterpret_cast<AddShiftFn>(base + kAddShift.at));
+    // A chain, each bone 0.2 m above the one before: hips, spine 1 to 3, neck, head, camera. Then a leg on the hips.
+    const int chain[] = {kHips, kSpine, kSpine1, kSpine2, kNeck, kHead};
+    constexpr int kCount = 8;
+    uint32_t names[kCount];
+    for (int i = 0; i < 6; i++) names[i] = kBones[chain[i]];
+    names[6] = 0xCAFE; names[7] = kBones[kLeftUpLeg];
+    uint8_t *bones = New(0x400), *local = New(0x400), *model = New(0x400), *flags = New(64), *rig = New(64), *rigBones = New(0x400), *map = New(64);
+    const int parents[] = {-1, 0, 1, 2, 3, 4, 5, 0}, behind[] = {7, 5, 4, 3, 2, 1, 0, 0};
+    for (int i = 0; i < kCount; i++) {
+        Put(bones, i * 0x30 + 0x24, int16_t(parents[i])); Put(bones, i * 0x30 + 0x28, uint16_t(behind[i]));
+        int r = kCount - 1 - i;  // the rig has them in another order
+        Put(rigBones, r * 0x30 + 0x28, names[i]); Put(map, r * 4, i);
+    }
+    Put(rig, 0, rigBones); Put(rig, 0xC, uint32_t(kCount));
+    auto rest = [&] {
+        for (int i = 0; i < kCount; i++) {
+            Put(local, i * 32 + 12, 1.0f); for (int k = 0; k < 3; k++) Put(local, i * 32 + 4 * k, 0.0f);
+            Put(local, i * 32 + 28, 1.0f);  // the size
+            Put(local, i * 32 + 16 + 8, i == 0 ? 1.0f : i == 7 ? -0.2f : 0.2f);
+            flags[i] = 8;  // the place in the body is still to be worked out
+        }
+    };
+    uint8_t *old = g_skeletonNow, *skeleton = New(0x1000);
+    g_skeletonNow = skeleton;
+    struct Pair { uint32_t name; int index; } pairs[kCount];
+    for (int i = 0; i < kCount; i++) pairs[i] = {names[i], i};
+    std::sort(pairs, pairs + kCount, [](const Pair& a, const Pair& b) { return a.name < b.name; });
+    uint8_t* sorted = New(256);
+    memcpy(sorted, pairs, sizeof(pairs));
+    Put(skeleton, kPoseBones, bones); Put(skeleton, 0x2C, uint32_t(kCount)); Put(skeleton, kPoseNames, sorted); Put(skeleton, kPoseNames + 0xC, uint32_t(kCount));
+
+    // The animation of the player, of the real class.
+    uint8_t *component = New(256), *animation = New(0x200), *lists = New(0x1000), *holder = New(64), *entries = New(0x1000);
+    static uint8_t* s_type;
+    s_type = reinterpret_cast<ClassFn>(base + kAnimationClass.at)();
+    g_animationClass = reinterpret_cast<ClassFn>(base + kAnimationClass.at);
+    void** table = reinterpret_cast<void**>(New(1024));
+    table[1] = reinterpret_cast<void*>(static_cast<uint8_t* (*)(uint8_t*)>([](uint8_t*) { return s_type; }));
+    void** methods = reinterpret_cast<void**>(New(1024));
+    methods[0x150 / 8] = reinterpret_cast<void*>(static_cast<int (*)(uint8_t*, int)>([](uint8_t*, int) { return 0; }));
+    methods[0x158 / 8] = methods[0x150 / 8];
+    Put(component, 0, table); Put(component, 0x18, animation); Put(animation, 0, methods); Put(animation, 0x30, lists);
+    Put(animation, 0x128, holder); Put(holder, 0x40, rig);
+    Put(lists, kShifts, entries); Put(lists, kShifts + 8, uint32_t(0x1000 / kShiftSize));
+    uint8_t* list = At<uint8_t*>(player.entity, 0xA8);
+    void* before1 = At<void*>(list, 8);
+    Put(list, 8, component);
+    CHECK(g_rigOf(component) == rig && g_rigBone(rig, kBones[kHead]) == 2);
+
+    // The game's step of a pose: 11 = turn the bones in list number 0.
+    uint8_t *step = New(64), *context = New(256), *object = New(256), *links = New(64), *counts = New(64), *pose = New(256);
+    Put(step, 0x30, 11); Put(context, 0x40, lists); Put(object, 0x28, links); Put(links, 8, map); Put(links, 0x18, counts); Put(counts, 0xC, uint32_t(kCount));
+    Put(pose, 0x30, bones); Put(pose, 0x38, local); Put(pose, 0x40, model); Put(pose, 0x48, flags); Put(pose, 0x54, 1.0f);
+    auto run = [&](float (&up)[kCount][3], float (&at)[kCount][3]) {
+        rest();
+        uint8_t** place = reinterpret_cast<uint8_t**>(New(64));
+        *place = pose;
+        reinterpret_cast<void (*)(void*, uint8_t*, uint8_t*, uint8_t*, uint8_t**)>(base + 0x85a000)(nullptr, step, context, object, place);
+        for (int i = 0; i < kCount; i++) {
+            const float* t = reinterpret_cast<const float*>(reinterpret_cast<uint8_t* (*)(uint8_t*, int)>(base + 0x7dfd10)(pose + 0x30, i));
+            float x = t[0], y = t[1], z = t[2], w = t[3];
+            // Where the bone's forward (y) points.
+            up[i][0] = 2 * (x * y - w * z); up[i][1] = 1 - 2 * (x * x + z * z); up[i][2] = 2 * (y * z + w * x);
+            memcpy(at[i], t + 4, 12);
+        }
+    };
+    float to[kCount][3], at[kCount][3];
+    auto angle = [&](int i) { return std::atan2(to[i][2], to[i][1]) * 57.29578f; };
+    auto frame = [&] { Put(lists, kShifts + 0xC, 0u); SpinBody(camera, view); Hold(player.pawn, 0, 0, 0); };
+    // No camera bob: the head's bone turns the camera and swings. The game's camera is made up here, but it puts
+    // the turns together with the game's own code.
+    {
+        InstallBob();
+        CHECK(g_bobReady && g_bobWorks);
+        Put(skeleton, 0x98, bones); Put(skeleton, 0xA0, local); Put(skeleton, 0xA8, model); Put(skeleton, 0xB0, flags); Put(skeleton, 0xBC, 1.0f);
+        Put(state, kLookBone, 5);
+        static uint8_t *s_state, *s_model, *s_entity, *s_base;
+        static Vector s_look, s_forward;
+        static float s_height, s_roll;
+        s_state = state; s_model = skeleton; s_entity = player.entity; s_base = base;
+        auto lookOf = g_lookOf; auto getLook = g_getLook; auto cameraWas = g_camera; auto pawnOf = g_pawnOf;
+        static uint8_t* s_pawnNow;
+        s_pawnNow = player.pawn;
+        g_pawnOf = [](uint8_t*) { return s_pawnNow; };
+        g_lookOf = [](uint8_t*) { return s_model; };
+        g_getLook = [](uint8_t*, Vector* out) { *out = s_look; return out; };
+        g_camera = [](uint8_t* c, float, uint64_t, uint64_t) {
+            alignas(16) float bone[4], added[4];
+            Vector turn = At<Vector>(s_state, kAddedTurn);
+            g_boneTurn(s_model, 5, bone);
+            reinterpret_cast<float* (*)(const Vector*, float*)>(s_base + 0x2548b0)(&turn, added);
+            Vector f = Around(bone, Around(added, {0, 1, 0})), rightNow = Around(bone, Around(added, {1, 0, 0}));
+            s_forward = At<Vector>(s_entity, 0x30) * f.x + At<Vector>(s_entity, 0x40) * f.y + At<Vector>(s_entity, 0x50) * f.z;
+            s_roll = rightNow.z;
+            s_height = At<float>(c, kEyeHeight);
+        };
+        const float unit[3][3] = {{1, 0, 0}, {0, 1, 0}, {0, 0, 1}};
+        uint8_t rows[48]; memcpy(rows, player.entity + 0x30, 48);
+        for (int i = 0; i < 3; i++) memcpy(player.entity + 0x30 + 16 * i, unit[i], 12);
+        float heightWas = At<float>(camera, kEyeHeight);
+        Vector addedWas = At<Vector>(state, kAddedTurn);
+        SetSpin({});
+        float swing[2][3] = {}, most = 0;
+        for (int on = 0; on < 2; on++) {
+            Cheats c;
+            c.noBob = on != 0;
+            SetCheats(c);
+            float low[3] = {9, 9, 9}, high[3] = {-9, -9, -9};
+            Vector before = {};
+            for (int i = 0; i < 900; i++) {
+                float t = i / 60.0f, step = 6.2831853f * 2 * t;
+                rest();
+                // The bone uses the look of the frame before, and the player looks up slowly.
+                float pitch = s_look.x + 0.02f * std::sin(step), roll = 0.015f * std::sin(step / 2);
+                s_look = {0.3f * std::sin(t / 3), 0, 0};
+                float q[4] = {std::sin(pitch / 2) * std::cos(roll / 2), std::cos(pitch / 2) * std::sin(roll / 2), std::sin(pitch / 2) * std::sin(roll / 2), std::cos(pitch / 2) * std::cos(roll / 2)};
+                memcpy(local + 5 * 32, q, 16);
+                Vector added = {0.01f * std::sin(step + 1), 0, 0};
+                Put(state, kAddedTurn, added);
+                Put(camera, kEyeHeight, 1.6f + 0.02f * std::sin(step));
+                CameraUpdate(camera, 1 / 60.0f, 0, 0);
+                before = At<Vector>(state, kAddedTurn);
+                most = std::max(most, std::fabs(before.x - added.x) + std::fabs(before.y) + std::fabs(before.z));
+                if (i < 480) continue;
+                const float v[3] = {std::asin(s_forward.z) - s_look.x, s_roll, s_height};
+                for (int k = 0; k < 3; k++) { low[k] = std::min(low[k], v[k]); high[k] = std::max(high[k], v[k]); }
+            }
+            for (int k = 0; k < 3; k++) swing[on][k] = high[k] - low[k];
+        }
+        printf("camera bob: pitch %.2f -> %.2f degrees, roll %.2f -> %.2f, height %.1f -> %.1f mm\n", swing[0][0] * 57.3f, swing[1][0] * 57.3f, swing[0][1] * 57.3f, swing[1][1] * 57.3f,
+               swing[0][2] * 1000, swing[1][2] * 1000);
+        CHECK(most == 0 && g_bobWorks);
+        for (int k = 0; k < 3; k++) CHECK(swing[1][k] < swing[0][k] * 0.3f);
+        SetCheats({});
+        Put(state, kAddedTurn, addedWas); Put(camera, kEyeHeight, heightWas);
+        memcpy(player.entity + 0x30, rows, 48);
+        g_lookOf = lookOf; g_getLook = getLook; g_camera = cameraWas; g_pawnOf = pawnOf;
+    }
+    Spin spin;
+    spin.pitch.angle = 60;
+    SetSpin(spin); CHECK(!spin.On());  // off is off, whatever the angle
+    spin.pitch.mode = kSpinStatic;
+    SetSpin(spin);
+    Put(state, kLookBone, 7);  // the camera's bone is on the leg, so it needs nothing
+    frame();
+    CHECK(CountOf(lists + kShifts) == 5 && g_pitchWorks);
+    run(to, at);
+    printf("pitch: hips %.1f, spine %.1f %.1f %.1f, neck %.1f, head %.1f, on the head %.1f; head at %.2f %.2f %.2f\n", angle(0), angle(1), angle(2), angle(3), angle(4), angle(5), angle(6),
+           at[5][0], at[5][1], at[5][2]);
+    CHECK(std::fabs(angle(0)) < .1f && std::fabs(angle(1) - 12) < .1f && std::fabs(angle(3) - 36) < .1f && std::fabs(angle(5) - 60) < .1f && std::fabs(angle(6) - 60) < .1f && std::fabs(angle(7)) < .1f);
+    printf("spine at %.2f %.2f %.2f\n", at[1][0], at[1][1], at[1][2]);
+    CHECK(std::fabs(at[5][0]) < .001f && at[5][1] < -0.2f && at[5][2] > 1.6f && at[5][2] < 2 && std::fabs(at[1][2] - 1.2f) < .001f);  // bent back, still attached
+    Put(state, kLookBone, 6);  // the camera's bone hangs on the head
+    frame();
+    run(to, at);
+    CHECK(CountOf(lists + kShifts) == 6 && std::fabs(angle(5) - 60) < .1f && std::fabs(angle(6)) < .1f);
+    Put(state, kLookBone, 3);  // or is part of the back
+    spin.pitch.angle = -89;
+    SetSpin(spin); frame(); run(to, at);
+    CHECK(std::fabs(angle(3)) < .1f && at[5][1] > 0);
+    Put(state, kLookBone, 7);
+    frame(); run(to, at);
+    CHECK(std::fabs(angle(5) + 89) < .1f && at[5][1] > 0.2f);  // down, bent forward
+    // Never further than 89 degrees, whatever the mode.
+    float low = 0, high = 0;
+    for (int mode : {int(kSpinAround), int(kSpinJitter), int(kSpinRandom)}) {
+        spin.pitch = {mode, 40, 4, 178};
+        SetSpin(spin);
+        low = 1000; high = -1000;
+        for (int i = 0; i < (mode == kSpinRandom ? 200 : 60); i++) { SpinBody(camera, view); Sleep(5); low = std::min(low, g_turned.pitch * 57.29578f); high = std::max(high, g_turned.pitch * 57.29578f); }
+        printf("pitch mode %d: from %.0f to %.0f degrees\n", mode, low, high);
+        CHECK(low >= -89.1f && high <= 89.1f && high - low > 20);
+    }
+    // Off, or in first person: no entries.
+    SetSpin({}); frame();
+    CHECK(CountOf(lists + kShifts) == 0);
+    spin.pitch = {kSpinStatic, 30};
+    SetSpin(spin); Put(state, kArmsShown, uint8_t(1)); frame(); Put(state, kArmsShown, uint8_t(0));
+    CHECK(CountOf(lists + kShifts) == 0);
+    // A broken skeleton only ends the pitch.
+    Put(holder, 0x40, uint64_t(0x1234));
+    frame();
+    CHECK(!g_pitchWorks && g_spinWorks);
+    Put(state, kLookBone, 0);
+    Put(list, 8, before1);
+    g_skeletonNow = old;
+    spin = {}; spin.yaw.mode = kSpinBackwards;
+    SetSpin(spin); SpinBody(camera, view);
+}
+
+// The drawn body turns, and nothing else does.
+static struct { uint8_t* graphic; float m[4][4]; uint8_t changed, flags; int count; } g_sent[2];
+static int g_movedCalls;
+static uint8_t* g_spinWeapon;
+static void TestSpin(uint8_t* base, Fake& player) {
+    InterlockedExchange(&g_state, LONG(State::kRunning));
+    InterlockedExchange(&g_thirdWorks, 1); InterlockedExchange(&g_viewWorks, 1);
+    InstallSpin();
+    CHECK(g_spinWorks && g_spinReady && At<void*>(base + kMoved.table, kMovedIndex * 8) == reinterpret_cast<void*>(&Moved));
+    CHECK(g_sendGraphic == reinterpret_cast<MovedFn>(base + kSendGraphic.at));
+    // The game's own sender must take a graphic without parts, and then clear the bit.
+    uint8_t* empty = New(0x1000);
+    empty[kGraphicChanged] = 1;
+    g_sendGraphic(empty);
+    CHECK(!(empty[kGraphicChanged] & 3));
+
+    Fake gun(9, 10.5f);  // half a meter to the right of the player, and turned like them
+    uint8_t *camera = New(0x1000), *state = New(0x1000), *weapon = New(0x1000);
+    static uint8_t* s_pawn;
+    s_pawn = player.pawn; g_spinWeapon = weapon;
+    Put(weapon, 8, gun.handle); Put(camera, kCameraActive, uint8_t(1)); Put(player.pawn, kPawnState, state);
+    Put(player.graphic, 8, player.handle); Put(gun.graphic, 8, gun.handle);
+    Put(gun.graphic, 0, base + kMoved.table);  // the game's own class
+    const float rows[3][4] = {{0, 1, 0, 0}, {-1, 0, 0, 0}, {0, 0, 1, 0}};  // looks to -x
+    for (uint8_t* e : {player.entity, gun.entity}) memcpy(e + 0x30, rows, sizeof(rows));
+    g_pawnOf = [](uint8_t*) { return s_pawn; };
+    g_heldWeapon = [](uint8_t** handle, int) { InterlockedDecrement(reinterpret_cast<volatile LONG*>(*handle + 8)); return g_spinWeapon; };
+    g_moved = [](uint8_t*) { g_movedCalls++; };
+    g_sendGraphic = [](uint8_t* graphic) {
+        for (auto& s : g_sent) if (!s.graphic || s.graphic == graphic) {
+            s.graphic = graphic; s.count++; s.changed = graphic[kGraphicChanged]; s.flags = graphic[kGraphicFlags];
+            memcpy(s.m, graphic + kGraphicMatrix, sizeof(s.m));
+            break;
+        }
+        graphic[kGraphicChanged] &= 0xFC;
+    };
+    uint8_t* its[] = {player.pawn, player.entity, player.graphic, gun.entity, gun.graphic, player.handle, camera, state};
+    const size_t sizes[] = {0x4000, 0x200, 0x1000, 0x200, 0x1000, 64, 0x1000, 0x1000};
+    std::vector<std::vector<uint8_t>> before;
+    for (int i = 0; i < 8; i++) before.emplace_back(its[i], its[i] + sizes[i]);
+    g_hold = [](uint8_t*, float, uint64_t, uint64_t) {};
+    auto same = [&] {
+        Hold(player.pawn, 0, 0, 0);  // the next pose gives everything back
+        for (int i = 0; i < 8; i++) if (memcmp(before[i].data(), its[i], sizes[i])) { printf("  object %d has changed\n", i); return false; }
+        return true;
+    };
+    auto near_ = [](const float* a, float x, float y, float z) {
+        bool ok = std::fabs(a[0] - x) < .002f && std::fabs(a[1] - y) < .002f && std::fabs(a[2] - z) < .002f;
+        if (!ok) printf("  is %.3f %.3f %.3f\n", a[0], a[1], a[2]);
+        return ok;
+    };
+    // The list of handlers as the game fills it, read by the game's own search.
+    uint8_t* list = New(0x100);
+    DWORD old;
+    VirtualProtect(base + kGraphicHandlers, 32, PAGE_READWRITE, &old);
+    Put(base, kGraphicHandlers + 8, list); Put(base, kGraphicHandlers + 0x14, 3u);
+    const uint32_t functions[] = {0xc59660, kMoveHandler, 0xc5a9d0};
+    for (uint32_t i = 0; i < 3; i++) { Put(list, i * 0x20, 100 + i); Put(list, i * 0x20 + 8, base + functions[i]); }
+    uint32_t id = 101;
+    CHECK(reinterpret_cast<int (*)(uint8_t*, uint32_t*)>(base + 0x3bc770)(base + kGraphicHandlers, &id) == 1);
+    View view; view.third = true;
+    Spin spin;
+    SetSpin(spin); SpinBody(camera, view);
+    CHECK(!g_sent[0].count && same());  // off
+    spin.yaw.mode = kSpinBackwards;
+    SetSpin(spin); SpinBody(camera, View{});
+    CHECK(!g_sent[0].count);  // not in third person
+    Put(state, kArmsShown, uint8_t(1)); SpinBody(camera, view); Put(state, kArmsShown, uint8_t(0));
+    CHECK(!g_sent[0].count);  // the game shows the arms
+    SpinBody(camera, view);
+    CHECK(g_sent[0].graphic == player.graphic && g_sent[0].count == 1 && (g_sent[0].changed & 1) && g_sent[1].graphic == gun.graphic && g_sent[1].count == 1);
+    CHECK(near_(g_sent[0].m[0], 0, -1, 0) && near_(g_sent[0].m[1], 1, 0, 0) && near_(g_sent[0].m[2], 0, 0, 1) && near_(g_sent[0].m[3], 10, 20, 30));
+    CHECK(near_(g_sent[1].m[1], 1, 0, 0) && near_(g_sent[1].m[3], 9.5f, 20, 30));  // on the other side of the player
+    CHECK(same());
+    // When the game moves the body itself, or something else.
+    uint8_t* others = New(0x1000);
+    Moved(player.graphic); Moved(others);
+    CHECK(g_movedCalls == 2 && g_sent[0].count == 2 && g_sent[1].count == 1 && same());
+    // The event that tells of attached objects being placed: the weapon, and a holster hanging on it.
+    uint8_t* handlers = At<uint8_t*>(base, kGraphicHandlers + 8);
+    bool swapped = false;
+    for (int i = 0; i < 3; i++) swapped = swapped || At<void*>(handlers, i * 0x20 + 8) == reinterpret_cast<void*>(&MoveEvent);
+    CHECK(swapped && At<uint8_t*>(handlers, 8) == base + 0xc59660 && g_moveEvent == reinterpret_cast<HandlerFn>(base + kMoveHandler));
+    static int s_events;
+    g_moveEvent = [](uint8_t*, uint8_t*, uint64_t, uint64_t) -> uint64_t { s_events++; return 1; };
+    CHECK(MoveEvent(gun.graphic, nullptr, 0, 0) == 1 && s_events == 1 && g_sent[1].count == 2 && near_(g_sent[1].m[3], 9.5f, 20, 30));
+    Fake holster(11, 10.25f), stranger(12, 10.25f);
+    Put(holster.graphic, 8, holster.handle); Put(holster.graphic, 0, base + kMoved.table); Put(stranger.graphic, 8, stranger.handle);
+    auto hang = [&](Fake& child, Fake& parent) {
+        uint8_t* link = New(0x200);
+        Put(link, kParent, parent.handle); Put(child.entity, kParentLink, link); child.entity[kObjectFlags] = kHasParent;
+    };
+    CHECK(!IsAttached(gun.graphic, player.entity) && !IsAttached(player.graphic, player.entity));
+    hang(holster, gun); hang(gun, player);
+    before[3].assign(gun.entity, gun.entity + 0x200);
+    CHECK(IsAttached(gun.graphic, player.entity) && IsAttached(holster.graphic, player.entity) && !IsAttached(stranger.graphic, player.entity));
+    auto kept = g_sent[1]; g_sent[1] = {};
+    MoveEvent(stranger.graphic, nullptr, 0, 0);
+    CHECK(!g_sent[1].count);
+    MoveEvent(holster.graphic, nullptr, 0, 0);
+    CHECK(g_sent[1].count == 1 && near_(g_sent[1].m[3], 9.75f, 20, 30));
+    // It stays turned, for when the game sends it once more, and a second time does not turn it further.
+    CHECK(std::fabs(At<float>(holster.graphic, kGraphicMatrix + 0x30) - 9.75f) < .001f);
+    SpinBody(camera, view); MoveEvent(holster.graphic, nullptr, 0, 0);
+    CHECK(near_(g_sent[1].m[3], 9.75f, 20, 30));
+    holster.graphic[kGraphicFlags] |= 4;
+    Hold(player.pawn, 0, 0, 0);
+    CHECK(At<float>(holster.graphic, kGraphicMatrix + 0x30) == 10.25f && holster.graphic[kGraphicFlags] == 4);
+    // Placed anew by the game, or gone: left alone.
+    MoveEvent(holster.graphic, nullptr, 0, 0);
+    Put(holster.graphic, kGraphicMatrix + 0x30, 10.75f);
+    Hold(player.pawn, 0, 0, 0);
+    CHECK(At<float>(holster.graphic, kGraphicMatrix + 0x30) == 10.75f);
+    MoveEvent(holster.graphic, nullptr, 0, 0);
+    VirtualFree(holster.graphic, 0, MEM_RELEASE);
+    Hold(player.pawn, 0, 0, 0);
+    CHECK(g_spinWorks);
+    g_sent[1] = kept;
+    // The place from the object plus a shift, which the game uses to smooth steps.
+    player.graphic[kGraphicFlags] = 2 | 8; Put(player.graphic, kGraphicShift + 8, 0.25f);
+    SpinBody(camera, view);
+    CHECK(near_(g_sent[0].m[3], 10, 20, 30.25f) && g_sent[0].flags == 8 && player.graphic[kGraphicFlags] == 10);
+    player.graphic[kGraphicFlags] = 0; Put(player.graphic, kGraphicShift + 8, 0.0f);
+    CHECK(same());
+    // The skeleton of the ESP goes along.
+    InterlockedExchange(&g_wanted, 1);
+    InterlockedExchange(&g_spinOn, 0);
+    AfterPlayer(player.pawn);
+    float straight[3];
+    memcpy(straight, g_self.person.joints[kHead], sizeof(straight));
+    InterlockedExchange(&g_spinOn, 1);
+    AfterPlayer(player.pawn);
+    CHECK(std::fabs(straight[0] - 10) + std::fabs(straight[1] - 20) > 0.1f);
+    CHECK(near_(g_self.person.joints[kHead], 20 - straight[0], 40 - straight[1], straight[2]));
+    // Leaning: up goes to where the body looks.
+    spin.yaw.mode = kSpinStatic; spin.tilt.mode = kSpinStatic; spin.tilt.angle = 90;
+    SetSpin(spin); SpinBody(camera, view);
+    CHECK(near_(g_sent[0].m[2], -1, 0, 0) && near_(g_sent[0].m[3], 10, 20, 30) && near_(g_sent[1].m[3], 10.5f, 20, 30) == false);
+    // Around the middle: a head at 1.8 m ends 0.9 m ahead, and feet 0.9 m behind, both at 0.9 m.
+    spin.middle = true;
+    SetSpin(spin); SpinBody(camera, view);
+    CHECK(near_(g_sent[0].m[3], 10.9f, 20, 30.9f) && near_(g_sent[0].m[2], -1, 0, 0));
+    // Yaw and pitch together: tilted forward, then faced to the back.
+    spin.middle = false; spin.yaw.angle = 180;
+    SetSpin(spin); SpinBody(camera, view);
+    CHECK(near_(g_sent[0].m[2], 1, 0, 0) && near_(g_sent[0].m[1], 0, 0, -1));
+    spin.tilt.angle = 0; spin.yaw.angle = 90;
+    SetSpin(spin); SpinBody(camera, view);
+    CHECK(near_(g_sent[0].m[1], 0, -1, 0));  // a quarter to the left of -x
+    spin.yaw.angle = 0; spin.tilt.mode = kSpinAround; spin.tilt.speed = 3;
+    SetSpin(spin); SpinBody(camera, view); Sleep(30); SpinBody(camera, view);
+    CHECK(near_(g_sent[0].m[0], 0, 1, 0) && near_(g_sent[0].m[3], 10, 20, 30));  // the axis stays
+    spin.tilt = {};
+    spin.yaw.mode = kSpinAround; spin.yaw.speed = 2;
+    SetSpin(spin);
+    double start = Seconds(); int turned = 0; float last = 0;
+    SpinBody(camera, view); last = std::atan2(g_sent[0].m[1][1], g_sent[0].m[1][0]);
+    double sum = 0;
+    bool flat = true;
+    while (Seconds() - start < 0.5) {
+        Sleep(5); SpinBody(camera, view); turned++;
+        float now = std::atan2(g_sent[0].m[1][1], g_sent[0].m[1][0]), d = now - last;
+        if (d < -3.14159265f) d += 6.2831853f;
+        if (d > 3.14159265f) d -= 6.2831853f;
+        sum += d; last = now;
+        flat = flat && std::fabs(g_sent[0].m[2][2] - 1) < 0.001f;
+    }
+    printf("spun %.2f turns in half a second, %d frames\n", sum / 6.2831853, turned);
+    CHECK(flat && std::fabs(sum / 6.2831853 - 1) < 0.1 && same());
+    for (int mode : {int(kSpinJitter), int(kSpinRandom)}) {
+        spin.yaw.mode = mode; SetSpin(spin);
+        std::vector<float> seen;
+        for (int i = 0; i < 40; i++) {
+            SpinBody(camera, view); Sleep(5);
+            float a = std::atan2(g_sent[0].m[1][1], g_sent[0].m[1][0]) * 57.29578f;
+            bool known = false;
+            for (float s : seen) known = known || std::fabs(s - a) < 0.1f;
+            if (!known) seen.push_back(a);
+        }
+        printf("mode %d has %d angles, first %.1f\n", mode, int(seen.size()), seen[0]);
+        CHECK(mode == kSpinJitter ? seen.size() == 2 && std::fabs(std::fabs(seen[0]) - 150) < .1f && std::fabs(seen[0] + seen[1]) < .1f : seen.size() >= 2);
+    }
+    TestPitch(base, player, state, camera, view);
+    // Off again: sent once as it is, then left alone.
+    int count = g_sent[0].count;
+    SetSpin({}); SpinBody(camera, view); SpinBody(camera, view); Moved(player.graphic);
+    CHECK(g_sent[0].count == count + 1 && near_(g_sent[0].m[1], -1, 0, 0) && near_(g_sent[1].m[3], 10.5f, 20, 30) && same());
+    // Without a weapon, and with one that is somewhere else.
+    spin = {}; spin.yaw.mode = kSpinBackwards; SetSpin(spin); g_spinWeapon = nullptr; count = g_sent[1].count;
+    SpinBody(camera, view);
+    Put(gun.graphic, kGraphicMatrix + 0x30, 100.0f); g_spinWeapon = weapon;
+    SpinBody(camera, view);
+    CHECK(g_sent[1].count == count && g_spinWorks);
+    Put(gun.graphic, kGraphicMatrix + 0x30, 10.5f);
+    // A fault while it is sent: the numbers are still put back, and only this feature ends.
+    g_sendGraphic = [](uint8_t*) { *reinterpret_cast<volatile int*>(uintptr_t(0x1234)) = 1; };
+    player.graphic[kGraphicChanged] = 0; gun.graphic[kGraphicChanged] = 0;
+    SpinBody(camera, view);
+    CHECK(!g_spinWorks && !SpinWorks() && g_state == LONG(State::kRunning) && !memcmp(player.graphic + kGraphicMatrix, before[2].data() + kGraphicMatrix, 64));
+    Moved(player.graphic);
+    CHECK(At<LONG>(player.handle, 8) == At<LONG>(before[5].data(), 8));
+    SetSpin({});
+}
+
+int main(int argc, char** argv) {
+    setvbuf(stdout, nullptr, _IONBF, 0);
+    uint8_t* base = argc > 1 ? reinterpret_cast<uint8_t*>(LoadLibraryExA(argv[1], nullptr, DONT_RESOLVE_DLL_REFERENCES)) : nullptr;
+    if (!base) { printf("could not load the game's file, error %lu\n", GetLastError()); return 1; }
+    StartGuard();
+    CHECK(Bind(base));
+    g_graphicType = g_game.graphicClass(); g_countersType = g_game.countersClass(); g_agentType = g_game.agentClass();
+    for (uint8_t* t : {g_graphicType, g_countersType, g_agentType}) printf("class %s, depth %u\n", At<char*>(t, 0), At<uint32_t>(t, 8));
+    CHECK(Install());
+    void** slot = reinterpret_cast<void**>(base + kUpdates[0].method.table) + kUpdates[0].index;
+    CHECK(*slot == reinterpret_cast<void*>(kDetours[0]));
+    for (int i = 0; i < kUpdateCount; i++) CHECK(At<void*>(base + kUpdates[i].method.table, kUpdates[i].index * 8) == reinterpret_cast<void*>(kDetours[i]));
+
+    // The skeleton: sorted name -> index pairs, then a flag and a 32 byte transform for each bone.
+    uint8_t* skeleton = New(0x1000);
+    g_skeletonNow = skeleton;
+    struct Pair { uint32_t name; int index; }* names = reinterpret_cast<Pair*>(New(4096));
+    for (int i = 0; i < kJoints; i++) names[i] = {kBones[i], i};
+    for (int i = 0; i < kJoints; i++) for (int k = i + 1; k < kJoints; k++) if (names[k].name < names[i].name) std::swap(names[i], names[k]);
+    Put(skeleton, 0xD8, names); Put(skeleton, 0xE4, uint32_t(kJoints)); Put(skeleton, 0x2C, uint32_t(kJoints));
+    for (uint32_t i = 0; i < uint32_t(kJoints); i++) {
+        uint32_t name = kBones[i];
+        CHECK(g_game.boneIndex(skeleton, &name) == int(i));
+    }
+    uint32_t unknown = 12345;
+    CHECK(g_game.boneIndex(skeleton, &unknown) == -1);
+
+    Fake player(1, 10), enemy(2, 13);
+    // Relations: the player is in the enemy's list for "neutral".
+    uint8_t* relations = enemy.agent + 0x298;
+    Put(relations, 0, base + kPersonRelations.table);
+    void** entry = reinterpret_cast<void**>(New(64));
+    entry[0] = player.handle;
+    Put(relations, 0x214, 1u); Put(relations, 0x1c0 + 2 * 16, entry); Put(relations, 0x1c8 + 2 * 16 + 4, 1u);
+    Object* p = player.handle;
+    CHECK(g_game.relationship(relations, &p) == kNeutral);
+
+    g_wanted = 1; g_state = LONG(State::kRunning);
+    AfterPlayer(player.pawn);
+    CHECK(g_player == player.handle && At<LONG>(player.handle, 8) == 2);
+    Put(skeleton, 0xE4, 0u);  // no bones yet
+    AfterAi(enemy.pawn, kHuman);
+    std::vector<Person> people;
+    Snapshot(people);
+    CHECK(people.size() == 1 && people[0].id == 2 && people[0].health == 75 && people[0].maxHealth == 100);
+    CHECK(people.size() == 1 && people[0].relation == kNeutral && people[0].distance == 3 && !people[0].skeleton);
+    CHECK(At<LONG>(player.handle, 8) == 2);
+
+    Put(skeleton, 0xE4, uint32_t(kJoints));
+    // Bit 8 of a flag would mean that the game still has to work the transform out.
+    uint8_t *flags = New(4096), *poses = New(4096);
+    for (int i = 0; i < kJoints; i++) {
+        Put(poses + i * 32, 0x10, 0.5f); Put(poses + i * 32, 0x14, 0.0f); Put(poses + i * 32, 0x18, 0.1f * i);
+    }
+    Put(skeleton, 0xA8, poses); Put(skeleton, 0xB0, flags);
+    AfterAi(enemy.pawn, kHuman);
+    Snapshot(people);
+    CHECK(g_state == LONG(State::kRunning));
+    CHECK(people.size() == 1 && people[0].skeleton);
+    if (people.size() == 1) printf("head at %.2f %.2f %.2f\n", people[0].joints[kHead][0], people[0].joints[kHead][1], people[0].joints[kHead][2]);
+    CHECK(people.size() == 1 && std::fabs(people[0].joints[kHead][0] - 13) < .001f && std::fabs(people[0].joints[kHead][1] - 20.5f) < .001f &&
+          std::fabs(people[0].joints[kHead][2] - 30.5f) < .001f);
+
+    TestHidden(base);
+    TestAnimalAndVehicle(base, player, poses);
+    TestCheats(base, player, enemy);
+    TestTracers(base, player, enemy);
+    TestView(base, player);
+    // The player's own body is only there while the game does not show the arms.
+    uint8_t* state = New(0x1000);
+    Put(player.pawn, kPawnState, state);
+    InterlockedExchange(&g_wanted, 1);
+    for (int arms = 1; arms >= 0; arms--) {
+        Put(state, kArmsShown, uint8_t(arms));
+        AfterPlayer(player.pawn);
+        std::vector<Person> all;
+        Snapshot(all);
+        int found = 0;
+        for (const Person& p : all) found += p.self && p.id == 1;
+        CHECK(FirstPerson() == (arms == 1) && found == 1 - arms);
+    }
+    Put(state, kArmsShown, uint8_t(1));
+    AfterPlayer(player.pawn);
+
+    Put(enemy.health, 0x18, 0.0f);
+    AfterAi(enemy.pawn, kHuman);
+    Snapshot(people);
+    CHECK(people.empty());
+
+    Put(enemy.health, 0x18, 50.0f);
+    Put(enemy.graphic, 0, uint64_t(0x1234));  // a broken object must only end this feature
+    AfterAi(enemy.pawn, kHuman);
+    CHECK(g_state == LONG(State::kStopped));
+    TestAim(base, player, enemy);
+    TestSpin(base, player);
+    printf(g_bad ? "%d FAILED\n" : "all ok\n", g_bad);
+    return g_bad;
+}

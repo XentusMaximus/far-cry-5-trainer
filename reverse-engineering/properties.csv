@@ -1,0 +1,2883 @@
+registered in,offset,property
+0x7678c0,0x48,fDownSpeed
+0x7678c0,0x4c,fLowAltitudeGlideHeight
+0x7678c0,0x50,fLowAltitudeDownSpeed
+0x7678c0,0x9c,fWindRegionRumbleMultiplier
+0x7678c0,0x54,fBrakingRate
+0x7678c0,0x58,fBrakeRestoreSpeedRate
+0x7678c0,0x5c,fMinBrakeSpeed
+0x7678c0,0x60,fMaxSpeed
+0x7678c0,0x70,arkInitialBaseSpeedCurve
+0x7678c0,0x80,arkInitialDownSpeedCurve
+0x7678c0,0x64,fRollAngleDelayedFadeInRate
+0x7678c0,0x68,fRollAngleDelayedFadeOutRate
+0x7678c0,0xe0,fETAForAutoParachute
+0x7678c0,0xec,fTimeForAutoParachute
+0x7678c0,0xf0,fAmount
+0x7678c0,0xf4,fTime
+0x7678c0,0xf8,fAmount
+0x7678c0,0xfc,fTime
+0x7678c0,0x100,fAccumulatorTrigger
+0x7678c0,0x104,fImpulseMultiplier
+0x7678c0,0x108,fMaxImpulseAmount
+0x7678c0,0x10c,fImpulseTime
+0x7678c0,0x110,fMinHVRatio
+0x7678c0,0x114,fMaxHVRatio
+0x7678c0,0x118,fAngleAtMinHVRatio
+0x7678c0,0x11c,fAngleAtMaxHVRatio
+0x7678c0,0x120,fMinDistToGround
+0x7678c0,0x124,fMaxDistToGround
+0x7678c0,0x128,fEffect
+0x7678c0,0x12c,fDampFactor
+0x7678c0,0x130,fBaseDownSpeedMultiplier
+0x7678c0,0x134,fLeftRightFactor
+0x7678c0,0x138,fLeftRightDamping
+0x7678c0,0x13c,fFrontBackFactor
+0x7678c0,0x140,fFrontBackDamping
+0x7678c0,0xa0,fParachuteBaseSpeed
+0x7678c0,0xa4,fParachuteMaxRollAngle
+0x7678c0,0xa8,fParachuteMaxPitchAngle
+0x7678c0,0xac,fParachuteMaxSpeed
+0x7678c0,0xb0,fParachuteDownSpeed
+0x7678c0,0xb8,arkParachuteInitialBaseSpeedCurve
+0x7678c0,0xc8,arkParachuteInitialDownSpeedCurve
+0x7678c0,0xdc,fToWingsuitTransitionTime
+0x7678c0,0xd8,fToParachuteTransitionTime
+0x7678c0,0x144,bAllowPitchUp
+0x7678c0,0x148,fPitchUpRestoreRate
+0x7678c0,0x14c,bAllowPitchToBeIncreasedByUpdrafts
+0x7678c0,0x154,bAllowWindToAffectPitch
+0x7678c0,0x150,fWindPitchFactor
+0x7678c0,0x14d,bForceWingsuitInWindRegion
+0x7678c0,0x158,fETAForNoDownWindInParachute
+0x7678c0,0x15c,fETAForFullDownWindInParachute
+0xb894a0,0x190,bTriggerClusterExplosions
+0xb894a0,0x188,ClusterExplosions
+0xb894a0,0x184,fBurnStimDamageMaxDistance
+0xc9d820,0x4b,minWaveLength
+0xc9d820,0x4f,maxWaveLength
+0xc9d820,0x53,minWaveShape
+0xc9d820,0x57,maxWaveShape
+0xc9d820,0x5b,useFadeoutHeightDistance
+0xc9d820,0x5f,minFadeoutHeightDistance
+0xc9d820,0x63,maxFadeoutHeightDistance
+0x116f960,0x218,psPoison
+0x116f960,0x210,PoisonFXAttachBone
+0x116f960,0x230,psInsanity
+0x116f960,0x22c,InsanityFXAttachBone
+0x116f960,0x248,psStungByBee
+0x116f960,0x244,StungByBeeFXAttachBone
+0x116f960,0x260,psObliterateFX
+0x116f960,0x26c,sndObliterateSound
+0x116f960,0x270,sndtpObliterateSoundType
+0x116f960,0x2c8,psSpawnFX
+0x116f960,0x2d4,sndSpawnSound
+0x116f960,0x2d8,sndtpSpawnSoundType
+0x116f960,0x2dc,spawnFXAttachedBone
+0x116f960,0x2e0,fInvisibilityDuration
+0x116f960,0x2f8,psUnspawnFX
+0x116f960,0x2ec,fUnspawnDisappearDelay
+0x116f960,0x304,sndUnspawnSound
+0x116f960,0x308,sndtpUnspawnSoundType
+0x116f960,0x330,psDeathFX
+0x116f960,0x30c,bShouldDisappearOnDeath
+0x116f960,0x310,fDeathDisappearDelay
+0x116f960,0x33c,sndDeathSound
+0x116f960,0x340,sndtpDeathSoundType
+0x116f960,0x344,attachedBone
+0x116f960,0x420,IdleVFX
+0x116f960,0x430,AlertVFX
+0x116f960,0x440,DeathVFX
+0x116f960,0x450,IgniteVFX
+0x116f960,0x410,IdleWaterVFX
+0x116f960,0x361,bIgnoreRagdollImpact
+0x116f960,0x368,matimpRagdollImpactFx
+0x116f960,0x370,fRagdollImpactBloodScale
+0x116f960,0x378,psFreezeFX
+0x116f960,0x384,sndFreezeSoundStart
+0x116f960,0x388,sndFreezeSoundStop
+0x116f960,0x38c,sndtpFreezeSoundType
+0x116f960,0x398,psPolymorphStartFX
+0x116f960,0x3a0,sndPolymorphSoundStart
+0x116f960,0x3a4,sndtpPolymorphSoundType
+0x116f960,0x3a8,matimpGenericAttackImpactFx
+0x116f960,0x4a0,psBloodSquirtFXGeneric
+0x116f960,0x4a8,psBloodSquirtFXKnife
+0x116f960,0x4b0,psBloodSquirtFXReflect
+0x116f960,0x4b8,iMaxNumberOfActiveSquirts
+0x116f960,0x4bc,bCanTriggerOnDeadBody
+0x116f960,0x400,BleedSettings
+0x116f960,0x290,matimpBleedingMaterialImpact
+0x116f960,0x288,fBleedingLastingTimeAfterDeath
+0x116f960,0x298,fBleedingFrequencyModifier
+0x116f960,0x2a0,bNoBleedingAllowed
+0x116f960,0x2b8,fGroundBloodOnDeadScale
+0x116f960,0x2bc,fSpawnGroundBloodOnDeadTimer
+0x116f960,0x2c0,matimpBloodOnDeadMaterialImpact
+0x116f960,0x50,WaterLoopingFXs
+0x116f960,0x60,WaterEnterAndExitScreenFx
+0x116f960,0x3b0,psForceFieldFX
+0x116f960,0x3bc,ForceFieldAttachedBone
+0x116f960,0x3c0,ForceFieldPositionOffset
+0x116f960,0x3d0,psForceFieldBreakFX
+0x116f960,0x3dc,ForceFieldBreakAttachedBone
+0x116f960,0x3e0,ForceFieldBreakPositionOffset
+0x116f960,0x3ec,sndForceFieldSoundStart
+0x116f960,0x3f0,sndForceFieldSoundStop
+0x116f960,0x3f4,sndForceFieldSoundBreak
+0x116f960,0x3f8,sndtpForceFieldSoundType
+0x116f960,0x4d0,HitGroundEventScrubAntler
+0x116f960,0x4e8,HitGroundEventStomp
+0x116f960,0x500,HitGroundEventScratch
+0x116f960,0x51c,fTrampleForce
+0x116f960,0x520,GrassForceSources
+0x116f960,0x530,LuminescenceSetting
+0x15e6660,0x90,bIsPlayerDead
+0x15e6660,0xb4,fNotInFightSince
+0x1bcb980,0xa8,bDisablePropPhysics
+0x1bcb980,0xa9,bInVehicleOnly
+0x1bcb980,0x90,vectorPositionOffset
+0x1bcb980,0x9c,vectorRotationOffset
+0x1bcb980,0xa8,bDontHolsterWeapon
+0x1bcb980,0xa8,bOnlyIfNoWeaponEquipped
+0x1bcb980,0xa8,bVisible
+0x1bcb980,0xa8,bAttachmentIsVisible
+0x1bcb980,0xa8,bVisible
+0x1bcb980,0xa8,bWatchIsVisible
+0x1bcb980,0xa8,bToggleVisibility
+0x1bcb980,0xa8,bIsPuttingOnMask
+0x1bcb980,0x90,vectorImpulse
+0x1bcb980,0x90,vectorOffset
+0x1cada90,0x60,arkRollInputCurve
+0x1cada90,0x68,arkYawInputCurve
+0x1cada90,0x70,fReverseDeadstickStart
+0x1cada90,0x74,fReverseDeadstickEnd
+0x1cada90,0x78,fReverseDeadstickStartWhileMovingBackward
+0x1cada90,0x7c,fReverseDeadstickEndWhileMovingBackward
+0x1cada90,0x80,iBailoutStimLevel
+0x1cada90,0x88,fMinSpeedTowardContactToBail
+0x1cada90,0x84,fMinNormalToZAngleToBail
+0x1cada90,0x90,fPassengerCrushModifier
+0x1cada90,0x94,fPassengerNPCCrushModifier
+0x1cada90,0x98,fPassengerCrushMinMass
+0x1cada90,0x8c,fMinCrushStimLevelPassenger
+0x1cada90,0xa0,HighDropHeight
+0x1cada90,0xbc,bSendPierceStimToPassengers
+0x1cada90,0xa4,fPlayerExplosiveDamageScale
+0x1cada90,0xa8,fPlayerFireDamageScale
+0x1cada90,0xac,fPlayerArrowDamageScale
+0x1cada90,0xb0,fMountedPlayerExplosiveDamageScale
+0x1cada90,0xb4,fMountedPlayerFireDamageScale
+0x1cada90,0xb8,fMountedPlayerArrowDamageScale
+0x1cada90,0xc4,bForwardVehicleDamageToPlayerHitIndicator
+0x1cada90,0xc0,fAngleToConsiderAsFlipped
+0x1cada90,0x9c,fUnderWaterBailoutDepth
+0x1cada90,0xc5,bAnchorToSeatBoneByDefault
+0x1cada90,0xc8,fIncomingFireEvasiveness
+0x1cada90,0xcc,fAccelerationPushFactor
+0x1cada90,0xd0,sKickUsageString
+0x1cada90,0xe0,fKickForce
+0x1cada90,0xe4,fJumpOutMinSpeed
+0x1cada90,0xe8,fJumpOutMinSpeedReverse
+0x1cada90,0xec,fJumpOutBrakeFactor
+0x1cada90,0xf0,fGetOutBrakeFactor
+0x1cada90,0xf4,fBailOutEjectUpSpeed
+0x1cada90,0xf8,fBailOutVehicleStoppingDuration
+0x1cada90,0xfc,sEnterSignal
+0x1cada90,0x100,sLeaveTransitionSignal
+0x1cada90,0x104,bDiscardAfterUse
+0x1cada90,0x108,fExitPointOffset
+0x1cada90,0x10c,bUseExitPointOffset
+0x1cada90,0x10d,bCanVehicleTakedown
+0x1cada90,0x10e,bIsPossibleToExit
+0x1cada90,0x138,VehicleMountedWeapons
+0x1cada90,0x148,vehicleLockedCameraMinLookAngle
+0x1cada90,0x154,vehicleLockedCameraMaxLookAngle
+0x1cada90,0x160,HideBodyYawAngle
+0x1cada90,0x164,vehicleMinAimYaw
+0x1cada90,0x168,vehicleMaxAimYaw
+0x1cada90,0x16c,Rumble
+0x1cada90,0x1b0,ChassisRumble
+0x1cada90,0x1c0,ChassisRumbleNoise
+0x1cada90,0x1d0,ChassisRumbleNoiseMaxSpeed
+0x1cada90,0x1d4,ChassisRumbleNoiseMaxAccel
+0x1cada90,0x1d8,ChassisRumbleNoiseNoNoiseReturnFactor
+0x1cada90,0x208,WaterDrops
+0x1cada90,0x1e0,VehicleShake
+0x1cada90,0x21c,nMinRandomColorIndex
+0x1cada90,0x220,nMaxRandomColorIndex
+0x1cada90,0x224,fDrivingTakedownMaxDistanceBetweenVehicles
+0x1cada90,0x228,fDrivingTakedownPlayerMaxLookDistance
+0x1cada90,0x22c,fDrivingTakedownPlayerMaxLookAngleDiff
+0x1cada90,0x230,fThrowStrengthMultiplier
+0x1cada90,0x234,fThrowTimeMultiplier
+0x1cada90,0x238,fOverrideMoveSpeedFactorHorizontal
+0x1cada90,0x240,fOverrideMoveSpeedFactorForward
+0x1cada90,0x23c,fOverrideMoveSpeedFactorVertical
+0x1cada90,0x244,fOverrideMoveSpeedFactorRotation
+0x1cada90,0x248,VehicleAvoidanceStims
+0x1cada90,0x260,bCanEnterFromWater
+0x1cada90,0x261,bPlayerIgnoreEnemiesInVehicle
+0x1cada90,0x262,bCanShootFromAttachedTurret
+0x1cada90,0x263,bHeadCouldClipThroughGround
+0x1cada90,0x264,bCanBrakesBeSabotaged
+0x1cada90,0x268,fSabotageBrakesInclineAngle
+0x1cada90,0x26c,fCoopLeashWarningDistanceOffset
+0x1cada90,0x270,fVehicleMinSpeed
+0x1cada90,0x274,fVehicleMaxSpeed
+0x1cada90,0x278,fDistanceInFront
+0x1cada90,0x280,psPathID
+0x1cada90,0x288,fVehicleCollisionMinLevel
+0x1cada90,0x28c,fVehicleCollisionMaxLevel
+0x1cada90,0x290,ImpulseTime
+0x1cada90,0x294,RestitutionTime
+0x1cada90,0x298,ImpulseFactor
+0x1cada90,0x29c,MaxDist
+0x1cada90,0x308,arkSteeringSpeedCurve
+0x1cada90,0x310,arkAltitudeThrottleSpeedCurve
+0x1cada90,0x318,fTimeTrigger
+0x1cada90,0x324,fVehicleMinSpeed
+0x1cada90,0x328,fVehicleMaxSpeed
+0x1cada90,0x32c,fOnRoadBufferTime
+0x1cada90,0x330,fOnRoadTime
+0x1cada90,0x334,fWindFactor
+0x1cada90,0x338,MaxSpeedToExit
+0x1cada90,0x33c,bCanDeployWingsuit
+0x1cada90,0x340,fDeployWingsuitMinAltitude
+0x1cada90,0x344,fDeployWingsuitMinFwdSpeed
+0x1cada90,0x348,fMaxExitAnimPitchAngle
+0x1cada90,0x34c,fMaxExitAnimRollAngle
+0x1cada90,0x350,bNeedsExtraOrientationChecksForEntry
+0x1cada90,0x358,arkSpeedOffsetCurve
+0x1cada90,0x360,fSpeedOffsetMinSpeed
+0x1cada90,0x364,fSpeedOffsetMaxSpeed
+0x1cada90,0x368,StatisticNumberUtilisation
+0x1cada90,0x378,StatisticVehicleSpecificRunOverKills
+0x1cada90,0x388,arkDrivingAssistSpeedDistanceCurve
+0x1cada90,0x390,fDrivingAssistMinSpeedToConsiderTargetVehicle
+0x1cada90,0x410,bDrivingAssistCanBrake
+0x1cada90,0x414,fDrivingAssistMinCruiseSpeed
+0x1cada90,0x398,arkDrivingAssistSteerCorrectionForceFromTakedown
+0x1cada90,0x3a0,arkDrivingAssistSteerCorrectionForceTransitFromTakedown
+0x1cada90,0x3a8,fDrivingAssistFadeInDuration
+0x1cada90,0x3ac,fDrivingAssistFadeOutDuration
+0x1cada90,0x3b0,fDrivingAssistYawRangeMin
+0x1cada90,0x3b4,fDrivingAssistYawRangeMax
+0x1cada90,0x3b8,fDrivingAssistMinSpeedToActivate
+0x1cada90,0x3c0,arkDrivingAssistPerSteeringInputCurve
+0x1cada90,0x3c8,fDrivingAssistPathLength
+0x1cada90,0x3cc,fDrivingAssistLaneBlendAngle
+0x1cada90,0x3d0,arkDeAccelerationAngleToSpeed
+0x1cada90,0x3d8,fDrivingAssistCurveDeaccelerationSpeedMinimum
+0x1cada90,0x3e8,arkSteerForceCurveAngle
+0x1cada90,0x3dc,fDrivingAssistMaxLateralDistanceWhileLocked
+0x1cada90,0x3e0,arkDrivingAssistLateralDistanceLockCurve
+0x1cada90,0x408,arkDrivingAssistTargetSteerSpeedCurveArchId
+0x1cada90,0x418,bAllowDriveAndShoot
+0x1cada90,0x419,bCanDamageVehicleFromInside
+0x1cada90,0x41a,bCanShootFromVehicle
+0x1cada90,0x41c,hidGaugeRPMBoneName
+0x1cada90,0x420,hidGaugeSpeedBoneName
+0x1cada90,0x424,hidDynLightBoneName
+0x1cada90,0x428,hidInteriorLightBoneName
+0x1cada90,0x430,arkAlternateVehicle
+0x1cb1e90,0x6f,fQuickLookBackAngle
+0x1cb1e90,0x73,fLookingDownHorizontalDisplacement
+0x1cb1e90,0x77,bCanCameraResetForward
+0x1d13780,0x100,fCrouchHipFireMaxDeviationAngle
+0x1d13780,0x104,fIronSightMaxDeviationAngle
+0x1d13780,0x108,psLoopPS
+0x1d13780,0x110,fParticleEmitMultiplierForFullSpeed
+0x1d13780,0x114,fArrowDeleteTimer
+0x1d13780,0x58,sndStartSound
+0x1d13780,0x5c,sndtpStartSound
+0x1d13780,0x60,sndLoopSound
+0x1d13780,0x64,sndtpLoopSound
+0x1d13780,0x68,sndLoopEndSound
+0x1d13780,0x6c,sndtpLoopEndSound
+0x1d13780,0x118,fEffectiveRange
+0x1d13780,0x70,fOutsideEffectiveRangeMult
+0x1d13780,0x11c,bUseDistTravel
+0x1d13780,0x120,TravelDistBeforeFalling
+0x1d13780,0x124,fTime
+0x1d13780,0x128,fGravity
+0x1d13780,0x130,psLoopPS
+0x1d13780,0x138,sndStartSound
+0x1d13780,0x13c,sndtpStartSound
+0x1d13780,0x140,sndLoopSound
+0x1d13780,0x144,sndtpLoopSound
+0x1d13780,0x148,sndLoopEndSound
+0x1d13780,0x14c,sndtpLoopEndSound
+0x1d13780,0x160,fMaxDistance
+0x1d13780,0x164,fMaxLifeTime
+0x1d13780,0x168,arrowOrientation
+0x1d13780,0x174,selArrowType
+0x1d13780,0x178,arkPickupArchetype
+0x1d13780,0x180,MultiplayerHitLocationMultiplier
+0x1d13780,0x19c,fRestitution
+0x1d13780,0x1a0,fArrowLength
+0x1d13780,0x1a4,selArrowAxis
+0x1d13780,0x1a8,fArrowTipOffset
+0x1d13780,0x1ac,fAttachToBoneMagnetDistance
+0x1d13780,0x1b0,bOrientFXOnVelocity
+0x1d13780,0x1b1,bRotateTowardsVelocity
+0x1d13780,0x158,fPassByRange
+0x1d13780,0x150,sndPassBySound
+0x1d13780,0x154,sndtpPassBySound
+0x1d13780,0x15c,fMinPassByVelocity
+0x1d13780,0x1d8,bUseGhostVision
+0x1d13780,0x1d9,bPenetratesThroughHelmets
+0x1d13780,0x1c8,DamageArray
+0x1d13780,0x1b4,fProjectileWeight
+0x1d13780,0x1b8,HitLocRestrictions
+0x1d13780,0x1e0,AttachMaterials
+0x1d17c90,0xb7c,fTimeBetweenRotorDamage
+0x1d17c90,0xb78,fRotorDamageVsPawnScalar
+0x1d17c90,0xb80,fRotorDamageRatioToHitSelf
+0x1d17c90,0xba0,arkRotorDamageTriggerTimeCurve
+0x1d17c90,0xb88,arkRotorDamageCurve
+0x1d17c90,0xbb8,fRotorImpactParticleScalar
+0x1d17c90,0xbbc,fRotorImpactDecalScalar
+0x1d17c90,0xbc0,matimpRotorImpactFx
+0x1d17c90,0xb84,selRotorDamageStimType
+0x1de9ac0,0x1f0,sndStartRepairSound
+0x1de9ac0,0x1f4,sndStopRepairSound
+0x1de9ac0,0x200,sndtpUseRepairSoundType
+0x1de9ac0,0x214,sndStartIdleSound
+0x1de9ac0,0x218,sndStopIdleSound
+0x1de9ac0,0x204,sndStartUseSound
+0x1de9ac0,0x208,sndStopUseSound
+0x1de9ac0,0x20c,sndStartRepairSound
+0x1de9ac0,0x210,sndStopRepairSound
+0x1de9ac0,0x21c,sndtpUseRepairSoundType
+0x1de9ac0,0x220,arkFireStickyFire
+0x1de9ac0,0x228,fFxSmoothingFactor
+0x1de9ac0,0x22c,fAdditionnalStimRadius
+0x1de9ac0,0x230,fAdditionnalStimLevel
+0x1de9ac0,0x234,fAdditionnalStimDelay
+0x1def570 (weapon values),0x50,sName
+0x1def570 (weapon values),0x1d80,sUniquePickupName
+0x1def570 (weapon values),0x64,BindingBoneNameEquipped
+0x1def570 (weapon values),0x18c,NormalReloadTime
+0x1def570 (weapon values),0x1a0,ForcedReloadTime
+0x1def570 (weapon values),0x18c,fReloadTimeSingleBegin
+0x1def570 (weapon values),0x190,fReloadTimeNormal
+0x1def570 (weapon values),0x194,fReloadTimeSingleEnd
+0x1def570 (weapon values),0x1a0,fReloadTimeForcedSingleBegin
+0x1def570 (weapon values),0x1a4,fReloadTimeForced
+0x1def570 (weapon values),0x1a8,fReloadTimeForcedSingleEnd
+0x1def570 (weapon values),0x1f1,bDriveAndShootFullClipOnDraw
+0x1def570 (weapon values),0x1f4,fDriveAndShootFullClipDelay
+0x1def570 (weapon values),0x4dc,fDriveAndShootNearFOVDegrees
+0x1def570 (weapon values),0x4e0,fDriveAndShootIronsightNearFOVDegrees
+0x1def570 (weapon values),0x4e4,fIronsightFOVMultiplier
+0x1def570 (weapon values),0x1dc,fDriveAndShootDrawTime
+0x1def570 (weapon values),0x1b8,fDriveAndShootHolsterTime
+0x1def570 (weapon values),0x1f8,fDriveAndShootMarksmanMinDistance
+0x1def570 (weapon values),0x1fc,fDriveAndShootMarksmanMaxDistance
+0x1def570 (weapon values),0x200,fDriveAndShootMarksmanMaxAngle
+0x1def570 (weapon values),0x3c8,fDofBlendRate
+0x1def570 (weapon values),0x3cc,fDofMaxMoveSpeed
+0x1def570 (weapon values),0x364,hipDof
+0x1def570 (weapon values),0x36c,movingDof
+0x1def570 (weapon values),0x374,shootingDof
+0x1def570 (weapon values),0x37c,coverDof
+0x1def570 (weapon values),0x384,blindfireDof
+0x1def570 (weapon values),0x38c,crouchSlideDof
+0x1def570 (weapon values),0x394,meleeDof
+0x1def570 (weapon values),0x39c,reloadDof
+0x1def570 (weapon values),0x3a4,bCanUseMeleeAttackDof
+0x1def570 (weapon values),0x3a8,holdMeleeDof
+0x1def570 (weapon values),0x3b0,quickMeleeDof
+0x1def570 (weapon values),0x3b8,holdMeleeOnFireDof
+0x1def570 (weapon values),0x3c0,quickMeleeOnFireDof
+0x1def570 (weapon values),0x1c88,OffScreenRenderParams
+0x1def570 (weapon values),0x1ca0,fMinFullScreenZoom
+0x1def570 (weapon values),0x1ca4,fMaxFullScreenZoom
+0x1def570 (weapon values),0x1ca8,fDefaultFullScreenZoom
+0x1def570 (weapon values),0x1d65,bPlayAllAnimLayersInReload
+0x1def570 (weapon values),0x1e8,fSprintToFireTime
+0x1def570 (weapon values),0x1d8,fDrawTime
+0x1def570 (weapon values),0x1b4,fHolsterTime
+0x1def570 (weapon values),0x1d0,fThrowableHolsterTime
+0x1def570 (weapon values),0x1bc,fLadderHolsterTime
+0x1def570 (weapon values),0x1c0,fziplineHolsterTime
+0x1def570 (weapon values),0x1c4,fquickMeleeHolsterTime
+0x1def570 (weapon values),0x1c8,fquickMeleeDrawTime
+0x1def570 (weapon values),0x1cc,fvehicleEntryHolsterTime
+0x1def570 (weapon values),0x1d4,fHolsterTakedownAboveTime
+0x1def570 (weapon values),0xbc,bShouldHolsterWhenQuickAttack
+0x1def570 (weapon values),0x1e0,fSwitchToMacheteTime
+0x1def570 (weapon values),0x1ed,bAutoReload
+0x1def570 (weapon values),0x1ee,bAutoReloadInIronsight
+0x1def570 (weapon values),0x1ec,bEmptyAmmoOnEquipAI
+0x1def570 (weapon values),0x1f0,bForceLoadWhenFiring
+0x1def570 (weapon values),0x1ef,bIsSilent
+0x1def570 (weapon values),0x332,bVisibleHolstered
+0x1def570 (weapon values),0x340,bEmitLight
+0x1def570 (weapon values),0xb8,fFireTriggerPressThreshold
+0x1def570 (weapon values),0x1d5c,fNearFovDegrees
+0x1def570 (weapon values),0x1d60,fNearFovDegreesSplitscreen
+0x1def570 (weapon values),0x1d64,bIsScopeAttached
+0x1def570 (weapon values),0x188,selReloadType
+0x1def570 (weapon values),0x60,selWeaponClass
+0x1def570 (weapon values),0x2dc,selFireStrategy
+0x1def570 (weapon values),0x1bec,selReticleType
+0x1def570 (weapon values),0x1bf0,selReticleTypeIronSight
+0x1def570 (weapon values),0x1bf4,fIronsightReticleTypeTransitionPercent
+0x1def570 (weapon values),0x1be8,selBulletType
+0x1def570 (weapon values),0x79,bShootAtHideMarkup
+0x1def570 (weapon values),0x7c,fBusyDuration
+0x1def570 (weapon values),0x74,iFireRate
+0x1def570 (weapon values),0x78,bControlsSpeedOfShootAnims
+0x1def570 (weapon values),0x68,selDefaultFireMode
+0x1def570 (weapon values),0x70,bMustPrepareShot
+0x1def570 (weapon values),0x1e4,fPrepareShotTime
+0x1def570 (weapon values),0x80,iMeleeSwingRate
+0x1def570 (weapon values),0x98,fMeleeAttackHitTime
+0x1def570 (weapon values),0x84,fMeleeHoldAttackSwingRate
+0x1def570 (weapon values),0x94,fMeleeAttackRecoverTime
+0x1def570 (weapon values),0x88,fMeleeHoldAttackRecoverTime
+0x1def570 (weapon values),0x9c,iMeleeOnFireSwingRate
+0x1def570 (weapon values),0xa0,fMeleeOnFireHoldAttackSwingRate
+0x1def570 (weapon values),0xa4,fMeleeOnFireHoldAttackRecoverTime
+0x1def570 (weapon values),0xa8,fMeleeOnFireHoldAttackPrepareTime
+0x1def570 (weapon values),0xac,fMeleeOnFireAttackPrepareTime
+0x1def570 (weapon values),0xb0,fMeleeOnFireAttackRecoverTime
+0x1def570 (weapon values),0x318,ammoitemAmmoType
+0x1def570 (weapon values),0x328,iAmmoInClip
+0x1def570 (weapon values),0x32c,AmmoUsedPerShot
+0x1def570 (weapon values),0x330,bUsesClips
+0x1def570 (weapon values),0x331,bIsAmmoVisible
+0x1def570 (weapon values),0x334,fAmmoRemainingRatioForReloadPrompt
+0x1def570 (weapon values),0x33c,iShopAmmoOverride
+0x1def570 (weapon values),0x338,bCanSwitchEmptyWeaponInIronsight
+0x1def570 (weapon values),0x204,fRecoilRecoveryTime
+0x1def570 (weapon values),0x20c,fRecoilAchieveTime
+0x1def570 (weapon values),0x210,fRecoilAnimationWeight
+0x1def570 (weapon values),0x214,fRecoilMaxPitch
+0x1def570 (weapon values),0x218,fRecoilMaxYaw
+0x1def570 (weapon values),0x2d4,fRecoilWeaponOffsetYawBlend
+0x1def570 (weapon values),0x2d8,fRecoilWeaponOffsetPitchBlend
+0x1def570 (weapon values),0x21c,fLeftRecoilPerShot
+0x1def570 (weapon values),0x220,fRightRecoilPerShot
+0x1def570 (weapon values),0x224,fVerticalRecoilPerShot
+0x1def570 (weapon values),0x228,fLeftRollPerShot
+0x1def570 (weapon values),0x22c,fRightRollPerShot
+0x1def570 (weapon values),0x270,arkRollCurve
+0x1def570 (weapon values),0x278,arkAchieveCurve
+0x1def570 (weapon values),0x280,arkRecoveryCurve
+0x1def570 (weapon values),0x2d0,fRollCurveDuration
+0x1def570 (weapon values),0x230,fMaxYOffset
+0x1def570 (weapon values),0x234,fYOffsetPerShot
+0x1def570 (weapon values),0x250,fIronsightMaxYOffset
+0x1def570 (weapon values),0x254,fIronsightYOffsetPerShot
+0x1def570 (weapon values),0x208,fRecoilYOffsetRecoveryTime
+0x1def570 (weapon values),0x288,arkYOffsetRecoveryCurve
+0x1def570 (weapon values),0x238,arkYOffsetCurve
+0x1def570 (weapon values),0x258,arkYOffsetIronsightCurve
+0x1def570 (weapon values),0x4e8,fIKRecoilBurstSpeedIn
+0x1def570 (weapon values),0x4ec,fIKRecoilBurstPitchRandom
+0x1def570 (weapon values),0x4f0,fIKRecoilBurstSpeedOut
+0x1def570 (weapon values),0x4f4,fIKRecoilBurstPitchRate
+0x1def570 (weapon values),0x4f8,vIKRecoilBurstOffset
+0x1def570 (weapon values),0x1b48,fSway_data_blendTime
+0x1def570 (weapon values),0x1b44,bEnablesHoldBreath
+0x1def570 (weapon values),0x1b4c,fSwayReductionModifier
+0x1def570 (weapon values),0x1b40,fWeaponSwayCoverMultiplier
+0x1def570 (weapon values),0x1b58,bUseAngularSpeedSwayReduction
+0x1def570 (weapon values),0x504,Sway_default
+0x1def570 (weapon values),0x530,Sway_crouch
+0x1def570 (weapon values),0x55c,Sway_ironSight
+0x1def570 (weapon values),0x588,Sway_crouchMoving
+0x1def570 (weapon values),0x5b4,Sway_crouchIronSight
+0x1def570 (weapon values),0x5e0,Sway_crouchMovingIronSight
+0x1def570 (weapon values),0x60c,Sway_jump
+0x1def570 (weapon values),0x638,Sway_moving
+0x1def570 (weapon values),0x664,Sway_movingIronSight
+0x1def570 (weapon values),0x690,Sway_revive
+0x1def570 (weapon values),0x6bc,Sway_reviveMoving
+0x1def570 (weapon values),0x6e8,Sway_reviveMovingIronSight
+0x1def570 (weapon values),0x714,Sway_reviveIronSight
+0x1def570 (weapon values),0x1b50,FlickSwayCalmTime
+0x1def570 (weapon values),0x1b54,FlickSwayGoingOutTime
+0x1def570 (weapon values),0x1b60,arkSwayHorizCurve
+0x1def570 (weapon values),0x1b78,arkSwayVertCurve
+0x1def570 (weapon values),0x1b90,arkSwayMovingHorizCurve
+0x1def570 (weapon values),0x1ba8,arkSwayMovingVertCurve
+0x1def570 (weapon values),0x1b5c,fSwayCurveBlendRate
+0x1def570 (weapon values),0x1b08,fWeaponOffsetHorizontalSpeedDamping
+0x1def570 (weapon values),0x1b10,fWeaponOffsetVerticalSpeedDamping
+0x1def570 (weapon values),0x1b0c,fWeaponOffsetHorizontalSpeedDampingMouse
+0x1def570 (weapon values),0x1b14,fWeaponOffsetVerticalSpeedDampingMouse
+0x1def570 (weapon values),0x1b04,fWeaponOffsetStrafeDamping
+0x1def570 (weapon values),0x1b18,fMovementSwayHorizontalOffsetFactor
+0x1def570 (weapon values),0x1b1c,fMovementSwayVerticalOffsetFactor
+0x1def570 (weapon values),0x1b20,fWeaponSwayHorizontalOffsetFactor
+0x1def570 (weapon values),0x1b24,fWeaponSwayVerticalOffsetFactor
+0x1def570 (weapon values),0x1b00,bIsRightHanded
+0x1def570 (weapon values),0x1af4,fBlendRate
+0x1def570 (weapon values),0x1ac0,arkPitchBasedOffsetCurve
+0x1def570 (weapon values),0x1ad8,arkDriveAndShootYawBasedOffsetCurve
+0x1def570 (weapon values),0x1af0,fWeaponOffsetPassengerIronSightMultiplier
+0x1def570 (weapon values),0x1b30,fYawSpeedLimit
+0x1def570 (weapon values),0x1b34,fPitchSpeedLimit
+0x1def570 (weapon values),0x1af8,fReticleScalarHoriz
+0x1def570 (weapon values),0x1afc,fReticleScalarVert
+0x1def570 (weapon values),0x1b38,bHorizOffsetsMirrorY
+0x1def570 (weapon values),0x1b39,bHorizOffsetsMirrorZ
+0x1def570 (weapon values),0x1b3a,bVertOffsetsMirrorY
+0x1def570 (weapon values),0x1b3b,bVertOffsetsMirrorZ
+0x1def570 (weapon values),0x1b3c,bStrafeOffsetsMirrorY
+0x1def570 (weapon values),0x1b3d,bStrafeOffsetsMirrorZ
+0x1def570 (weapon values),0x740,default
+0x1def570 (weapon values),0x1880,driveAndShootDefault
+0x1def570 (weapon values),0x1940,driveAndShootMarksman
+0x1def570 (weapon values),0x800,crouched
+0x1def570 (weapon values),0xa40,sprinting
+0x1def570 (weapon values),0x980,IronsightCrouched2
+0x1def570 (weapon values),0x980,IronsightCrouched
+0x1def570 (weapon values),0x1a00,driveAndShootIronsight
+0x1def570 (weapon values),0xbc0,marksman
+0x1def570 (weapon values),0xc80,animalRiding
+0x1def570 (weapon values),0xd40,Revive
+0x1def570 (weapon values),0x11c0,VehiclePassenger
+0x1def570 (weapon values),0xe00,defaultOnFire
+0x1def570 (weapon values),0xec0,crouchedOnFire
+0x1def570 (weapon values),0xf80,holdAttackOnFire
+0x1def570 (weapon values),0x1040,holdAttack
+0x1def570 (weapon values),0x1100,sprintOnFire
+0x1def570 (weapon values),0x1280,InCoverStanding
+0x1def570 (weapon values),0x1340,InCoverCrouched
+0x1def570 (weapon values),0x1400,InCoverPeekRight
+0x1def570 (weapon values),0x14c0,InCoverPeekLeft
+0x1def570 (weapon values),0x1580,InCoverPeekUp
+0x1def570 (weapon values),0x1b28,bIsWeaponOffsetEnabledDuringMeleeSwing
+0x1def570 (weapon values),0x1640,PistolTakedown
+0x1def570 (weapon values),0x1700,Reload
+0x1def570 (weapon values),0x17c0,ReloadCrouched
+0x1def570 (weapon values),0x1b2c,fBlendRateMult
+0x1def570 (weapon values),0x1c08,fCover_PeekOut_Transition_Time
+0x1def570 (weapon values),0x1c0c,fAfterShotOutOfCoverTime
+0x1def570 (weapon values),0x1c10,fAfterShotVehiclePeekOutTime
+0x1def570 (weapon values),0x1c18,CoverGenericRumble
+0x1def570 (weapon values),0x1bdb,bMeleeInterruptsSprint
+0x1def570 (weapon values),0x1bd8,bMeleeUsingWeapon
+0x1def570 (weapon values),0x1bda,bStealthTakedownUsingWeapon
+0x1def570 (weapon values),0x1bd9,bMeleeUsingMachete
+0x1def570 (weapon values),0x1d88,sndtpMeleeHitSoundType
+0x1def570 (weapon values),0x1d84,sndMeleeHitSoundID
+0x1def570 (weapon values),0x1bdc,bCanUseWhenRunning
+0x1def570 (weapon values),0x1bd0,iMaxNumAttachments
+0x1def570 (weapon values),0x1bc0,ModelsForLoad2
+0x1def570 (weapon values),0x10,ShootCorrectionHelper
+0x1def570 (weapon values),0x20,ShootCorrectionHelperIronsight
+0x1def570 (weapon values),0x4d4,fNearFovDegrees
+0x1def570 (weapon values),0x4d8,fFovDegrees
+0x1def570 (weapon values),0x1d48,IronsightBone
+0x1def570 (weapon values),0x3fc,fMoveSpeedFactor
+0x1def570 (weapon values),0x410,bCanIronsight
+0x1def570 (weapon values),0x3e8,fLookSensitivityFactor
+0x1def570 (weapon values),0x3ec,fLookSensitivityFactorMouse
+0x1def570 (weapon values),0x3f0,fVerticalLookSensitivityFactor
+0x1def570 (weapon values),0x404,fCoverMoveSpeedMultiplierIronSight
+0x1def570 (weapon values),0x40c,fCoverLookSpeedMultiplierIronSight
+0x1def570 (weapon values),0x41c,fIronsightFOVDegrees
+0x1def570 (weapon values),0x420,fIronsightNearFOVDegrees
+0x1def570 (weapon values),0x428,fIronsightTransitionTime
+0x1def570 (weapon values),0x42c,fIronsightTransitionTimeFromSprint
+0x1def570 (weapon values),0x430,fHighResScopeIronsightRatio
+0x1def570 (weapon values),0x478,ironsightDof
+0x1def570 (weapon values),0x418,fSnapAimCylinderFactor
+0x1def570 (weapon values),0x414,fIronsightRecoilFactor
+0x1def570 (weapon values),0x424,fIronsightPrepareDelay
+0x1def570 (weapon values),0x480,bIronsightCanPrepare
+0x1def570 (weapon values),0x4ac,bAlwaysIronsightReload
+0x1def570 (weapon values),0x438,arkTransitionCurve
+0x1def570 (weapon values),0x440,arkAnimPlaybackCurve
+0x1def570 (weapon values),0x468,postfxinfoIronsightFX
+0x1def570 (weapon values),0x4a0,bCanShootDuringIronsightTransition
+0x1def570 (weapon values),0x4a1,bCanIronsightTransitionWhileShooting
+0x1def570 (weapon values),0x4a2,bCanShootDuringIronsightTransitionInCover
+0x1def570 (weapon values),0x4a3,bCanIronsightTransitionWhileShootingInCover
+0x1def570 (weapon values),0x4a4,bCanIronsightWhileJumping
+0x1def570 (weapon values),0x4a8,fIronsightDuringDrawRatio
+0x1def570 (weapon values),0x481,bIronsightAimingHelperEnabled
+0x1def570 (weapon values),0x484,fAimingHelperInacurracyDistance
+0x1def570 (weapon values),0x488,fAimingHelperMinDistance
+0x1def570 (weapon values),0x48c,fAimingHelperMaxDistance
+0x1def570 (weapon values),0x490,fAimingHelperFadeOutStartDistance
+0x1def570 (weapon values),0x498,fAimingHelperFadeOutStopDistance
+0x1def570 (weapon values),0x494,fAimingHelperFadeOutStartDistanceBlizzard
+0x1def570 (weapon values),0x49c,fAimingHelperFadeOutStopDistanceBlizzard
+0x1def570 (weapon values),0x4b8,fAimingHelperLockOnTimeMultiplier
+0x1def570 (weapon values),0x4bc,fMinLockOnSpeed
+0x1def570 (weapon values),0x4c0,fMaxLockOnSpeed
+0x1def570 (weapon values),0x4c4,bIsUsingIronsightOverlay
+0x1def570 (weapon values),0x4c8,fFocusTargetIronSightBlendInMultiplier
+0x1def570 (weapon values),0x4cc,fFocusTargetIronSightBlendOuMultiplier
+0x1def570 (weapon values),0x4d0,fFocusTargetPostDeathTimerDuration
+0x1def570 (weapon values),0x4b0,fAimingHelperDriveShootFadoutStartDistanceMulti
+0x1def570 (weapon values),0x4b4,fAimingHelperDriveShootFadoutStopDistanceMulti
+0x1def570 (weapon values),0x2e0,fRange
+0x1def570 (weapon values),0x2e4,vectorEffectiveRange
+0x1def570 (weapon values),0x2e4,vec2EffectiveRange
+0x1def570 (weapon values),0x2ec,vectorEffectiveRangeIS
+0x1def570 (weapon values),0x2ec,vec2EffectiveRangeIS
+0x1def570 (weapon values),0x2f4,fMinReticleTargettingRange
+0x1def570 (weapon values),0x2f8,fMaxReticleTargettingRange
+0x1def570 (weapon values),0x2fc,fMaxReticleTargettingRangeInBlizzard
+0x1def570 (weapon values),0x300,fTagRange
+0x1def570 (weapon values),0x304,fTagRangeBlizzard
+0x1def570 (weapon values),0x308,fTagTime
+0x1def570 (weapon values),0x310,fTagRadius
+0x1def570 (weapon values),0x30c,fAirborneVehicleTagTime
+0x1def570 (weapon values),0x3dc,fLookSensitivityFactor
+0x1def570 (weapon values),0x3e0,fLookSensitivityHipFireFactor
+0x1def570 (weapon values),0x3e4,fLookSensitivityHipFireMouseFactor
+0x1def570 (weapon values),0x3f4,fMouseLookSensitivityMultiplier
+0x1def570 (weapon values),0x3f8,fMoveSpeedFactor
+0x1def570 (weapon values),0x3d0,fMoveSpeedFactorShooting
+0x1def570 (weapon values),0x3d4,fMoveSpeedFactorMeleeHold
+0x1def570 (weapon values),0x3d8,fMoveSpeedFactorMeleeSprintHold
+0x1def570 (weapon values),0x400,fCoverMoveSpeedMultiplier
+0x1def570 (weapon values),0x408,fCoverLookSpeedMultiplier
+0x1def570 (weapon values),0x1be0,arkPickupArchetype
+0x1def570 (weapon values),0x344,fShootingAngle
+0x1def570 (weapon values),0x348,fShootingIronsightAngle
+0x1def570 (weapon values),0x34c,selCategory
+0x1def570 (weapon values),0x1bf8,HolsterHandle
+0x1def570 (weapon values),0x1bfc,RightHandHandle
+0x1def570 (weapon values),0x1c00,fRumbleMultiplier
+0x1def570 (weapon values),0x1c04,fRumbleMultiplierIronsight
+0x1def570 (weapon values),0x1c68,bIsSingleHandedWeapon
+0x1def570 (weapon values),0x1c69,bCanEquipInVehicles
+0x1def570 (weapon values),0x350,selNPCHitIntensityClose
+0x1def570 (weapon values),0x354,selNPCHitIntensityNormal
+0x1def570 (weapon values),0x358,selNPCHitIntensityFar
+0x1def570 (weapon values),0x35c,NPCHitIntensityCloseDistance
+0x1def570 (weapon values),0x360,NPCHitIntensityFarDistance
+0x1def570 (weapon values),0x1dc8,arkSprintingBlendWeightCurve
+0x1def570 (weapon values),0x1de0,fSprintTimeScalar
+0x1def570 (weapon values),0x1c80,fHitAimDuration
+0x1def570 (weapon values),0x1c84,fHitReticuleDuration
+0x1def570 (weapon values),0x1cb0,WeaponOverheatProperties
+0x1def570 (weapon values),0x1d08,bUseWeaponFollowVars
+0x1def570 (weapon values),0x1d10,fMinDistForInfluence
+0x1def570 (weapon values),0x1d14,fMinDistForMaxInfluence
+0x1def570 (weapon values),0x1d18,fMaxDistForMaxInfluence
+0x1def570 (weapon values),0x1d1c,fMaxDistForInfluence
+0x1def570 (weapon values),0x1d38,fMultiplierForMaxDistForMaxInfluence
+0x1def570 (weapon values),0x1d3c,fMultiplierForMaxDistForInfluence
+0x1def570 (weapon values),0x1d20,fMinDistForInfluence
+0x1def570 (weapon values),0x1d24,fMinDistForMaxInfluence
+0x1def570 (weapon values),0x1d28,fMaxDistForMaxInfluence
+0x1def570 (weapon values),0x1d2c,fMaxDistForInfluence
+0x1def570 (weapon values),0x1d09,bOverrideAnglesIntensityIronSight
+0x1def570 (weapon values),0x1d30,fMaxYawIntensityIronSight
+0x1def570 (weapon values),0x1d34,fMaxPitchIntensityIronSight
+0x1def570 (weapon values),0x1d40,fMultiplierForMaxDistForMaxInfluence
+0x1def570 (weapon values),0x1d44,fMultiplierForMaxDistForInfluence
+0x1def570 (weapon values),0x1d0c,fMaxDistForRightStickAssist
+0x1def570 (weapon values),0x1d4c,muzzleFlashColor
+0x1def570 (weapon values),0x1d58,fMuzzleFlashIntensity
+0x1def570 (weapon values),0x30,HitLocationMultiplier
+0x1def570 (weapon values),0x3c,HitLocationMultiplierPVP
+0x1def570 (weapon values),0x1d68,GraphicKitHolsterTag
+0x1def570 (weapon values),0x1d70,MeshesToHide
+0x1def570 (weapon values),0x1d94,bIsMountedWeapon
+0x1def570 (weapon values),0x1dc1,bHasAmmoCounter
+0x1def570 (weapon values),0x1dc0,bHasInfiniteAmmo
+0x1def570 (weapon values),0x1dc2,bIsAIAmmoLimitedToClip
+0x1def570 (weapon values),0x1c70,StatisticUsageCount
+0x1def570 (weapon values),0x1d90,sndtpFirstUsageSoundType
+0x1def570 (weapon values),0x1d8c,sndFirstUsageSoundID
+0x1def570 (weapon values),0x1ee0,sndswvlEquippedWeaponTypeSwitchOverride
+0x1def570 (weapon values),0x1da8,LeftHandIKTranslationOffset
+0x1def570 (weapon values),0x1db4,LeftHandIKRotationOffset
+0x1def570 (weapon values),0x1de8,EmptyWeaponTransformList
+0x1def570 (weapon values),0x1df8,IdleTransformList
+0x1def570 (weapon values),0x1e08,FoldingSightTransformList
+0x1def570 (weapon values),0x1e18,BaseTransformList
+0x1def570 (weapon values),0x1e68,BarrelRotationBoneName
+0x1def570 (weapon values),0x1e78,fBarrelRotationAngle
+0x1def570 (weapon values),0x1e7c,fBarrelRotationTime
+0x1def570 (weapon values),0x1e80,WindupTime
+0x1def570 (weapon values),0x1e84,WinddownTime
+0x1def570 (weapon values),0x1e88,WindupBarrelRotationSpeed
+0x1def570 (weapon values),0x1e8c,sndWindupSoundID
+0x1def570 (weapon values),0x1e90,sndWinddownSoundID
+0x1def570 (weapon values),0x1e94,sndtpWindupSoundType
+0x1def570 (weapon values),0x1e98,sndvarWindupRatioSoundVar
+0x1def570 (weapon values),0x1ed0,arkMagazinePropEntityId
+0x1def570 (weapon values),0x1ed8,MagazinePropPawnAttachBoneName
+0x1def570 (weapon values),0x1edc,MagazinePropWeaponAttachBoneName
+0x1def570 (weapon values),0x1e9c,sndIdleSoundID
+0x1def570 (weapon values),0x1ea0,sndIdleStopSoundID
+0x1def570 (weapon values),0x1ea4,sndtpIdleSoundType
+0x1def570 (weapon values),0x1ea8,sndIdleSoundIdTP
+0x1def570 (weapon values),0x1eac,sndIdleStopSoundIdTP
+0x1def570 (weapon values),0x1eb0,sndtpIdleSoundTypeTP
+0x1def570 (weapon values),0x1eb4,sndAimSound
+0x1def570 (weapon values),0x1eb8,sndAimStopSound
+0x1def570 (weapon values),0x1ebc,sndtpAimSoundType
+0x1def570 (weapon values),0x1ec0,psIdleParticlesId
+0x1def570 (weapon values),0x1ec8,IdleParticleEffectBone
+0x1def570 (weapon values),0x1efc,sndWeaponDrainedSoundID
+0x1def570 (weapon values),0x1f00,sndtpWeaponDrainedSoundType
+0x1def570 (weapon values),0x1ee8,postfxinfoWeaponDrainedFX
+0x1def570 (weapon values),0x1ef8,fWeaponDrainedDuration
+0x2041cb0,0x130,fAmplitudeFactor
+0x2041cb0,0x134,fMaxDashUpTime
+0x2041cb0,0x138,fMaxDashHorizTime
+0x2041cb0,0x13c,fMinBoostUpTime
+0x2041cb0,0x140,fHoveringFromStillToMoveCoolDownTime
+0x2041cb0,0x4d0,BeltOpStim
+0x2041cb0,0x4e0,BeltOpStimMinIntervalTime
+0x2041cb0,0x4b8,arkDashUpCurve
+0x2041cb0,0x4c0,arkDashHorizCurve
+0x2041cb0,0x4c8,arkBoostUpCurve
+0x2041cb0,0x150,fTimeToParachuteFalling
+0x2041cb0,0x154,fHeightToEnableParachute
+0x2041cb0,0x158,fParachuteFallingSpeed
+0x2041cb0,0x180,sndStartFallSoundID
+0x2041cb0,0x184,sndStopFallSoundID
+0x2041cb0,0x188,sndtpSoundType
+0x2041cb0,0x18c,sndvarFallSpeedRTPC
+0x2041cb0,0x190,mixFallingSoundPreset
+0x2041cb0,0x198,sndBeltActiveSoundID
+0x2041cb0,0x19c,sndBeltReleaseSoundID
+0x2041cb0,0x1a0,sndBeltDepletedSoundID
+0x2041cb0,0x1a4,sndtpBeltSoundType
+0x2041cb0,0x1a8,sndHoveringStartSoundID
+0x2041cb0,0x1ac,sndHoveringStopSoundID
+0x2041cb0,0x1b0,sndtpHoveringSoundType
+0x2041cb0,0x1b4,sndBoostUpStartSoundID
+0x2041cb0,0x1b8,sndBoostUpStopSoundID
+0x2041cb0,0x1bc,sndtpBoostUpSoundType
+0x2041cb0,0x1c0,sndBoostDownStartSoundID
+0x2041cb0,0x1c4,sndBoostDownStopSoundID
+0x2041cb0,0x1c8,sndtpBoostDownSoundType
+0x2041cb0,0x1cc,sndDashUpSoundID
+0x2041cb0,0x1d0,sndDashSideSoundID
+0x2041cb0,0x1d4,sndDashDownSoundID
+0x2041cb0,0x1dc,sndDashDownStartSoundID
+0x2041cb0,0x1e0,sndDashDownStopSoundID
+0x2041cb0,0x1e4,sndAirStartSoundID
+0x2041cb0,0x1e8,sndAirStopSoundID
+0x2041cb0,0x1ec,sndtpAirSoundType
+0x2041cb0,0x1f0,sndvarVerticalSpeedRTPC
+0x2041cb0,0x1d8,sndtpDashSoundType
+0x2041cb0,0x1f4,sndGroundRippleStartSoundID
+0x2041cb0,0x1f8,sndGroundRippleStopSoundID
+0x2041cb0,0x1fc,sndtpGroundRippleSoundType
+0x2041cb0,0x270,GroundRippleSoundInfos
+0x2041cb0,0x200,sndvarHoveringHeightRTPC
+0x2041cb0,0x204,sndvarHoveringSpeedRTPC
+0x2041cb0,0x208,sndvarEnergyDepletionRTPC
+0x2041cb0,0x20c,sndParachuteStartSoundID
+0x2041cb0,0x210,sndParachuteStopSoundID
+0x2041cb0,0x214,sndtpParachuteSoundType
+0x2041cb0,0x218,fAltitudeLimitation
+0x2041cb0,0x21c,fAltitudeLimitationWarningAdvance
+0x2041cb0,0x220,fAltitudeLimitationImpulseFactor
+0x2041cb0,0x224,sndAltitudeLimitationStartSoundID
+0x2041cb0,0x228,sndAltitudeLimitationAlertStopSoundID
+0x2041cb0,0x22c,sndtpAltitudeLimitationAlertSoundType
+0x2041cb0,0x144,fFromSlidingImpulseFactor
+0x2041cb0,0x148,fFromSlidingImpulseTime
+0x2041cb0,0x14c,fFromSlidingImpulseDownAngle
+0x2041cb0,0x230,fallingSpeedPostFX
+0x2041cb0,0x258,bUseFallingCameraRealign
+0x2041cb0,0x25c,fallingRealignAngles
+0x2041cb0,0x268,fallingRealignDuration
+0x2041cb0,0xfc,minAimAnglesFalling
+0x2041cb0,0x108,maxAimAnglesFalling
+0x2041cb0,0x280,BoostUpOrDown
+0x2041cb0,0x370,BoostDownStop
+0x2041cb0,0x2d0,Hovering
+0x2041cb0,0x320,MoveHorizontally
+0x2041cb0,0x3c0,Rumble
+0x2041cb0,0x410,fDistanceThreshold
+0x2041cb0,0x468,ParachuteFalling
+0x2041cb0,0x50c,GroundDetectionInterval
+0x2041cb0,0x510,fGroundDetectionIntervalLowFreq
+0x2041cb0,0x514,GroundDetectionRayLength
+0x2041cb0,0x518,GroundDetectionRayRadius
+0x2041cb0,0x4e8,psBoostEffectVertical
+0x2041cb0,0x4f0,psBoostEffectHorizontal
+0x2041cb0,0x4f8,psParachuteFalling
+0x2041cb0,0x500,BoostDirectionalEffectLocalOffset
+0x2041cb0,0x530,psDashDownEffect
+0x2041cb0,0x538,DashDownEffectAttachBone
+0x2041cb0,0x520,psLandingSpotEffect
+0x2041cb0,0x528,LandingSpotVisibleAngle
+0x2041cb0,0x15c,fSpeedToTriggerGroundStomp
+0x2041cb0,0x160,fGroundStompCylinderRadius
+0x2041cb0,0x164,fGroundStompCylinderHeight
+0x2041cb0,0x168,StimsOnObjectsGroundStomp
+0x20894b0,0x5f,fPitchAlignTime
+0x20894b0,0x6f,ResidualSpeedParamsDiving
+0x2089d60,0xd8,psKnifeTrailParticleFX
+0x2089d60,0xe0,psKnifeKillParticleFX
+0x2089d60,0xcc,bSizeDependsOnDistance
+0x2089d60,0xc8,fMinDistanceToLockSize
+0x2089d60,0xc4,fMaxDistanceToLockSize
+0x2089d60,0xbc,fScaleX
+0x2089d60,0xc0,fScaleY
+0x2089d60,0xd0,fVerticalOffset
+0x2089d60,0x94,fGrenadeTakedownLinearDamping
+0x2089d60,0x98,fGrenadeTakedownAngularDamping
+0x2089d60,0x12c,sndswgpTakedownWeaponSwitchType
+0x2089d60,0x128,sndswgpTakedownApproachSwitchType
+0x208b420,0x7c,fCameraRealignMaxAngleThreshold
+0x208b420,0x50,arkAbsoluteAimCurve
+0x208b420,0x88,hidWaterDrops
+0x208b420,0x98,bDriverFreeCameraWhenUsingGun
+0x208b420,0x99,bDriverFreeCameraWhenIronSight
+0x208b420,0x9a,bPassengerFreeCameraWhenLeanOut
+0x208b420,0x9b,bPassengerFreeCameraWhenIronSight
+0x208b420,0x9c,fLeanOutBeginTransitionDuration
+0x208b420,0xa0,fLeanOutEndTransitionDuration
+0x208b420,0xa4,fMinVehicleRollAllowingLeanOut
+0x208b420,0xa8,fAimAngleTresholdTriggeringLookUTurn
+0x208b420,0xac,bAllowLeanOutLookUTurn
+0x208b420,0xb0,curveLookUTurnRotationToDurationCurve
+0x208b420,0xd0,curveLeanOutProceduralCamOffsetTransitionCurve
+0x208b420,0xf0,bAllowLeanOutSettle
+0x208b420,0xf4,CoverPoseTransitionDuration
+0x2108950,0x94,durabilityLoseMinSpeed
+0x2108950,0x90,durabilityLoseMaxSpeed
+0x2108950,0x98,durabilityRegainSpeed
+0x2108950,0x9c,durabilityRellingLoseSpeed
+0x2108950,0xa0,loseFishDistance
+0x2108950,0xa4,durabilityLoseMinDistance
+0x2108950,0xa8,minDistanceToAttractFish
+0x2108950,0x148,flyJumpMinForce
+0x2108950,0x154,flyJumpMaxForce
+0x2108950,0x160,flyJumpTime
+0x2108950,0xb8,arkLookAtFishCurve
+0x2108950,0xac,fishingEndTime
+0x2108950,0xb0,fishingEndTimeLooseFish
+0x2108950,0xb4,fishingEndTimeBobberInvalid
+0x2108950,0x64,fishingHookCancelTime
+0x2108950,0x68,m_FishingHookCancelCompleteTime
+0x2108950,0xcc,lookAwayFromFishAngle
+0x2108950,0xd0,lookAwayDurabilityLoss
+0x2108950,0xd4,manuallyBreakLineDurabilityLoss
+0x2108950,0x128,timeToBreakWithNoDurability
+0x2108950,0x218,correctLureWeightBonusChance
+0x2108950,0x21c,correctLureDistributionModifier
+0x2108950,0xe0,durabilityColorTarget
+0x2108950,0xf0,durabilityColorBlindTarget
+0x2108950,0xc0,arkFishCatchingBendCurveId
+0x2108950,0xc8,fishCatchingBendCurveCycleDuration
+0x2108950,0x11c,fNibblingParticleInterval
+0x2108950,0x200,fdisplayFishCaughtNotificationAtAnimPercent
+0x2108950,0x204,fDurabilityLimitForPrompt
+0x2108950,0x18,FishingTutorialToRequest
+0x2108950,0x28,tutorialsToShowOnHook
+0x2108950,0x2c,requiredLineBreaksForTutorial
+0x2108950,0x220,requiredWeightForDoubleMeat
+0x2108950,0x100,maxTimeToFishBaited
+0x2108950,0x104,minTimeToFishBaited
+0x2108950,0x108,fakeBaitAllowedTime
+0x2108950,0x10c,fakeBaitStopTime
+0x2108950,0x110,fakeBaitChance
+0x2108950,0x114,fakeBaitMinDiffTime
+0x2108950,0x118,fishCatchDuration
+0x2108950,0x120,fishRodDurabilityRumbleEffectFreq
+0x2108950,0x124,fishRodDurabilityRumbleDeadZone
+0x2108950,0x1f0,fLineTensionShakeFreqX
+0x2108950,0x1f4,fLineTensionShakeFreqY
+0x2108950,0x1f8,fLineTensionShakeAmplitudeX
+0x2108950,0x1fc,fLineTensionShakeAmplitudeY
+0x2108950,0x12c,waterSprinkleThrowMinTime
+0x2108950,0x130,waterSprinkleThrowMaxTime
+0x2108950,0x138,psLineSprinkleParticles
+0x2108950,0x140,psFishNibbleParticles
+0x2108950,0x164,sndFishFightingStart
+0x2108950,0x168,sndtpFishFightingStartType
+0x2108950,0x16c,sndFishFightingStop
+0x2108950,0x170,sndtpFishFightingStopType
+0x2108950,0x174,sndLineBreaks
+0x2108950,0x178,sndtpLineBreaksType
+0x2108950,0x17c,sndFishCought
+0x2108950,0x180,sndtpFishCoughtType
+0x2108950,0x184,sndFishCatching
+0x2108950,0x188,sndtpFishCatchingType
+0x2108950,0x18c,sndFishAimStart
+0x2108950,0x190,sndtpFishAimStartType
+0x2108950,0x194,sndFishStateStart
+0x2108950,0x198,sndtpFishStateStartType
+0x2108950,0x19c,sndFishStateStop
+0x2108950,0x1a0,sndtpFishStateStopType
+0x2108950,0x1a4,sndFishingCastSwing
+0x2108950,0x1a8,sndtpFishingCastSwingType
+0x2108950,0x1ac,sndHookFired
+0x2108950,0x1b0,sndtpHookFiredType
+0x2108950,0x1b4,sndHookColidedPlayer
+0x2108950,0x1b8,sndtpHookColidedPlayerType
+0x2108950,0x1bc,sndvarFishingLineDurabiltyRTCP
+0x2108950,0x1c0,sndvarDistanceToHookRTCP
+0x2108950,0x1c4,sndvarReelSpeedRTCP
+0x2108950,0x1c8,sndvarCastSwingCountRTCP
+0x2108950,0x1ec,maxFakeLureFishSpawned
+0x2108950,0x228,LuredFishes
+0x2108950,0x1cc,baseMaxVertBend
+0x2108950,0x1d4,baseMaxHorzBend
+0x2108950,0x1d0,baseMinHorzBend
+0x2108950,0x1d8,idleMaxVertBend
+0x2108950,0x1e0,idleMaxHorzBend
+0x2108950,0x1dc,idleMinHorzBend
+0x2108950,0x1e4,horzBendDurabilityMultiplier
+0x2108950,0x1e8,vertBendDurabilityMultiplier
+0x210b400,0x3f,psLureParticleEffectId
+0x210b400,0x5f,regionSpawnParticleMinTime
+0x210b400,0x63,regionSpawnParticleMaxTime
+0x210b400,0x57,psRegionSpawnParticleEffectId
+0x210b400,0x88,minScaleRegionEffect
+0x210b400,0x8c,maxScaleRegionEffect
+0x24088e0,0xf0,QuestNormal
+0x24088e0,0x100,QuestFailed
+0x24088e0,0x110,QuestTracked
+0x24088e0,0x120,InsufficientRequierments
+0x24088e0,0x130,SufficientRequierments
+0x24088e0,0x140,ZeroQuantity
+0x24088e0,0x150,LootingFull
+0x24088e0,0x160,LootingSpecialItem
+0x24088e0,0x170,LootingMoney
+0x24088e0,0x180,PerkAvailable
+0x24088e0,0x190,PerkLocked
+0x24088e0,0x1a0,PerkStatusIconPartiallyBought
+0x24088e0,0x1b0,PerkStatusIconBought
+0x24088e0,0x1c0,PerkStatusIconLocked
+0x24088e0,0x2b0,DeadGaugeColor
+0x24088e0,0x2c0,colorDefeatedRegionColor
+0x24088e0,0x1d0,GMSDefault
+0x24088e0,0x1e0,GMSQuest
+0x24088e0,0x1f0,GMSTreasureHunt
+0x24088e0,0x200,GMSChallenge
+0x24088e0,0x210,GMSCultOutpost
+0x24088e0,0x220,GMSCultEvent
+0x24088e0,0x230,GMSCoopInvasion
+0x24088e0,0x240,GMSSquadGFH
+0x24088e0,0x250,GMSTipsGeneric
+0x24088e0,0x260,GMSAlert
+0x24088e0,0x650,ShopItemEquipped
+0x24088e0,0x660,ShopItemOwned
+0x24088e0,0x670,ShopItemAvailable
+0x24088e0,0x680,ShopItemLocked
+0x24088e0,0x690,ShopItemInsufficentFunds
+0x24088e0,0x6a0,ShopStatisticNeutral
+0x24088e0,0x6b0,ShopStatisticPositive
+0x24088e0,0x6c0,ShopStatisticNegative
+0x24088e0,0x6d0,ColorblindHostileHudIndicator
+0x24088e0,0x6e0,ColorblindOccludedHostileHudIndicator
+0x24088e0,0x6f0,ColorblindAmmoGageLow
+0x24088e0,0x700,ColorblindGrenadeIndicatorArrow
+0x24088e0,0x710,ColorblindLootingFull
+0x24088e0,0x720,ColorblindAcquiringTargetReticle
+0x24088e0,0x730,ColorblindUnavailableWheelSlot
+0x24088e0,0x740,ColorTransformIntelRegion
+0x24088e0,0x74c,ColorTransformIntelLocation
+0x24088e0,0x758,ColorTransformIntelCharacter
+0x24088e0,0x770,HighlightColorGFH
+0x24088e0,0x780,HighlightColorHostile
+0x24088e0,0x790,HighlightColorNeutral
+0x24088e0,0x7a0,BombIndicatorBackground
+0x24088e0,0x7b0,HostileAirstrikeIndicator
+0x24088e0,0x7c0,GfhNotAvailableText
+0x24088e0,0x7d0,PerksRequirementsText
+0x24088e0,0x7e0,CultBleedoutIndicator
+0x24088e0,0x7f0,GFHBleedoutIndicator
+0x24088e0,0x800,ResistantBleedoutIndicator
+0x24088e0,0x810,EnemyReviveIconAnimation
+0x24088e0,0x820,PartyReviveIconAnimation
+0x24088e0,0x830,LocalReviveIconAnimation
+0x24088e0,0x840,TeammatePVPReviveIconAnimation
+0x24088e0,0x850,EnemyPVPFPPReviveIconAnimation
+0x24088e0,0x860,FriendlyReviveIconAnimation
+0x24088e0,0x870,ProgressHalfCircle
+0x24088e0,0x880,TargetNotFocusedColorTransform
+0x24088e0,0x890,TargetAcquiredColorTransform
+0x24088e0,0x8a0,TargetAcquiringColorTransform
+0x24088e0,0x8b0,DisabledOptionColorTransform
+0x2409fe0,0xc0,SignificantRelativeDistancePercentage
+0x2409fe0,0xc4,uiPawnMarkerCompassPriority
+0x2409fe0,0xc8,uiDeadPawnMarkerCompassPriority
+0x2409fe0,0x64,iCompassMaxLocationMarkers
+0x2409fe0,0x68,iCompassMaxAlarmMarkers
+0x2409fe0,0x6c,iCompassMaxOutpostMarkers
+0x2409fe0,0x70,iCompassMaxCollectibleMarkers
+0x2409fe0,0x74,selDirectionMarkersTier
+0x2409fe0,0x78,selPawnMarkersTier
+0x2409fe0,0x7c,selLootablePawnMarkersTier
+0x2409fe0,0x80,selAnimalMarkersTier
+0x2409fe0,0x84,selLootableAnimalMarkersTier
+0x2409fe0,0x88,TierData
+0x2409fe0,0x98,fDelayDurationIn
+0x2409fe0,0x9c,fDelayDurationOut
+0x240b5a0,0x38,arkDefaultCharacterAnimatedMesh
+0x240b5a0,0x40,arkDefaultEmptyMaleCharacterAnimatedMesh
+0x240b5a0,0x48,arkDefaultEmptyFemaleCharacterAnimatedMesh
+0x240b5a0,0x50,arkDefaultLoot3dArchetypeID
+0x240b5a0,0xd0,FullCharacterSpawnPosition
+0x240b5a0,0xdc,CharacterSpawnPosition
+0x240b5a0,0xe8,SquadCharacterSpawnPositionOffsets
+0x240b5a0,0xf8,SquadCharacterSpawnRotationOffsets
+0x240b5a0,0x108,VehicleSpawnPosition
+0x240b5a0,0x114,WeaponSpawnPosition
+0x240b5a0,0x140,EntityRotationFactor
+0x240b5a0,0x144,fAvatarEntityMaxRotationSpeed
+0x240b5a0,0x148,fBlendTimeBetweenTransition
+0x240b5a0,0x150,EntityCameraTranslations
+0x240b5a0,0x160,AnimationPaths
+0x240b5a0,0x1c0,arkRefillArchetypeId
+0x240b5a0,0x1c8,Item3DModelInitialPosition
+0x240b5a0,0x1d4,Item3DModelInitialRotation
+0x240e1e0,0x820,RelationshipMinDistance
+0x240e1e0,0x824,ObjectiveNotTrackedFadeoutTime
+0x240e1e0,0x828,PlayerIndicatorMaxVisibilityDistance
+0x240e1e0,0x82c,RecruitableGFHMaxVisibilityDistance
+0x240e1e0,0x830,RecruitableGFHMaxVisibilityDistanceTagged
+0x240e1e0,0x834,PlayerIndicatorMinVisibilityDistance
+0x240e1e0,0x838,PlayerIndicatorFlyingMaxVisibilityDistance
+0x240e1e0,0x83c,fObjectiveShowDistanceHeightRatio
+0x240e1e0,0x840,fObjectiveShowDistanceWidthRatio
+0x240e1e0,0x844,fObjectiveHideDistanceTextAtMeters
+0x240e1e0,0x848,UseWaypointTransition
+0x240e1e0,0x84c,WaypointDistanceToTransition
+0x240e1e0,0x850,bIsOcclusionEnabled
+0x240e1e0,0x854,fOccludedAlpha
+0x240e1e0,0x858,fOcclusionDelay
+0x240e1e0,0x85c,fOcclusionQueryBoxSize
+0x240e1e0,0x860,fOcclusionVisibilityMaxPercent
+0x240e1e0,0x864,fOcclusionInertiaThreshold
+0x240e1e0,0x868,bIsScalingEnabled
+0x240e1e0,0x870,curveScalingCurve
+0x240fca0,0x5ac,fTimeOpenWorldUpdateBlock1
+0x240fca0,0x5b0,fTimeMultiplierOpenWorldUpdateBlock2
+0x240fca0,0x5b4,fTimeOpenWorldShowNewActivity
+0x240fca0,0x5b8,fTimePvPOpenWorldUpdateDuration
+0x240fca0,0x5bc,fTimePvPOpenWorldUpdateBlock1
+0x240fca0,0x4c0,fDemonMaskHintTutorialTimer
+0x240fca0,0x4c4,fPropagandaPosterHintTutorialTimer
+0x240fca0,0x4c8,fBowHintTutorialTimer
+0x240fca0,0x4cc,fStickyExplosiveHintTutorialTimer
+0x240fca0,0x4dc,fCraftingRecipeDescriptionTimer
+0x240fca0,0x4d0,fGfhHintTutorialTimer
+0x240fca0,0x4d4,fCoopMsgHintTutorialTimer
+0x240fca0,0x4d8,fGiveAmmoHintTutorialTimer
+0x240fca0,0x4e0,fHealthbarGainTierFeedbackTimer
+0x240fca0,0x5a8,fRegularToNarrativeTipRatio
+0x240fca0,0x4b0,NarrativeMissions
+0x240fca0,0x490,TipPools
+0x240fca0,0x728,bgProfiles
+0x240fca0,0x738,BordersAnimation
+0x240fca0,0x758,HighlightAnimation
+0x240fca0,0x5c0,fWarningTimeRatio
+0x240fca0,0x5c4,iWarningTimeMax
+0x240fca0,0x5c8,iBuzzerTimeValue
+0x240fca0,0x5cc,fAreaMessageMaxTime
+0x240fca0,0x5d0,CraftingHintDisplayNumber
+0x240fca0,0x5d4,SafeHouseFirstVisitHintDisplayNumber
+0x240fca0,0x768,iDelayBetweenSameAreaMessages
+0x240fca0,0x76c,iDelayForMissionStart
+0x240fca0,0x4a0,WeaponAttachmentsInfo
+0x240fca0,0x7a8,CraftingWheelProperties
+0x240fca0,0x7d0,WeaponWheelProperties
+0x240fca0,0x8d8,fWeaponWheelTouchDelay
+0x240fca0,0x8c8,Interactions
+0x240fca0,0x8dc,fDetectionMeterDelay
+0x240fca0,0x7f8,BowHintProperties
+0x240fca0,0x818,MineHintProperties
+0x240fca0,0x828,SafehouseHintProperties
+0x240fca0,0x838,AutocraftHintProperties
+0x240fca0,0x8b8,Counts
+0x240fca0,0x900,LootHudProperties
+0x240fca0,0x8e0,UnlockSyringeAbilities
+0x24164a0,0x130,uipanellayoutSecondaryShopLayout
+0x24164a0,0x140,uipanellayoutCommunityShopLayout
+0x24164a0,0x150,uipanellayoutGarageLayout
+0x24164a0,0x160,uipanellayoutHangarLayout
+0x24164a0,0x170,uipanellayoutBoatshedLayout
+0x24164a0,0x180,uipanellayoutHelipadShopLayout
+0x24164a0,0x1b0,AmmoRefillOrder
+0x24164a0,0x1c0,fBufferDelayBeforeDisplayingSpinner
+0x25b6150,0x93,bAllowsNoWeapon
+0x25b6150,0x0,itemfilterItemFilter
+0x25b6150,0x8d,bRequiresAbilityRevive
+0x25b6150,0x8e,bRequiresAbilityReviveAnimals
+0x25b6150,0x8f,bRequiresAbilityAutoRevive
+0x25b6150,0x90,bRequiresAbilityScavenger
+0x25b6150,0x91,bRequiresAbilityHerbalist
+0x25b6150,0x92,bOnlyForCompanions
+0x25b6150,0x94,bRequiresCanCheckCorpse
+0x25c01c0,0x13c,bMustBeReachable
+0x25c01c0,0x13d,SubContextualActionsAreDependencies
+0x25c01c0,0x13d,bSubContextualActionsAreDependencies
+0x2624d50,0x3c,selFlagVehicles
+0x2624d50,0x40,selFlagNavLinks
+0x262b680,0x50,selFlagShallowWater
+0x262b680,0x54,selFlagSoftObstacles
+0x262b680,0x58,selFlagHardObstacles
+0x262b680,0x5c,selFlagVehicles
+0x262b680,0x60,selFlagNavLinks
+0x262c4c0,0x43,DestAlignmentFact
+0x262c4c0,0x47,LastSegmentRequiredLength
+0x262c4c0,0x4b,StealthEnabled
+0x262c4c0,0x57,selPathingAllowWater
+0x262c4c0,0x5b,selPathingAllowNavLinks
+0x262c4c0,0x5f,selPathingAllowShallowWater
+0x262c4c0,0x63,selPathingAllowLadders
+0x262c4c0,0x67,selPathingAllowLedges
+0x262c4c0,0x6b,selPathingAllowZiplines
+0x262c4c0,0x6f,selPathingAllowDoors
+0x262c4c0,0x73,selPathingAllowSoftObstacles
+0x262c4c0,0x77,selPathingAllowHardObstacles
+0x262c4c0,0x7b,selPathingAllowVehicles
+0x262c4c0,0x24,PathingIgnoreAvoidanceArea
+0x262c4c0,0x7f,ReserveForLaterUse
+0x26c6ff0,0x53,ClipToleranceY
+0x26c6ff0,0x57,ClipToleranceZ
+0x26c6ff0,0x68,CheckForDynObstacleNearStart
+0x26c6ff0,0x6b,ScaleWithDist_DistMinIncFactor
+0x26c6ff0,0x6f,ScaleWithDist_DistMaxIncFactor
+0x26c6ff0,0x73,ScaleWithDist_AngleIncFactor
+0x26c8330,0x43,ValidationUseDestPosOnFailure
+0x26c9890,0x47,ResetLocomotionState
+0x26c9890,0x48,CodeDrivenRotationDampTimeMultiplierForSlowerTurn
+0x26cc610,0x40a,bCanMakeSelfVulnerable
+0x26cdad0,0x314c,fDamageMultiplyWhenInSquad
+0x26cdad0,0x3150,fPossibilityToTriggerPreyDodgeLeap
+0x26cdad0,0x3144,fDamagePercentage
+0x26cdad0,0x3148,fDamageByPercentageReducedFactorDueToPlayerLevel
+0x26cf4a0,0x3c,bPlayHurtSoundWhenKilling
+0x26d1820,0x40,TargetMoveFile
+0x26d2050,0x4f,bWaitEndOfAnimationForRagdoll
+0x26d2050,0x50,bIKGroundFollowEnabled
+0x26d2050,0x5b,bIsEnableGravityForPawn
+0x26d2050,0x44,bIsJumpDownAnimation
+0x26d2050,0x67,PredatorMoveFile
+0x26d2050,0x6f,PawnMoveFile
+0x26d2050,0x77,GroupName
+0x26d2050,0x7f,AnimalQteAreaCheck
+0x26d3eb0,0x4f,fSecondPhaseRightSafeDistance
+0x26d3eb0,0x53,fPossibility
+0x26d3eb0,0x57,fDamageLevel
+0x26d3eb0,0x5f,PredatorMoveFile
+0x26d3eb0,0x67,PreyMoveFile
+0x26d3eb0,0x73,sCatchingBoneName1
+0x26d3eb0,0x77,sCatchingBoneName2
+0x26d3eb0,0x7b,sCaughtBoneName
+0x26d3eb0,0x7f,AnimalQteAreaCheck
+0x26d4dd0,0x120,sndswgpSpeedSoundSwitchGroup
+0x26d4dd0,0x158,fIntimidationPhaseActionChanceReduceRate
+0x26d4dd0,0x15c,fCombatActionCooldownTime
+0x26d4dd0,0x160,fCombatActionInterruptedCooldownTime
+0x26d4dd0,0x164,iCombatActionOnSpotRoundIncrease
+0x26d4dd0,0x138,ResolutionActionSettings
+0x26d4dd0,0x148,ResolutionSyncAnimQTEPairSettings
+0x26d4dd0,0x170,AnimalSteeringConfig
+0x27614b0,0x4f,ResetLocomotionState
+0x27642a0,0x3f,outMaxAllowableDistanceFact
+0x27642a0,0x43,outMinHeightDiffFact
+0x27642a0,0x47,outMaxHeightDiffFact
+0x27642a0,0x5f,outShouldUseCollisionCheckFact
+0x27642a0,0x63,outQtePairIdFact
+0x27642a0,0x67,outQTEIndicatorFact
+0x2765410,0x53,outPredatorMoveFile
+0x2765410,0x57,outPreyMoveFile
+0x2765410,0x5b,outQtePairIdFact
+0x2765410,0x5f,outQteIndicatorFact
+0x2768750,0x57,ClipToleranceZ
+0x2768750,0x5b,CheckDestinationReachable
+0x2768750,0x5c,PreferTargetZ
+0x276e550,0x6f,HorizontalAttackDistanceOffset
+0x276e550,0x4b,outOnSpotAttackDamageFact
+0x276e550,0x4f,outSideAttackDamageFact
+0x276e550,0x53,outJumpAttackDamageFact
+0x276e550,0x57,outIsCollidedWithTargetFact
+0x276e550,0x5b,outCollidedBodyPartTypeFact
+0x276e550,0x5f,outBackKickDamageFact
+0x276f510,0x68,bChargeAttackHostileOnly
+0x276f510,0x69,bAllowChargeAttackSameSpecies
+0x276f510,0x6c,fChargeAttackOverShootDistance
+0x276f510,0x70,fChargeAttackCooldownTime
+0x276f510,0x74,fChargeAttackPredictTime
+0x276f510,0x78,bAllowChargeRunningDamage
+0x276f510,0x79,bImmuneToCollision
+0x276f510,0x80,OnSpotCommonData
+0x276f510,0x190,selPathFollowCauseDamageOnAgentSpeed
+0x276f510,0x270,fAreaAttackDistance
+0x27ec870,0x298,animalfleemodulatorFleeModulator
+0x27ec870,0x2a0,animalturnmodulatorTurnModulator
+0x27ec870,0x1e7,bOverrideArmy
+0x27ec870,0x1e8,selArmy
+0x27ec870,0x1ec,bModulateRelationships
+0x27ec870,0x1f0,RelationshipsModulator
+0x27ec870,0x2b8,fOverridenHealth
+0x27ec870,0x2a8,Regen
+0x27ec870,0x2bc,bApplySettings
+0x27ec870,0x2c0,Settings
+0x27ec870,0x1d1,bDisablePredatorQTE
+0x27ec870,0x308,bDespawnCandidateOverride
+0x27ec870,0x309,bGhostingCandidateOverride
+0x27ec870,0x310,entPriorityThreat
+0x27ec870,0x330,IsCagedAnimal
+0x27ec870,0x331,bEnableFuryMode
+0x27ec870,0x388,fLatencyTimeForSensorySystem
+0x27ec870,0x3b0,PreAssignedTargets
+0x28c9940,0x869,bGroundShakeAtFootsteps
+0x28c9940,0x710,FootstepsRumbleEvent
+0x28c9940,0x768,FootstepsRumbleEventAggresive
+0x28c9940,0x658,arkDistanceToPlayerIntensity
+0x28c9940,0x660,arkDistanceToPlayerIntensityAggressive
+0x28c9940,0x638,selAnimalAnimationSet
+0x28c9940,0x63c,selAnimalAnimationEatingStyle
+0x28c9940,0x640,selAnimalAnimationStanceType
+0x28c9940,0x644,selAnimalSpecies
+0x28c9940,0x82c,sName
+0x28c9940,0x830,locidNameId
+0x28c9940,0x648,selAnimalStance
+0x28c9940,0x2870,tmplPersonalityType
+0x28c9940,0x29b8,animalawarenessmodulatorCharmModulator
+0x28c9940,0x29c0,FuryModeData
+0x28c9940,0x29f8,animalundergroundmodulatorUndergroundModulator
+0x28c9940,0x29e8,animalagitationmodulatorAgitatedModulator
+0x28c9940,0x29f0,animalagitationmodulatorAgitatorModulator
+0x28c9940,0x918,AnimalSensorySystem
+0x28c9940,0x960,VisualSensorySystem
+0x28c9940,0x22c0,selDamageDirectorType
+0x28c9940,0x22b8,DamageDirector
+0x28c9940,0x2b68,selAlignWithTerrainMode
+0x28c9940,0x868,bIsRare
+0x28c9940,0x864,bDisablePredatorQTE
+0x28c9940,0x865,bEnablePredatorAvoidanceForFindRandomDestination
+0x28c9940,0x867,bAlwaysMarkedAsAggressive
+0x28c9940,0x8c8,bEnableSensorySystemForAllAgents
+0x28c9940,0x2c48,fGroundNormalAlignmentOffsetLengthFront
+0x28c9940,0x2c4c,fGroundNormalAlignmentOffsetLengthBack
+0x28c9940,0x83c,fHeadBoneLengthOffset
+0x28c9940,0x840,fTargetHeadHeightOffset
+0x28c9940,0x24bc,bNeedCorrection
+0x28c9940,0x24b0,fHeadBoneOrientationX
+0x28c9940,0x24b4,fHeadBoneOrientationY
+0x28c9940,0x24b8,fHeadBoneOrientationZ
+0x28c9940,0x24c0,selOrientationCorrectionOrder
+0x28c9940,0x24d0,bNeedCorrection
+0x28c9940,0x24c4,fHipsBoneOrientationX
+0x28c9940,0x24c8,fHipsBoneOrientationY
+0x28c9940,0x24cc,fHipsBoneOrientationZ
+0x28c9940,0x24d4,selOrientationCorrectionOrder
+0x28c9940,0x60c,fMinimumTokenDistance
+0x28c9940,0x555,bLimitSpeedAroundTarget
+0x28c9940,0x558,bNavigateOnShallowWater
+0x28c9940,0x614,fPathFindHeightTolerance
+0x28c9940,0x3da,bCanPlantAndTurn
+0x28c9940,0x4f14,fSmoothTargetFaceAngleChangeSpeedInDegrees
+0x28c9940,0x4f1c,fSmoothTargetFaceAngleEaseEffectDuration
+0x28c9940,0x3dc,fTriggerDistance
+0x28c9940,0x3e0,fTriggerDistanceForSliding
+0x28c9940,0x3e4,fTriggerToleranceForSliding
+0x28c9940,0x3e8,fRequriedSegmentLengthForSliding
+0x28c9940,0x3ec,fTriggerAngle
+0x28c9940,0x3f0,bCanRestrictSpeedForSlope
+0x28c9940,0x3f4,selTriggerSpeed
+0x28c9940,0x3f8,fTriggerAngle
+0x28c9940,0x3fc,fTriggerSideAngle
+0x28c9940,0x400,bCanRestrictSpeedForTurns
+0x28c9940,0x404,selTriggerSpeed
+0x28c9940,0x408,fTriggerAngle
+0x28c9940,0x40c,fDecelerationMargin
+0x28c9940,0x410,bCanRestrictSpeedForSteering
+0x28c9940,0x414,selTriggerSpeed
+0x28c9940,0x418,bEnableDynamicStanceInGroundLocomotion
+0x28c9940,0x41c,fDynamicStanceSwitchTurningAngleThreshold
+0x28c9940,0x420,fDynamicStanceSwitchAttackDirectionThreshold
+0x28c9940,0x3d9,bResponseOverAnimation
+0x28c9940,0x618,fSwimVerticalAdjustSpeed
+0x28c9940,0x61c,fOverrideGroundNormalSmoothFactor
+0x28c9940,0x4e60,psUndergroundParticleRes
+0x28c9940,0x4e68,sndStartUndergroundMovingSoundID
+0x28c9940,0x4e6c,sndStopUndergroundMovingSoundID
+0x28c9940,0x4e70,sndtpUndergroundMovingSoundType
+0x28c9940,0x5ec,bCanScout
+0x28c9940,0x556,bCutNavmeshWhenDead
+0x28c9940,0x84c,fDrowningTime
+0x28c9940,0x2f20,iCanPlaySoundNum
+0x28c9940,0x2f24,iCanPlaySoundSpeciesAgentNum
+0x28c9940,0x2f28,iCanPlaySoundAllAgentNum
+0x28c9940,0x2f2c,fCanPlaySoundDistance
+0x28c9940,0x2f44,sndtpMeleeHitSoundTypeDefault
+0x28c9940,0x2f40,sndMeleeHitSoundIDDefault
+0x28c9940,0x2f54,sndtpMeleeHitSoundTypePaw
+0x28c9940,0x2f50,sndMeleeHitSoundIDPaw
+0x28c9940,0x2f4c,sndtpMeleeHitSoundTypeBite
+0x28c9940,0x2f48,sndMeleeHitSoundIDBite
+0x28c9940,0x2f64,hidsndtpMeleeHitSoundTypePawThirdPerson
+0x28c9940,0x2f60,hidsndMeleeHitSoundIDPawThirdPerson
+0x28c9940,0x2f5c,hidsndtpMeleeHitSoundTypeBiteThirdPerson
+0x28c9940,0x2f58,hidsndMeleeHitSoundIDBiteThirdPerson
+0x28c9940,0x2f74,fBleedingCriticalHealth
+0x28c9940,0x2f78,fTimeIntervalMax
+0x28c9940,0x2f7c,fTimeIntervalMin
+0x28c9940,0x2f80,fTimeIntervalMax
+0x28c9940,0x2f84,fTimeIntervalMin
+0x28c9940,0x2f88,fTimeIntervalMax
+0x28c9940,0x2f8c,fTimeIntervalMin
+0x28c9940,0x2f30,StimHurtSoundDelays
+0x28c9940,0x2f90,sndFreezeBarkSoundStart
+0x28c9940,0x2f94,sndFreezeBarkSoundStop
+0x28c9940,0x2f98,sndtpFreezeBarkSoundType
+0x28c9940,0x2c68,AgentRelationships
+0x28c9940,0x2f70,fBloodSplashImpactScale
+0x28c9940,0x2f68,matimpBloodSplashImpactFx
+0x28c9940,0x7d0,RagdollHitStimTypeDefault
+0x28c9940,0x7e0,RagdollHitLocMapping
+0x28c9940,0x7f0,StimTypeMultipliers
+0x28c9940,0x398,AnimalState
+0x28c9940,0x2558,entInitialContextualStrategy
+0x28c9940,0x2578,entStartupContextualAction
+0x28c9940,0x2c60,bNeedSquadLeader
+0x28c9940,0x2c61,bIsSquadLeader
+0x28c9940,0x8e0,MouthOffsetInfo
+0x28c9940,0x269c,fInteractRestrictedLength
+0x28c9940,0x26a0,fStopOffsetForEatPlant
+0x28c9940,0x26a4,fPitchCorrectionUpperBound
+0x28c9940,0x26a8,fPitchCorrectionLowerBound
+0x28c9940,0x26b0,fDistanceOffsetByPitchUpperBound
+0x28c9940,0x26ac,fDistanceOffsetByPitchLowerBound
+0x28c9940,0x26b4,fSafeMouthClippingLength
+0x28c9940,0x2ef5,bCanSendFearStimInCombat
+0x28c9940,0x2a60,CorpseManager
+0x28c9940,0x2b48,sCarryCarcassAttachBoneName1
+0x28c9940,0x2b4c,sCarryCarcassAttachBoneName2
+0x28c9940,0x2a58,selDeathRagdollCollisionType
+0x28c9940,0x2a5c,fDeathRagdollCollisionDelayTime
+0x28c9940,0x26bc,fInteractLengthOffset
+0x28c9940,0x860,fThreatenBehaviorTimeInterval
+0x28c9940,0x30d0,StompBehavior
+0x28c9940,0x30e0,fRumbleMultiply
+0x28c9940,0x3100,fRange
+0x28c9940,0x30e8,arkIntensityCurveBasedOnDistance
+0x28c9940,0x610,selStrengthCategory
+0x28c9940,0x8f0,sBoneOfKnockingDownAnimal
+0x28c9940,0x8f8,KnockDownStimTypeFilters
+0x28c9940,0x4eb8,arkForceFieldArchetypeId
+0x28c9940,0x8da,bIsPureAnimationDeath
+0x28dfab0,0x8,selTemperType
+0x28dfab0,0x24,selDangerLevel
+0x28dfab0,0x30,nMaxAttackerOnAnimal
+0x28dfab0,0xd,bIsDefensive
+0x28dfab0,0x4724,bCanBeTargetedByCompanion
+0x28dfab0,0x4725,bCanActiveTargetCompanion
+0x28dfab0,0x4726,bCanBeTargetedByCompanionOrder
+0x28dfab0,0x80,selDetectedCompanionThreatThreshold
+0x28dfab0,0xe,bCanDefensiveTaunt
+0x28dfab0,0x10,iDefensiveTauntCounter
+0x28dfab0,0x698,fIsThreatForDefensiveRandomProbability
+0x28dfab0,0xc,bCanSelfDefend
+0x28dfab0,0x14,bCanBeMounted
+0x28dfab0,0x15,bCanAttackTargetInVehicle
+0x28dfab0,0x16,bEnterUnreachableWhenTargetInVehicleCannotBeAttacked
+0x28dfab0,0x17,bNegativeDefender
+0x28dfab0,0x18,bBypassNegativeDefenderCheckWhenComputeThreat
+0x28dfab0,0x584,bIsDominant
+0x28dfab0,0x585,bIsPotentialThreat
+0x28dfab0,0x586,bTriggersNoBackoff
+0x28dfab0,0x19,bIsTrap
+0x28dfab0,0x1a,bIsNonPreyPeacefulAnimal
+0x28dfab0,0x1b,bCanBeDamagedByFriendlyFire
+0x28dfab0,0x1c,selSlowStartStopMovingSpeed
+0x28dfab0,0x20,bIgnoreThreatRatingReachablePrecedence
+0x28dfab0,0x21,bIgnoreActionPointTemperFilter
+0x28dfab0,0x22,bSenseRiddenAnimalInsteadOfRider
+0x28dfab0,0x28,bInvestigateBehaviorEnabled
+0x28dfab0,0x29,bAllowForceSTP
+0x28dfab0,0x2a,bIgnoreImpaired
+0x28dfab0,0x2c,sSTPExclusionGroup
+0x28dfab0,0x4688,fMinFallToDeathDistance
+0x28dfab0,0x468c,fMinStartFallingDistance
+0x28dfab0,0xa8,bCanFly
+0x28dfab0,0xac,fIdleSubStateUpdateTimer
+0x28dfab0,0xb0,fMinIdleFlyingHeight
+0x28dfab0,0xb4,fMaxIdleFlyingHeight
+0x28dfab0,0xb8,fMinIdleFlyingRadius
+0x28dfab0,0xbc,fMaxIdleFlyingRadius
+0x28dfab0,0xc0,fGroundLandingTolerance
+0x28dfab0,0xc4,fGroundLandingSpeed
+0x28dfab0,0xc8,fWaterLandingTolerance
+0x28dfab0,0xcc,fWaterLandingSpeed
+0x28dfab0,0xd0,fTakeOffInIdleProbability
+0x28dfab0,0xd4,fAirfieldClearanceHeight
+0x28dfab0,0xd8,bIsAllowedToFlyInsideAirfield
+0x28dfab0,0xd9,bHasTakeOffTrajectoryCurve
+0x28dfab0,0xdc,fTakeOffAcceleration
+0x28dfab0,0xe0,fTakeOffDirectionAngle
+0x28dfab0,0x128,fTakeOffRandomModifierMin
+0x28dfab0,0x12c,fTakeOffRandomModifierMax
+0x28dfab0,0xe8,curveTakeOffTrajectoryCurve
+0x28dfab0,0x108,curveTakeOffAnimationBlendCurve
+0x28dfab0,0x130,fCommitToTargetDistance
+0x28dfab0,0x134,fTargetLostDistance
+0x28dfab0,0x138,fKamikazeAttackDistance
+0x28dfab0,0x13c,fKamikazeAttackCauseDamageDistance
+0x28dfab0,0x140,fMinAttackPlayerFlyingHeight
+0x28dfab0,0x144,fMaxAttackPlayerFlyingHeight
+0x28dfab0,0x148,fAttackPlayerFlyingHeightTolerance
+0x28dfab0,0x14c,fMinAttackPlayerFlyingRadius
+0x28dfab0,0x150,fMaxAttackPlayerFlyingRadius
+0x28dfab0,0x154,fAttackPlayerFlyingRadiusTolerance
+0x28dfab0,0x158,fMinAttackPlayerFlyingDuration
+0x28dfab0,0x15c,fMaxAttackPlayerFlyingDuration
+0x28dfab0,0x160,fFlyingCombatTargetPositionDeviationThreshold
+0x28dfab0,0x164,fFlyingCombatDivingConeAngle
+0x28dfab0,0x168,fFlyingCombatApproachHeight
+0x28dfab0,0x16c,fFlyingCombatApproachDistance
+0x28dfab0,0x170,fFlyingCombatApproachDeceleration
+0x28dfab0,0x174,FlyingCombatApproachRotationRate
+0x28dfab0,0x180,fFlyingCombatApproachTargetSpeedOffset
+0x28dfab0,0x184,fFlyingCombatApproachTargetHeightRatio
+0x28dfab0,0x188,fFlyingCombatWithdrawDistance
+0x28dfab0,0x18c,fFlyingCombatQTEInitiateMinDistance
+0x28dfab0,0x190,fFlyingCombatQTEInitiateMaxDistance
+0x28dfab0,0x194,fFlyingCombatCommitToTargetDuration
+0x28dfab0,0x198,FlyingCombatWaves
+0x28dfab0,0x558,fTauntTime
+0x28dfab0,0x55c,fWoundedFleeHealthPercentage
+0x28dfab0,0x560,fHealthLostPercentage
+0x28dfab0,0x564,fPierceDamageValue
+0x28dfab0,0x568,fDistanceToPlayerInTaunt
+0x28dfab0,0x56c,fHealthLostThresholdInTaunt
+0x28dfab0,0x570,fTauntBeforeAttackDistanceToTarget
+0x28dfab0,0x588,iMaxTargetNumber
+0x28dfab0,0x750,arkSquadArchetypeId
+0x28dfab0,0x758,iSquadMinMemberCount
+0x28dfab0,0x75c,iSquadMaxMemberCount
+0x28dfab0,0x760,fSquadCollectDistance
+0x28dfab0,0x764,fSquadMinDelayBetweenAttacks
+0x28dfab0,0x768,fSquadMaxDelayBetweenAttacks
+0x28dfab0,0x46c6,bCircleAboveCorpseEnabled
+0x28dfab0,0x46c8,fSearchCircleAboveCorpseSTPTimer
+0x28dfab0,0x46cc,fSearchCircleAboveCorpseSTPRadius
+0x28dfab0,0x46e0,fSquadMinCircleAboveCorpseHeight
+0x28dfab0,0x46e4,fSquadCircleAboveCorpseLayerDistance
+0x28dfab0,0x46d0,fMinCircleAboveCorpseRadius
+0x28dfab0,0x46d4,fMaxCircleAboveCorpseRadius
+0x28dfab0,0x46d8,fMinCircleAboveCorpseDuration
+0x28dfab0,0x46dc,fMaxCircleAboveCorpseDuration
+0x28dfab0,0x4340,selInsanityReaction
+0x28dfab0,0x4344,fInsaneBehaviorDuration
+0x28dfab0,0x4348,fRamAttackWhileFleeingDetectionRadius
+0x28dfab0,0x434c,fRamAttackWhileFleeingDetectionAngle
+0x28dfab0,0x4350,fRamAttackWhileFleeingSameTargetCooldown
+0x28dfab0,0x41c0,fPlayerThreatDistanceFromBait
+0x28dfab0,0x41c4,fMinDistanceToBait
+0x28dfab0,0x41c8,fMinMoveAwayFromBaitDist
+0x28dfab0,0x41cc,fMaxMoveAwayFromBaitDist
+0x28dfab0,0x34,bIgnorePawnsDetectionWhileIdle
+0x28dfab0,0x38,fConeDetectionAngle
+0x28dfab0,0x3c,fConeDetectionVerticalAngle
+0x28dfab0,0x40,bConeFollowingLookAt
+0x28dfab0,0x48,fThreatPosSmellDetectionRadiusOutOfCone
+0x28dfab0,0x4c,fThreatStealthPosSmellDetectionRadiusOutOfCone
+0x28dfab0,0x44,fThreatPosImmediateDetectionRadiusOutOfCone
+0x28dfab0,0x4700,fThreatPosSmellDetectionRadius
+0x28dfab0,0x4704,fThreatStealthPosSmellDetectionRadius
+0x28dfab0,0x50,fThreatCharmedPosSmellDetectionRadius
+0x28dfab0,0x4708,fThreatPosImmediateDetectionRadius
+0x28dfab0,0x4710,fMovingVehicleMaxDetectionRadius
+0x28dfab0,0x470c,fThreatLoseInterestDetectionRadius
+0x28dfab0,0x4720,fDefensiveExitCombatRadiusFact
+0x28dfab0,0x64,fAwareToActiveTransitionTime
+0x28dfab0,0x68,fAwareToActiveTransitionTimeForVehicle
+0x28dfab0,0x6c,fAwareCooldownTime
+0x28dfab0,0x7c,bPeacefulWalkAway
+0x28dfab0,0x60,fMaxHeightDetectionDistance
+0x28dfab0,0x695,bSenseOtherAnimals
+0x28dfab0,0x696,bCanBeSensedByAnimals
+0x28dfab0,0x6a1,bIgnoreAnimalsInCage
+0x28dfab0,0x697,bCanTargetTheSameSpecies
+0x28dfab0,0x69c,bCanBeAttackedByFlyingPredators
+0x28dfab0,0x69d,bCanBeAttackedByFlyingPredatorsWhileMoving
+0x28dfab0,0x69e,bIgnoreFearStim
+0x28dfab0,0x69f,bIgnoreFireInCombat
+0x28dfab0,0x6a0,bIgnoreGFHWithRangerWhisperAbility
+0x28dfab0,0x4440,fBulletImpactDetectionRadius
+0x28dfab0,0x70,bShouldLookAtRockDuringAlert
+0x28dfab0,0x74,fNPCDetectionStealthMultiplier
+0x28dfab0,0x78,fDetectRiddenAnimalPhysicsCollisionSpeed
+0x28dfab0,0x54,fAwarenessMultiplierToPlayer
+0x28dfab0,0x58,fAwarenessMultiplierToNPC
+0x28dfab0,0x6a2,bRunFromUnreachableTarget
+0x28dfab0,0x6a3,bAvoidVehicle
+0x28dfab0,0x5c,bToActiveOnceTargetDetected
+0x28dfab0,0x5d,bIgnoreFearFromThreateningSound
+0x28dfab0,0x5e,bIgnoreFearFromHurt
+0x28dfab0,0x3cd0,selCanBeAttackedByFlyingGadget
+0x28dfab0,0x84,fMaxInterestingSoundDistance
+0x28dfab0,0x88,fMaxThreateningSoundDistance
+0x28dfab0,0x8c,fMaxExplosionSoundDistance
+0x28dfab0,0x90,fFearEventExpiredTime
+0x28dfab0,0x94,fCoolDownTimeAfterFlee
+0x28dfab0,0x98,bIgnoreInterestingSoundOfBait
+0x28dfab0,0x99,bIgnorePlayerFootStep
+0x28dfab0,0x9a,bHasFriendlyFireReaction
+0x28dfab0,0x9c,fWanderingProbability
+0x28dfab0,0xa0,fWanderingMinRadius
+0x28dfab0,0xa4,fWanderingMaxRadius
+0x28dfab0,0x1a8,fMinIdleSoundPlayDelay
+0x28dfab0,0x1ac,fMaxIdleSoundPlayDelay
+0x28dfab0,0x1c4,bCanCarryCarcass
+0x28dfab0,0x1b0,bCanPlayIdleBreaker
+0x28dfab0,0x1c5,bSwimToLandWhenIdle
+0x28dfab0,0x1b4,fMinIdleBreakerFirstDelay
+0x28dfab0,0x1b8,fMaxIdleBreakerFirstDelay
+0x28dfab0,0x1bc,fMinIdleBreakerInterval
+0x28dfab0,0x1c0,fMaxIdleBreakerInterval
+0x28dfab0,0x58c,fIgnoreFearHealthThreshold
+0x28dfab0,0x590,FearStimDetailToIgnore
+0x28dfab0,0x1c8,fRunAnnoyedMinRadius
+0x28dfab0,0x1cc,fRunAnnoyedMaxRadius
+0x28dfab0,0x1f0,fRunAnnoyedTime
+0x28dfab0,0x1f4,fFleeCooldownTime
+0x28dfab0,0x1d0,bJogAwayWhenHearThreateningSound
+0x28dfab0,0x1d4,fDistanceToThreateningSoundPos
+0x28dfab0,0x1d8,bJogAwayInAlertOnInterestingSound
+0x28dfab0,0x1dc,fAwareToActiveTransitionTimeOnInterestingSound
+0x28dfab0,0x1e4,fRunScaredMinRadius
+0x28dfab0,0x1e8,fRunScaredMaxRadius
+0x28dfab0,0x1ec,fStopFleeWithDistanceAndTimerCheck
+0x28dfab0,0x1ed,bFleeFromThreatInVehicle
+0x28dfab0,0x1f8,fDistanceFromDamageInstigatorToFlee
+0x28dfab0,0x1fc,bPredatorFleeEnabled
+0x28dfab0,0x41d0,SprintSpeedFleeRange
+0x28dfab0,0x41ec,JogSpeedFleeRange
+0x28dfab0,0x41f4,bPlayHurtReactionBeforeFlee
+0x28dfab0,0x1ee,bIgnoreThreateningSoundInFlee
+0x28dfab0,0x1ef,bIgnoreDistanceToTargetInFlee
+0x28dfab0,0x1fd,bFleeFromRidingThreatWhenInCombat
+0x28dfab0,0x1fe,bReplaceJogSpeedWithSprintWhenAvoidingThreat
+0x28dfab0,0x1ff,bFleeFromBackHurt
+0x28dfab0,0x200,bRammingFleeWhenHurt
+0x28dfab0,0x201,bUseAdvancedFindDestination
+0x28dfab0,0x204,fFleeInPrimaryDirectionDuration
+0x28dfab0,0x208,fFleeFromSoundNotThreatRadius
+0x28dfab0,0x20c,bCanModulateFleeInTallGrass
+0x28dfab0,0x20d,bDisbandSquadInTallGrass
+0x28dfab0,0x210,fFleeReductionDistanceRatioMin
+0x28dfab0,0x214,fFleeReductionDistanceRatioMax
+0x28dfab0,0x218,fFleeReductionTimeMin
+0x28dfab0,0x21c,fFleeReductionTimeMax
+0x28dfab0,0x220,FleeSetting
+0x28dfab0,0x41f5,bCanRamFlee
+0x28dfab0,0x41f8,fConeRange
+0x28dfab0,0x41fc,fConeAngle
+0x28dfab0,0x4200,fConeZTolerance
+0x28dfab0,0x4204,fFleeDistancePerUpdate
+0x28dfab0,0x4208,fMaxSteerAnglePerUpdate
+0x28dfab0,0x420c,fSteerToTargetRadius
+0x28dfab0,0x4210,fSteerToTargetAngle
+0x28dfab0,0x4214,fMaxDivergeDistFromPath
+0x28dfab0,0x4218,fScoreTargetIsNPC
+0x28dfab0,0x4220,fScoreTargetTagModifiers
+0x28dfab0,0x4230,fScoreDistanceMultiplier
+0x28dfab0,0x4234,bAimTargetInFlee
+0x28dfab0,0x4238,AimTargetSetting
+0x28dfab0,0x230,bFriendlyEnabled
+0x28dfab0,0x234,fFriendlyFollowMovingTargetTime
+0x28dfab0,0x238,fFriendlyCloseToTargetDistance
+0x28dfab0,0x23c,fFriendlyDuration
+0x28dfab0,0x240,fFriendlyCooldown
+0x28dfab0,0x244,selPanicType
+0x28dfab0,0x248,fPanicStuckInCornerDuration
+0x28dfab0,0x24c,fPanicFaceTargetAngle
+0x28dfab0,0x250,fPanicRoarCooldown
+0x28dfab0,0x254,fPanicQuitTime
+0x28dfab0,0x258,fPanicSwitchTargetTime
+0x28dfab0,0x25c,fPanicCooldown
+0x28dfab0,0x4730,fStayInPanicRoarMaxTime
+0x28dfab0,0x260,bCanEnterFuryMode
+0x28dfab0,0x264,fGunFireSoundTriggerDistanceByPlayer
+0x28dfab0,0x268,fGunFireSoundTriggerDistanceByNpc
+0x28dfab0,0x26c,fBulletImpactSoundTriggerDistanceByPlayer
+0x28dfab0,0x270,fBulletImpactSoundTriggerDistanceByNpc
+0x28dfab0,0x274,fExplosionStimTriggerDistance
+0x28dfab0,0x278,fFuryModeDuration
+0x28dfab0,0x27c,fStayInFuryModeIfActive
+0x28dfab0,0x27d,fClearThreatsFromMemoryWhenFuryModeEnd
+0x28dfab0,0x27e,bCanFuryModeBeTriggeredByNPC
+0x28dfab0,0x280,fFuryModeBroadcastRadius
+0x28dfab0,0x284,fAnnoyedToFuryModeTimer
+0x28dfab0,0x288,bCanDeflateTail
+0x28dfab0,0x289,bCanReceiveFrenzyStim
+0x28dfab0,0x28a,bCanBeAgitated
+0x28dfab0,0x28b,bHasAgitatorReaction
+0x28dfab0,0x28c,bUseAvailableBushCover
+0x28dfab0,0x290,fFindVegetationToHideProbability
+0x28dfab0,0x294,fFindVegetationToHideRadius
+0x28dfab0,0x298,fFindVegetationToHideHeight
+0x28dfab0,0x29c,fCheckInsideVegetationTolerance
+0x28dfab0,0x2a0,selFindVegetationMoveSpeedWhenOutside
+0x28dfab0,0x2a4,bExtinguishFire
+0x28dfab0,0x2a8,fStartingRollDistance
+0x28dfab0,0x2ac,fRollDistance
+0x28dfab0,0x2b0,iExtinguishFireTimes
+0x28dfab0,0x2b4,selMarchSpeed
+0x28dfab0,0x2b8,fMaxMarchDuration
+0x28dfab0,0x2bc,bIgnoreSpecifiedAnimalCollisionDamage
+0x28dfab0,0x2c0,AnimalSet
+0x28dfab0,0x2d0,fAlertMinBackPedalDistance
+0x28dfab0,0x2d4,fAlertMaxBackPedalDistance
+0x28dfab0,0x2d8,fActiveMinBackPedalDistance
+0x28dfab0,0x2dc,fActiveMaxBackPedalDistance
+0x28dfab0,0x2e0,fAwareMinLookAtTargetTime
+0x28dfab0,0x2e4,fAwareMaxLookAtTargetTime
+0x28dfab0,0x2e8,fDashWardOffReservedDistance
+0x28dfab0,0x2ec,iWardOffTowardPlayerMinCount
+0x28dfab0,0x2f0,iWardOffTowardPlayerMaxCount
+0x28dfab0,0x2f4,iminAttackCountBeforeBackPedal
+0x28dfab0,0x2f8,imaxAttackCountBeforeBackPedal
+0x28dfab0,0x2fc,fTimeForGivingUpChasing
+0x28dfab0,0x73d,bTrackPreyInStealth
+0x28dfab0,0x740,fStealthTrackingReactionRadius
+0x28dfab0,0x744,bJogWhenStealthTargetIsFar
+0x28dfab0,0x748,selStrategyOnSeenByStealthTarget
+0x28dfab0,0x300,fTrailPointSamplingInterval
+0x28dfab0,0x304,fTrailPointLifetime
+0x28dfab0,0x308,fTrailPointMinDistance
+0x28dfab0,0x320,bFavorVegetation
+0x28dfab0,0x324,fTriggerDistanceToTarget
+0x28dfab0,0x32c,fSearchRadius
+0x28dfab0,0x328,fSearchAngle
+0x28dfab0,0x330,fVegetationHeight
+0x28dfab0,0x334,selOverriddenSpeedInVegetation
+0x28dfab0,0x338,bPlayAlertAnimation
+0x28dfab0,0x339,bShouldSkipThreateningAnimation
+0x28dfab0,0x340,fThreateningFacingAngleTolerance
+0x28dfab0,0x344,bSpawnCorpseSTP
+0x28dfab0,0x345,bSpawnCorpseMournSTP
+0x28dfab0,0x346,bSpawnCarryCarcassSTP
+0x28dfab0,0x30c,TargetTrackerInfos
+0x28dfab0,0x3a40,AnimalMeleeAttackNGData
+0x28dfab0,0x820,AnimalAttacksData
+0x28dfab0,0x3978,bCanDoRangeAttack
+0x28dfab0,0x3979,bCanUseBurstRangeAttack
+0x28dfab0,0x397c,fChargeDurationToFullBurstRangeAttack
+0x28dfab0,0x3980,bRangeAttackUseSplitShoot
+0x28dfab0,0x3984,selRangeAttackType
+0x28dfab0,0x39f4,fMinRangeAttackDistance
+0x28dfab0,0x39f8,fDesiredRangeAttackDistance
+0x28dfab0,0x39fc,fProjectileLaunchVelocity
+0x28dfab0,0x3a14,fRangeAttackInterval
+0x28dfab0,0x3a18,fRangeAttackIntervalRandomAddValue
+0x28dfab0,0x3a1c,MuzzleBoneName
+0x28dfab0,0x3a20,fProjectileRadius
+0x28dfab0,0x3a00,bProjectileIgnoreGravity
+0x28dfab0,0x3a01,bProjectileIgnoreTerrainForProjectileClearanceTest
+0x28dfab0,0x3a02,bProjectileIgnoreLineOfSightForProjectileClearanceTest
+0x28dfab0,0x3a04,vecProjectileClearanceTestOffset
+0x28dfab0,0x39f0,PreSpawnedProjectileCount
+0x28dfab0,0x39ec,bSingleShot
+0x28dfab0,0x4030,bUndergroundDodge
+0x28dfab0,0x3a24,fKeepTrackingTargetTimeBeforeRangeAttack
+0x28dfab0,0x39cc,bPreferRangeAttack
+0x28dfab0,0x39d4,fMeleeAttackTriggerDistance
+0x28dfab0,0x39d0,fMeleeAttackCooldown
+0x28dfab0,0x39d8,fMaxRangeAttackDistance
+0x28dfab0,0x39dc,bMoveAndShoot
+0x28dfab0,0x39e0,fRepositionRatio
+0x28dfab0,0x39e4,fRepositionFailToIdleTime
+0x28dfab0,0x39e8,fRangeAttackCooldown
+0x28dfab0,0x3988,SpraySpecificSetting
+0x28dfab0,0x39c8,ShootSpecificSetting
+0x28dfab0,0x3a28,bCanEngageTargetForAmbush
+0x28dfab0,0x3a2c,fEngageAmbushTargetMinDistance
+0x28dfab0,0x3a30,bCanDoDetonateAttack
+0x28dfab0,0x469d,bHasHazardousThreatReaction
+0x28dfab0,0x46a0,fHazardousThreatAvoidRadius
+0x28dfab0,0x46a4,fHazardousThreatExplosiveMinRadius
+0x28dfab0,0x46a8,fHazardousThreatExplosiveRangeMultiplier
+0x28dfab0,0x46ac,fHazardousThreatDelay
+0x28dfab0,0x3a31,bCanReceiveTakeDownFromPlayer
+0x28dfab0,0x3a34,fCylinderRadius
+0x28dfab0,0x3a38,fCylinderHeight
+0x28dfab0,0x3a3c,BoneName
+0x28dfab0,0x4424,bCanRally
+0x28dfab0,0x4425,bCanOnlyRallySameKind
+0x28dfab0,0x4426,bCanBeRalliedAutomatically
+0x28dfab0,0x4427,bForceRallyToPosition
+0x28dfab0,0x4428,bCanRallyWhenSwimming
+0x28dfab0,0x4429,bManualRallyPriorOverCombat
+0x28dfab0,0x442c,fStoppingMinDistanceToRallyCaller
+0x28dfab0,0x4430,fStoppingMaxDistanceToRallyCaller
+0x28dfab0,0x4434,bIgnorePlayerHurtInRallyCall
+0x28dfab0,0x4438,fAnimalRallyRange
+0x28dfab0,0x443c,bSigmaULC030RallyHacking
+0x28dfab0,0x5b0,fAdditiveHurtAnimCooldownTime
+0x28dfab0,0x5b4,bEnableAdditiveHurtDuringAttack
+0x28dfab0,0x4718,fWoundedHealthThreshold
+0x28dfab0,0x540,fKillAnimalCoolDownTime
+0x28dfab0,0x544,fUnreachableCooldownTime
+0x28dfab0,0x548,fUnreachableRoarTime
+0x28dfab0,0x54c,fUnreachableRoarTimeRandomAdditional
+0x28dfab0,0x550,fUnreachableStompDistance
+0x28dfab0,0x554,fUnreachableStompDamage
+0x28dfab0,0x57c,fHurtExpiredTimer
+0x28dfab0,0x580,fThreatExpiredTimer
+0x28dfab0,0x594,fPredatorVsPreyFailPossibility
+0x28dfab0,0x598,bPreyCanJumpWhenAttackedByPredator
+0x28dfab0,0x59c,fPreyDodgeCooldown
+0x28dfab0,0x5a0,iPredatorRank
+0x28dfab0,0x5a4,fDifferentRankPredatorDetectionRadius
+0x28dfab0,0x5a8,bIgnoreDifferentRankBehavior
+0x28dfab0,0x5a9,bCanCloseAttackPawnInShallowWater
+0x28dfab0,0x5aa,bCanPredatorBeJumpAttackedByAnimal
+0x28dfab0,0x5ab,bCanStopAndTurnForInfinitelyRunInCircle
+0x28dfab0,0x5ac,bCanCauseAnimalCrushStimByJumpAttack
+0x28dfab0,0x5ad,bCanStealthAttack
+0x28dfab0,0x5ae,bUseThreatBoneDefinitions
+0x28dfab0,0x5c0,bFleeWhenNotInSquad
+0x28dfab0,0x5b5,bEngageWhenThreatIsRunningTowardsMe
+0x28dfab0,0x5c4,fStareFleeDistance
+0x28dfab0,0x5c8,fFollowTargetDistance
+0x28dfab0,0x5cc,fExitStareDistance
+0x28dfab0,0x5d0,fStareDuration
+0x28dfab0,0x5d4,fStareDurationWhenNotBeingLookedAt
+0x28dfab0,0x5d8,bUseRandomEngagementBehavior
+0x28dfab0,0x5dc,fRandomAttackProbabilty
+0x28dfab0,0x5e4,fRandomTauntProbabilty
+0x28dfab0,0x5e0,fRandomFleeProbabilty
+0x28dfab0,0x5e8,fFleeRadiusOffsetWhenTaunting
+0x28dfab0,0x5ec,fEngageRadiusOffsetWhenTaunting
+0x28dfab0,0x5f0,fTauntTimeWhenNotBeingLookedAt
+0x28dfab0,0x5f4,fTauntTimeWhenBeingLookedAt
+0x28dfab0,0x5f8,fStareTimeAfterTaunt
+0x28dfab0,0x5fc,fMinimumTauntTime
+0x28dfab0,0x600,fJogAwayDistanceMin
+0x28dfab0,0x604,fJogAwayDistanceMax
+0x28dfab0,0x608,bBroadcastFearStimInCombat
+0x28dfab0,0x609,bBroadcastFearStimInAnimalCombat
+0x28dfab0,0x60c,fFearStimBroadcastCooldown
+0x28dfab0,0x610,fFearStimBroadcastRadius
+0x28dfab0,0x484,fMinAttackDamage
+0x28dfab0,0x488,fMaxAttackDamage
+0x28dfab0,0x478,fOnSpotAttackDamageFactor
+0x28dfab0,0x47c,fSideAttackDamageFactor
+0x28dfab0,0x480,fJumpAttackDamageFactor
+0x28dfab0,0x48c,fSquadAttackDamageFactor
+0x28dfab0,0x490,bDamageToPlayerByPercentage
+0x28dfab0,0x494,fDamagePercentage
+0x28dfab0,0x498,fDamageByPercentageReducedFactorDueToPlayerLevel
+0x28dfab0,0x508,fMinCriticalAttackDamage
+0x28dfab0,0x50c,fMaxCriticalAttackDamage
+0x28dfab0,0x49c,fMinHorizontalAttackDistance
+0x28dfab0,0x471c,fMinVerticalAttackDistance
+0x28dfab0,0x4a0,fMaxAttackTargetAngleDelta
+0x28dfab0,0x574,fAnimalCrushDamage
+0x28dfab0,0x578,fAnimalStealthAttackDamage
+0x28dfab0,0x4a4,fMinDelayBetweenAttacks
+0x28dfab0,0x4a8,fMaxDelayBetweenAttacks
+0x28dfab0,0x4ac,iMinAttackTimesBeforeDelay
+0x28dfab0,0x4b0,iMaxAttackTimesBeforeDelay
+0x28dfab0,0x4b4,fMinDelayBetweenAttacksVsNPC
+0x28dfab0,0x4b8,fMaxDelayBetweenAttacksVsNPC
+0x28dfab0,0x4bc,iMinAttackTimesBeforeDelayVsNPC
+0x28dfab0,0x4c0,iMaxAttackTimesBeforeDelayVsNPC
+0x28dfab0,0x4c4,fMinDelayBetweenAttacksVsVIP
+0x28dfab0,0x4c8,fMaxDelayBetweenAttacksVsVIP
+0x28dfab0,0x4cc,iMinAttackTimesBeforeDelayVsVIP
+0x28dfab0,0x4d0,iMaxAttackTimesBeforeDelayVsVIP
+0x28dfab0,0x4d4,fMinSpeedRequiredForAnimalCrushStim
+0x28dfab0,0x4d8,fJumpAttackDistance
+0x28dfab0,0x4dc,fJumpAttackDistanceThirdPerson
+0x28dfab0,0x4e0,fJumpAttackAngle
+0x28dfab0,0x4e4,fJumpAttackPossibility
+0x28dfab0,0x4e8,selJumpAttackPawnMinSpeedType
+0x28dfab0,0x4ec,fJumpAttackCooldownTime
+0x28dfab0,0x4f0,fJumpAttackPredictTime
+0x28dfab0,0x4f4,fCriticalAttackDistance
+0x28dfab0,0x4fc,fCriticalAttackShortReach
+0x28dfab0,0x4f8,fCriticalAttackLongReach
+0x28dfab0,0x500,fCriticalAttackAngle
+0x28dfab0,0x504,fPredatorOnSpotAttackPreyDistance
+0x28dfab0,0x514,fOnSpotAttackDistance
+0x28dfab0,0x518,fOnSpotAttackDistanceThirdPerson
+0x28dfab0,0x51c,fTargetUnreachableAttackDistance
+0x28dfab0,0x510,fHighAttackThreshold
+0x28dfab0,0x520,fOnSpotAttackAngle
+0x28dfab0,0x524,fOnSpotAttackAngleTimeDelay
+0x28dfab0,0x528,fOnSpotAttackHitTimeDelay
+0x28dfab0,0x52c,fOnSpotSideAttackAngle
+0x28dfab0,0x530,fOnSpotHeavyAttackPossibility
+0x28dfab0,0x534,fSwitchAttackSpeedAngle
+0x28dfab0,0x538,fAttackSafeDistance
+0x28dfab0,0x53c,fCloseAttackSafeDistance
+0x28dfab0,0x614,fSwimMinAttackDamage
+0x28dfab0,0x618,fSwimMaxAttackDamage
+0x28dfab0,0x61c,fSwimMinDelayBetweenAttacks
+0x28dfab0,0x620,fSwimMaxDelayBetweenAttacks
+0x28dfab0,0x624,iSwimMinAttackTimesBeforeDelay
+0x28dfab0,0x628,iSwimMaxAttackTimesBeforeDelay
+0x28dfab0,0x62c,fSwimOnSpotAttackDistance
+0x28dfab0,0x630,fSwimOnSpotAttackAngle
+0x28dfab0,0x634,fBurningMinDelayBetweenAttacks
+0x28dfab0,0x638,fBurningMaxDelayBetweenAttacks
+0x28dfab0,0x63c,fKnockdownAttackAngle
+0x28dfab0,0x640,fKnockdownAttackDistance
+0x28dfab0,0x644,bCanBeKnockedByAnimalCharge
+0x28dfab0,0x645,bCanBeKnockedByVehicle
+0x28dfab0,0x646,bCanPassThroughSmallObject
+0x28dfab0,0x648,fPassThroughSmallObjectMassLimit
+0x28dfab0,0x64c,fPassThroughSmallObjectVolumeLimit
+0x28dfab0,0x650,bCanPushVehiclesWhenInCombatOrGoto
+0x28dfab0,0x651,bCanPushPawnsWhenInCombatOrGoto
+0x28dfab0,0x652,bCanPushFriendly
+0x28dfab0,0x653,bShouldAvoidExplosiveObstacle
+0x28dfab0,0x654,bShouldCheckClusterObstacleDetails
+0x28dfab0,0x5b6,bCanApplyPoisonEffect
+0x28dfab0,0x5bc,fPoisonEffectDuration
+0x28dfab0,0x5b8,fTotalPoisonDamage
+0x28dfab0,0x4555,bCombatWhenCollidedWithTarget
+0x28dfab0,0x4556,bCombatAfterAlertAwareBehavior
+0x28dfab0,0x4557,bCombatWhenAllyInCombat
+0x28dfab0,0x4558,bCanAttackTargetInCombat
+0x28dfab0,0x455c,selGetCloserToPlayerSpeedEnum
+0x28dfab0,0x4568,selGetCloserToAnimalSpeedEnum
+0x28dfab0,0x4560,selGetCloserToNpcSpeedEnumWithPlayerCompanion
+0x28dfab0,0x4564,selGetCloserToNpcSpeedEnumWithoutPlayerCompanion
+0x28dfab0,0x3a10,bMeleeAttackAffectedByTargetSlot
+0x28dfab0,0x3a11,bConsiderDistanceToEngagePosition
+0x28dfab0,0x3a12,MeleeAttackPriorityForSlot
+0x28dfab0,0x3a8,fTargetIsUnreachableMultiplier
+0x28dfab0,0x3ac,fTargetIsBestThreatPreviously
+0x28dfab0,0x3b0,fTargetIsPawn
+0x28dfab0,0x3b8,fTargetIsSameSpecies
+0x28dfab0,0x3b4,fTargetIsPlayer
+0x28dfab0,0x3bc,fTargetIsPlayerCompanionEngage
+0x28dfab0,0x3c0,fTargetIsPreyAnimal
+0x28dfab0,0x3c4,fTargetIsIsSameRankPredator
+0x28dfab0,0x3c8,fTargetIsDifferentRankPredator
+0x28dfab0,0x3cc,fTargetIsInAttackRange
+0x28dfab0,0x3d0,fTargetIsVisible
+0x28dfab0,0x3d4,fTargetDistance
+0x28dfab0,0x3d8,fDamageInflictedMultiplier
+0x28dfab0,0x3dc,fInflictGreatestDamage
+0x28dfab0,0x3e0,fMultiplierWhenPlayerStealth
+0x28dfab0,0x3e4,fTargetIsAHeavyMultiplier
+0x28dfab0,0x3e8,fNGThreatReservationFactor
+0x28dfab0,0x430,fTargetIsAgitator
+0x28dfab0,0x3ec,fTargetAnimalInCombatCooldown
+0x28dfab0,0x3f0,fTargetSeeMeAsBestTargetMultiplier
+0x28dfab0,0x404,fTargetIsSwimmingAnimalOrNPC
+0x28dfab0,0x408,fThreatRatingMultiplierTargetRecovery
+0x28dfab0,0x40c,fThreatRatingMultiplierTargetHurtBySprayAttack
+0x28dfab0,0x3f4,fTargetIsInVehicleCanBeAttackedMultiplier
+0x28dfab0,0x3f8,fTargetIsInVehicleCannotBeAttackedMultiplier
+0x28dfab0,0x3fc,fThreatRatingLockedByOrderedCompanion
+0x28dfab0,0x400,fThreatRatingTargetCompanionNotAvailableForCombatMultiplier
+0x28dfab0,0x410,fTargetIsAttackingAnimalsOwner
+0x28dfab0,0x414,fTargetIsDefensive
+0x28dfab0,0x418,fTargetIsPredator
+0x28dfab0,0x41c,fTargetIsAttackingGFH
+0x28dfab0,0x420,fTargetIsHeavy
+0x28dfab0,0x424,fTargetIsUnarmed
+0x28dfab0,0x428,fTargetIsInDownState
+0x28dfab0,0x42c,fTargetIsInSelfProtection
+0x28dfab0,0x434,fTargetIsPawnAndRadiusToCheckObstacle
+0x28dfab0,0x438,fTargetIsPawnAndHasObstacleAround
+0x28dfab0,0x43c,fTargetDistanceToOwner
+0x28dfab0,0x440,fTargetIsLockedByOtherCompanionMultiplier
+0x28dfab0,0x347,bCanBroadcast
+0x28dfab0,0x34a,bCanRoarCauseFear
+0x28dfab0,0x348,bCanBroadcastToPawn
+0x28dfab0,0x349,bCanAssemble
+0x28dfab0,0x33c,fSkipThreateningAnimationDistance
+0x28dfab0,0x34c,fTrackingTargetBroadcastRadius
+0x28dfab0,0x350,fAttackingTargetBroadcastRadius
+0x28dfab0,0x354,fFleeBroadcastRadius
+0x28dfab0,0x358,fAvoidBroadcastRadius
+0x28dfab0,0x35c,fAwareBroadcastRadius
+0x28dfab0,0x370,fMinFearStimBroadcastSpeed
+0x28dfab0,0x374,fMaxFearStimBroadcastSpeed
+0x28dfab0,0x378,fMinFearStimBroadcastRadius
+0x28dfab0,0x37c,fMaxFearStimBroadcastRadius
+0x28dfab0,0x380,fMinFearStimBroadcastRadiusAnimals
+0x28dfab0,0x384,fMaxFearStimBroadcastRadiusAnimals
+0x28dfab0,0x4384,fRoarFearStimBroadcastRadius
+0x28dfab0,0x360,IgnoreDominantFearStimList
+0x28dfab0,0x388,fMinInterestingSoundStimBroadcastSpeed
+0x28dfab0,0x38c,fMaxInterestingSoundStimBroadcastSpeed
+0x28dfab0,0x390,fMinInterestingSoundStimBroadcastRadius
+0x28dfab0,0x394,fMaxInterestingSoundStimBroadcastRadius
+0x28dfab0,0x398,fMinThreateningSoundStimBroadcastSpeed
+0x28dfab0,0x39c,fMaxThreateningSoundStimBroadcastSpeed
+0x28dfab0,0x3a0,fMinThreateningSoundStimBroadcastRadius
+0x28dfab0,0x3a4,fMaxThreateningSoundStimBroadcastRadius
+0x28dfab0,0x6a4,fQTEAttackPossibility
+0x28dfab0,0x6a8,fQTECooldownTime
+0x28dfab0,0x6ac,fQTEDamagePercent
+0x28dfab0,0x6b0,fMaxQTEDamage
+0x28dfab0,0x6b4,fRunningMiniQTEDamagePercent
+0x28dfab0,0x6b8,fMaxRunningMiniQTEDamage
+0x28dfab0,0x6bc,fQTEMinDamageToNPC
+0x28dfab0,0x6c0,fQTEMaxDamageToNPC
+0x28dfab0,0x6d4,fQTEPoisonDamage
+0x28dfab0,0x6d8,fQTEPoisonEffectDuration
+0x28dfab0,0x6c4,fPredatorsQteCooldownTime
+0x28dfab0,0x6c8,fPredatorsQteCooldownTimeWhenInterruptedByPlayer
+0x28dfab0,0x6cc,fPredatorsQteInterruptRange
+0x28dfab0,0x6d0,fQTEMinTriggerDepthUnderWater
+0x28dfab0,0x6fc,SelfInflictedDamage
+0x28dfab0,0x4714,fQtePawnLifeRatio
+0x28dfab0,0x6e4,fQteIKRollModifier
+0x28dfab0,0x6e8,fQteIKPitchModifier
+0x28dfab0,0x6ec,fQteIKPitchLerpModifierMin
+0x28dfab0,0x6f0,fQteIKPitchLerpModifierMax
+0x28dfab0,0x6f4,fQteSideRotation
+0x28dfab0,0x6f8,fQteSideRotationTest
+0x28dfab0,0x6e0,fQteDisableTakeDownNPC
+0x28dfab0,0x718,fCooldownTimeBetweenDifferentTypeOfMiniQTE
+0x28dfab0,0x71c,fMiniQTEAttackPossibility
+0x28dfab0,0x720,fMiniQTECooldownTime
+0x28dfab0,0x724,fMiniQTESpeciesCooldownTime
+0x28dfab0,0x728,fMiniQTEClearanceRadiusInWater
+0x28dfab0,0x72c,fRunningMiniQTEAttackPossibility
+0x28dfab0,0x730,fRunningMiniQTECooldownTime
+0x28dfab0,0x734,fRunningMiniQTESpeciesCooldownTime
+0x28dfab0,0x655,bSquadBehaviorPredator
+0x28dfab0,0x656,bSquadBehaviorPeaceful
+0x28dfab0,0x657,bSquadBehaviorHunting
+0x28dfab0,0x658,fNavmeshClipToleranceXY
+0x28dfab0,0x65c,fNavmeshClipToleranceZ
+0x28dfab0,0x660,fNavmeshClipToleranceXYExtended
+0x28dfab0,0x674,fMaxDistanceFromPath
+0x28dfab0,0x678,bUseCharacterNavMeshToCheckReachingEdge
+0x28dfab0,0x679,bForceUseCharacterNavMeshToClipVelocity
+0x28dfab0,0x67a,bNavmeshClipUseRiddenAnimalPosition
+0x28dfab0,0x67b,bSupportNavigationOnObstaclePatch
+0x28dfab0,0x67c,bSupportNavigationOnVehiclePatch
+0x28dfab0,0x67d,bAllowNavlinkUseMultiplierOnCloseThreat
+0x28dfab0,0x680,fContextualBehaviorIntervalMin
+0x28dfab0,0x684,fContextualBehaviorIntervalMax
+0x28dfab0,0x688,fContextualNavigationAnimationDisplacementMax
+0x28dfab0,0x690,selNavmeshLayer
+0x28dfab0,0x76c,fMoveAwayFindDestinationMinRadius
+0x28dfab0,0x770,fMoveAwayFindDestinationMaxRadius
+0x28dfab0,0x664,fNavmeshThreatReachableClipToleranceXY
+0x28dfab0,0x668,fNavmeshThreatReachableClipToleranceZ
+0x28dfab0,0x774,fVaultCostMultiplier
+0x28dfab0,0x778,fPathFindCostModLand
+0x28dfab0,0x77c,fPathFindCostModShallowWater
+0x28dfab0,0x780,fPathFindCostModDeepWater
+0x28dfab0,0x694,bPathAvoidInterior
+0x28dfab0,0x784,bIgnoreFireInSteering
+0x28dfab0,0x785,bDisableSteeringInCharge
+0x28dfab0,0x788,fMaxblockedTimeWalk
+0x28dfab0,0x78c,fMaxblockedTimeRun
+0x28dfab0,0x79c,bProceduralRotationEnableInMoveCycle
+0x28dfab0,0x7a0,fMinProcedureRotateDampTime
+0x28dfab0,0x7a4,fMaxProcedureRotateDampTime
+0x28dfab0,0x7a8,fProcedureRotateDampTimeMultiplierForSlowerTurn
+0x28dfab0,0x7ac,fProcedureRotateDampTimeBabyStep
+0x28dfab0,0x7b0,fProcedureRotateDampTimeWalk
+0x28dfab0,0x7b4,fProcedureRotateDampTimeJog
+0x28dfab0,0x7b8,fProcedureRotateDampTimeRun
+0x28dfab0,0x7bc,fProcedureRotateDampTimeSprint
+0x28dfab0,0x68c,bCheckClippedSTPPosInNavmesh
+0x28dfab0,0x7c0,bSlowDownWhenReachingEnd
+0x28dfab0,0x7c4,fFacingDeltaAngleScale
+0x28dfab0,0x68d,bDisableGravityDuringPathfollow
+0x28dfab0,0x7c8,fTwoStageMergeRadius
+0x28dfab0,0x7cc,bUseFacingPMSDampingInBlendOut
+0x28dfab0,0x7cd,bUseNewFacingPMSCalculation
+0x28dfab0,0x7ce,bUseNewTurningCompensation
+0x28dfab0,0x7d0,fBabyStepAnimationMaxAngularSpeed
+0x28dfab0,0x7d4,fWalkAnimationMaxAngularSpeed
+0x28dfab0,0x7d8,fJogAnimationMaxAngularSpeed
+0x28dfab0,0x7dc,fRunAnimationMaxAngularSpeed
+0x28dfab0,0x7e0,fSprintAnimationMaxAngularSpeed
+0x28dfab0,0x7e4,bIsChargeSpeedSupported
+0x28dfab0,0x7e8,fChargeAnimationMaxAngularSpeed
+0x28dfab0,0x7f0,curveTurnTimeToAngleScaleCurve
+0x28dfab0,0x81c,bCanBreakWhenPlantAndTurnWontBeTriggered
+0x28dfab0,0x810,bAvoidAccelerationInSpecifiedSpeedRange
+0x28dfab0,0x814,fAvoidAccelerationMinSpeed
+0x28dfab0,0x818,fAvoidAccelerationMaxSpeed
+0x28dfab0,0x3cdc,bCanReviveTarget
+0x28dfab0,0x3ce0,fReviveActionDuration
+0x28dfab0,0x3ce4,fReviveActionTriggerTime
+0x28dfab0,0x3cf0,fReviveTargetSearchRadius
+0x28dfab0,0x3ce8,ReviveTargetSetting
+0x28dfab0,0x3cd4,bCanBeCompanion
+0x28dfab0,0x3cd8,selCompanionOwnerType
+0x28dfab0,0x3cf4,fMinRadius
+0x28dfab0,0x3cf8,fMaxRadius
+0x28dfab0,0x3d00,fNaturalBehaviorEntryRange
+0x28dfab0,0x3d04,fNaturalBehaviorExitRange
+0x28dfab0,0x3d08,fNaturalBehaviorVehicleFollowExitRange
+0x28dfab0,0x3d0c,fNaturalBehaviorInitTimeMin
+0x28dfab0,0x3d10,fNaturalBehaviorInitTimeMax
+0x28dfab0,0x3d14,fIsolatedBehaviorExitRange
+0x28dfab0,0x3d18,fNaturalBehaviorWatchedByOwnerTimer
+0x28dfab0,0x3d1c,fNaturalBehaviorInGotoEnemySearchRadius
+0x28dfab0,0x3d20,fNaturalBehaviorPretendToDieTriggerTime
+0x28dfab0,0x3d24,fNaturalBehaviorPretendToDieNonInterruptibleTime
+0x28dfab0,0x3d28,fFollowMaxSpeedMultiplier
+0x28dfab0,0x3d2c,fFollowMinSpeedMultiplier
+0x28dfab0,0x3d50,bCompanionScaredFleeByPlayerHurt
+0x28dfab0,0x3d51,bCompanionScaredFleeByFireEvent
+0x28dfab0,0x3d54,fCompanionScaredByHurtMinRadius
+0x28dfab0,0x3d58,fCompanionScaredByHurtMaxRadius
+0x28dfab0,0x3d5c,fCompanionScaredByThreatendingSoundMinRadius
+0x28dfab0,0x3d60,fCompanionScaredByThreatendingSoundMaxRadius
+0x28dfab0,0x3d64,fCompanionScaredByVehicleMinRadius
+0x28dfab0,0x3d68,fCompanionScaredByVehicleMaxRadius
+0x28dfab0,0x3d6c,fCompanionScaredByFaceOffMinRadius
+0x28dfab0,0x3d70,fCompanionScaredByFaceOffMaxRadius
+0x28dfab0,0x3d74,fCompanionScaredByBurningMinRadius
+0x28dfab0,0x3d78,fCompanionScaredByBurningMaxRadius
+0x28dfab0,0x3d7c,fCompanionScaredByBeeHiveMinRadius
+0x28dfab0,0x3d80,fCompanionScaredByBeeHiveMaxRadius
+0x28dfab0,0x3d84,fCompanionScaredByFirePropagationMinRadius
+0x28dfab0,0x3d88,fCompanionScaredByFirePropagationMaxRadius
+0x28dfab0,0x3d8c,fCompanionScaredByExplosiveMinRadius
+0x28dfab0,0x3d90,fCompanionScaredByExplosiveRangeMultiplier
+0x28dfab0,0x3d94,fCompanionScaredCooldownTime
+0x28dfab0,0x3da0,fCompanionScaredDetectBulletImpactSoundRadius
+0x28dfab0,0x3da4,fCompanionScaredDetectBulletImpactSoundByVehicleRadius
+0x28dfab0,0x3db0,fCompanionScaredDetectFirePropagationRadius
+0x28dfab0,0x3d98,fCompanionScaredByBurningSkipFleeToWaterThreshold
+0x28dfab0,0x3d9c,fCompanionScaredByBurningMinPathLength
+0x28dfab0,0x3da8,fCompanionScaredDetectExplosionSoundRadius
+0x28dfab0,0x3dac,fCompanionScaredDetectWaterAreaRadius
+0x28dfab0,0x3d30,fPosInFOVToOwnDistance
+0x28dfab0,0x3d34,fPosInFOVToFOVEdgePercentage
+0x28dfab0,0x3d38,fFollowDestinationTolerance
+0x28dfab0,0x3d3c,fForcedFollowRadius
+0x28dfab0,0x3d40,fForcedFollowTimerMin
+0x28dfab0,0x3d44,fForcedFollowTimerMax
+0x28dfab0,0x3d48,fSadOnGroundExitRange
+0x28dfab0,0x3d4c,fSadOnGroundCoolDownTimer
+0x28dfab0,0x3db4,fMinRadius
+0x28dfab0,0x3db8,fMaxRadius
+0x28dfab0,0x3dc0,fVehicleFollowFrontFOVOffset
+0x28dfab0,0x3dc4,fVehicleFollowFrontFOVOffsetThreshold
+0x28dfab0,0x3dc8,fVehicleFollowPosInFOVToOwnDistance
+0x28dfab0,0x3dcc,fVehicleFollowPosInFOVToFOVEdgePercentage
+0x28dfab0,0x3ddc,fMoveAwayFromTargetMinRadius
+0x28dfab0,0x3de0,fMoveAwayFromTargetMaxRadius
+0x28dfab0,0x3de4,fMoveAwayFromTargetCheckDistance
+0x28dfab0,0x3de8,fMoveAwayFromTargetCheckTimer
+0x28dfab0,0x3dec,fMoveAwayFromTargetExitRadius
+0x28dfab0,0x3dd0,bShouldFollowOnSideOfRoad
+0x28dfab0,0x3dd8,bShouldAvoidNPCInCautiousFollow
+0x28dfab0,0x3df0,fAirCompanionFollowHeight
+0x28dfab0,0x3df4,fAirCompanionFollowMinRadius
+0x28dfab0,0x3df8,fAirCompanionFollowMaxRadius
+0x28dfab0,0x3dfc,fAirCompanionFollowAirfieldClipToleranceXY
+0x28dfab0,0x3e00,fAirCompanionFollowAirfieldClipToleranceZ
+0x28dfab0,0x3e04,fAirCompanionGotoMinRadius
+0x28dfab0,0x3e08,fAirCompanionGotoMaxRadius
+0x28dfab0,0x3e0c,fAirCompanionGotoAirfieldClipToleranceXY
+0x28dfab0,0x3e10,fAirCompanionGotoAirfieldClipToleranceZ
+0x28dfab0,0x3e14,selCompanionThreatLevel
+0x28dfab0,0x3e1c,fEngageOwnerSpeedLimit
+0x28dfab0,0x3e20,fEngageSelfSpeedLimit
+0x28dfab0,0x3e24,fEngageRadiusSmall
+0x28dfab0,0x3e28,fEngageRadiusLarge
+0x28dfab0,0x3e2c,fEngageRadiusInGoto
+0x28dfab0,0x3e30,fDisengageRadius
+0x28dfab0,0x3e34,fDisengageFromCommandRadius
+0x28dfab0,0x3e38,fEngageRadiusToOwner
+0x28dfab0,0x3e3c,fRadiusHelicopterMultiplier
+0x28dfab0,0x3e40,bCanPlayPrioritizedQTE
+0x28dfab0,0x6dc,QTERepetitionAllowed
+0x28dfab0,0x3e50,QTEGroupSettings
+0x28dfab0,0x3e60,PrioritizedQTESettings
+0x28dfab0,0x3e44,AmmoRatioThreshold
+0x28dfab0,0x3e4c,ProbabilityWhenAmmoIsLow
+0x28dfab0,0x3e48,ProbabilityWhenHaveFreePocket
+0x28dfab0,0x3e18,bShouldCheckTargetReachabilityOnAttackOrder
+0x28dfab0,0x3e74,QTEResultModifiers
+0x28dfab0,0x3e8c,bTargetPawnInStealth
+0x28dfab0,0x3e70,fFoodHealPercentage
+0x28dfab0,0x3e90,fJogDistance
+0x28dfab0,0x3e94,fSprintDistance
+0x28dfab0,0x3e98,bCanUseScouting
+0x28dfab0,0x3e99,bCanScoutingDetect
+0x28dfab0,0x3e9c,fScoutingNpcDetectionRadius
+0x28dfab0,0x3ea0,fScoutingPredatorDetectionRadius
+0x28dfab0,0x3ea4,fScoutingPreyDetectionRadius
+0x28dfab0,0x3ea8,fScoutingDetectionExpiredTimer
+0x28dfab0,0x3eac,fScoutingPriorityHostileNpc
+0x28dfab0,0x3eb0,fScoutingPriorityPredator
+0x28dfab0,0x3eb4,fScoutingPrioritySuspiciousNpc
+0x28dfab0,0x3eb8,fScoutingPriorityDefensive
+0x28dfab0,0x3ebc,fScoutingPriorityPassive
+0x28dfab0,0x3ec0,bCanScoutingTrack
+0x28dfab0,0x3ec4,fScoutingLookAtDuration
+0x28dfab0,0x3ec8,fScoutingLookAtCooldown
+0x28dfab0,0x3ecc,fScoutingTrackCooldownTimer
+0x28dfab0,0x3ed0,fScoutingTrackMaxRadius
+0x28dfab0,0x3ed4,fScoutingTrackStopRadius
+0x28dfab0,0x3ed8,fScoutingTrackStopAngle
+0x28dfab0,0x3edc,fScoutingTrackResumeRadius
+0x28dfab0,0x3ee0,fScoutingTrackStartRadius
+0x28dfab0,0x3ee4,fScoutingTrackMoveToTargetTimer
+0x28dfab0,0x3ee8,fScoutingTrackMoveToSpotTimer
+0x28dfab0,0x3eec,fScoutingTrackSpotMinDistanceOffset
+0x28dfab0,0x3ef0,fScoutingTrackSpotMaxDistanceOffset
+0x28dfab0,0x3ef4,fScoutingTrackSpotMinAngleOffset
+0x28dfab0,0x3ef8,fScoutingTrackSpotMaxAngleOffset
+0x28dfab0,0x3efc,fScoutingTrackOwnerSpeedLimit
+0x28dfab0,0x3f00,fScoutingTrackOwnerSpeedTimer
+0x28dfab0,0x3f04,fScoutingTrackSelfSpeedLimit
+0x28dfab0,0x3f08,fScoutingTrackNavmeshClipToleranceXY
+0x28dfab0,0x3f0c,fScoutingTrackNavmeshClipToleranceZ
+0x28dfab0,0x3f10,bCanScoutingTag
+0x28dfab0,0x3f11,bScoutingTagIgnoreHeight
+0x28dfab0,0x3f14,fScoutingTagRadius
+0x28dfab0,0x3f18,fScoutingTagVisionConeAngleSelf
+0x28dfab0,0x3f1c,fScoutingTagVisionConeRadiusSelf
+0x28dfab0,0x3f20,fScoutingTagVisionConeAngleOwner
+0x28dfab0,0x3f24,fScoutingTagVisionConeRadiusOwner
+0x28dfab0,0x3f28,fScoutingTagMaxRadius
+0x28dfab0,0x3f2c,bCanScoutingTagInPatch
+0x28dfab0,0x3f30,fScoutingTagInPatchRadius
+0x28dfab0,0x3f34,fScoutingTagExpiredTimer
+0x28dfab0,0x3f38,bScoutingIsPersistantTag
+0x28dfab0,0x3f39,bTagAllied
+0x28dfab0,0x3f3a,bTagFriendly
+0x28dfab0,0x3f3b,bTagNeutral
+0x28dfab0,0x3f3c,bTagSuspicious
+0x28dfab0,0x3f3d,bTagHostile
+0x28dfab0,0x3f40,fScoutingTagFeedbackCooldown
+0x28dfab0,0x3f44,bCanUseSelfProtection
+0x28dfab0,0x3f48,fSelfProtectionHealthPercentageThreshold
+0x28dfab0,0x3f4c,fSelfProtectionRunAwayMinRadius
+0x28dfab0,0x3f50,fSelfProtectionRunAwayMaxRadius
+0x28dfab0,0x3f54,fSelfProtectionMaxRadius
+0x28dfab0,0x3f58,fSelfProtectionReturnRadius
+0x28dfab0,0x3f5c,fAvoidExplosiveRadius
+0x28dfab0,0x3f60,bCompanionLocalSteeringEnabled
+0x28dfab0,0x3f64,fCompanionLocalSteeringCorrectionFactor
+0x28dfab0,0x3f68,fCompanionLocalSteeringObstacleFieldRho
+0x28dfab0,0x3f6c,fCompanionLocalSteeringObstacleFieldDistorionFactor
+0x28dfab0,0x3f70,bCanFetchObject
+0x28dfab0,0x3f71,bCanBePetted
+0x28dfab0,0x3f72,bCanFollowOwnerCrouching
+0x28dfab0,0x3f73,bCanUseCautiousAware
+0x28dfab0,0x3f74,fCautiousAwareTimerMin
+0x28dfab0,0x3f78,fCautiousAwareTimerMax
+0x28dfab0,0x3f7c,fCautiousAwareCoolDownTimerMin
+0x28dfab0,0x3f80,fCautiousAwareCoolDownTimerMax
+0x28dfab0,0x3f84,fCautiousAwareTargetSearchRadius
+0x28dfab0,0x3f88,fCautiousAwareEntryRange
+0x28dfab0,0x3f8c,fCautiousAwareExitRange
+0x28dfab0,0x3f90,fCautiousAwareExitTimerWhenNotInFov
+0x28dfab0,0x3f94,fCautiousAwareDestinationTolerance
+0x28dfab0,0x3f98,fCautiousAwareToleranceToOwner
+0x28dfab0,0x3f9c,bCanUseCautiousAwareInGoto
+0x28dfab0,0x3f9d,bCautiousAwareShouldLookAtOwner
+0x28dfab0,0x3fa0,fCautiousAwareLookAtOwnerInitCoolDownMin
+0x28dfab0,0x3fa4,fCautiousAwareLookAtOwnerInitCoolDownMax
+0x28dfab0,0x3fa8,fCautiousAwareLookAtOwnerCoolDownMin
+0x28dfab0,0x3fac,fCautiousAwareLookAtOwnerCoolDownMax
+0x28dfab0,0x3fb0,fCautiousAwareLookAtOwnerDurationMin
+0x28dfab0,0x3fb4,fCautiousAwareLookAtOwnerDurationMax
+0x28dfab0,0x3fb8,fCautiousAwareLookAtOwnerAngleProportion
+0x28dfab0,0x3fc8,fAutoLootStartRadius
+0x28dfab0,0x3fcc,fAutoLootTerminatedRadius
+0x28dfab0,0x3fd0,fFetchPreyStartRadius
+0x28dfab0,0x3fd4,fFetchPreyTerminatedRadius
+0x28dfab0,0x3fd8,bInterestingSoundLookAtOwner
+0x28dfab0,0x3fdc,fDetectInterestingSoundRadius
+0x28dfab0,0x3fe0,fLookAtInterestingSoundDuration
+0x28dfab0,0x3fe4,bCanUseNudgingSystem
+0x28dfab0,0x3fe8,fNudgingIdealDistance
+0x28dfab0,0x3fec,fNudgingMinDistance
+0x28dfab0,0x3ff0,fNudgingMaxDistance
+0x28dfab0,0x3fbc,fTrackingTriggerCombatDistance
+0x28dfab0,0x3fc0,fTrackingRunDistance
+0x28dfab0,0x3fc4,fTrackingJogDistance
+0x28dfab0,0x4184,fMinFollowRadius
+0x28dfab0,0x4188,fMaxFollowRadius
+0x28dfab0,0x418c,fMaxIdleTime
+0x28dfab0,0x4190,fMinSpeedMultiplier
+0x28dfab0,0x4194,fMaxSpeedMultiplier
+0x28dfab0,0x4198,fSuspiciousTargetCDTime
+0x28dfab0,0x419c,fCautiousRadius
+0x28dfab0,0x41a0,fCombatMinRadius
+0x28dfab0,0x41a4,fCombatMaxRadius
+0x28dfab0,0x41a8,fMinFleeRadius
+0x28dfab0,0x41ac,fMaxFleeRadius
+0x28dfab0,0x41b0,fSTPInterruptionRadius
+0x28dfab0,0x41b4,bUseOverriddenSTPSpawnSetting
+0x28dfab0,0x41b8,fSTPSpawnRadiusMin
+0x28dfab0,0x41bc,fSTPSpawnRadiusMax
+0x28dfab0,0x3ff4,bCanBeScoutedByCompanion
+0x28dfab0,0x3ff8,fScoutedAnimalTagRadiusMultiplier
+0x28dfab0,0x4338,fUncharmDelay
+0x28dfab0,0x433c,bCanBeCharm
+0x28dfab0,0x43ac,fDamageNeededForDizzy
+0x28dfab0,0x43b0,fDamageIntervalNeededForDizzy
+0x28dfab0,0x43b4,fDurationOfDizzy
+0x28dfab0,0x43b8,fDurationIncreaseScaleOfDizzy
+0x28dfab0,0x43bc,fHealthRatioRequiredForDizzy
+0x28dfab0,0x738,fImmuneToExclusionZoneTimeThreshold
+0x28dfab0,0x73c,bCanEnterInterior
+0x28dfab0,0x3ffc,fCooldownTime
+0x28dfab0,0x4178,bCanTriggerSandAndRock
+0x28dfab0,0x4179,bBurrowUnspawnWhenInIdle
+0x28dfab0,0x4168,bEnableUndergroundSettings
+0x28dfab0,0x4000,fUndergroundCooldown
+0x28dfab0,0x4004,fUndergroundProbability
+0x28dfab0,0x4028,fUndergroundFleeProbability
+0x28dfab0,0x4008,fUnburrowFreeSpotRadius
+0x28dfab0,0x402c,fUndergroundSpeed
+0x28dfab0,0x416c,fUndergroundMaxDuration
+0x28dfab0,0x400c,bSpawnUnderground
+0x28dfab0,0x400d,bFacingPlayer
+0x28dfab0,0x4018,bUndergroundRockAndSandBehavior
+0x28dfab0,0x4024,fMoveRadius
+0x28dfab0,0x4020,fTriggerDistance
+0x28dfab0,0x400e,bBurrow
+0x28dfab0,0x400f,bUnspawnAfterBurrow
+0x28dfab0,0x4010,bUnburrow
+0x28dfab0,0x4011,bTeleportBeforeUnburrow
+0x28dfab0,0x4014,fUnburrowPositionToThreatByTeleport
+0x28dfab0,0x401c,fUndergroundShakeEffectIntensityMultiplier
+0x28dfab0,0x4170,bForceBurrowWhenOutOfNavmesh
+0x28dfab0,0x4174,fForceBurrowTime
+0x28dfab0,0x4038,UnburrowKnockDownStim
+0x28dfab0,0x417a,bStayAwayFromThreat
+0x28dfab0,0x417b,bIsStayAwayTargetPlayer
+0x28dfab0,0x417c,fMinStayAwayDistance
+0x28dfab0,0x4180,fMaxStayAwayDistance
+0x28dfab0,0x4358,ShoppingItemDatas
+0x28dfab0,0x4368,bSurpriseAttack
+0x28dfab0,0x436c,fDelayTimeWhenSpotted
+0x28dfab0,0x4370,fSurpriseAttackRadius
+0x28dfab0,0x4374,fSurpriseFleeExtendedRadius
+0x28dfab0,0x4378,fSurpriseBehaviorTargetAngle
+0x28dfab0,0x437c,fSurpriseBehaviorFleeAngle
+0x28dfab0,0x4380,fSurpriseBehaviorSpotCoverRadius
+0x28dfab0,0x4244,fLookatYawSpeed
+0x28dfab0,0x4248,fLookatYawMaxAngle
+0x28dfab0,0x424c,bYawCircleEnabled
+0x28dfab0,0x4250,fLookatPitchUpSpeed
+0x28dfab0,0x4254,fLookatPitchUpMaxAngle
+0x28dfab0,0x4258,fLookatPitchDownMaxAngle
+0x28dfab0,0x4330,bCanDisableLookAtInMeleeAttack
+0x28dfab0,0x4334,fMeleeAttackLookAtAngleDisableThreshold
+0x28dfab0,0x425c,bUseLookAtSpeedRatioCurveOnReset
+0x28dfab0,0x4260,curveLookatYawResetSpeedRatioCurve
+0x28dfab0,0x4280,curveLookatPitchResetSpeedRatioCurve
+0x28dfab0,0x42a0,bEnableLookAtParamSettings
+0x28dfab0,0x42d0,fLookAtDurationMin
+0x28dfab0,0x42ec,fLookAtDurationMax
+0x28dfab0,0x4308,fLookAtCooldownMin
+0x28dfab0,0x4324,fLookAtCooldownMax
+0x28dfab0,0x42b4,fLookAtChance
+0x28dfab0,0x42cc,fLookAtDurationMin
+0x28dfab0,0x42e8,fLookAtDurationMax
+0x28dfab0,0x4304,fLookAtCooldownMin
+0x28dfab0,0x4320,fLookAtCooldownMax
+0x28dfab0,0x42b0,fLookAtChance
+0x28dfab0,0x42c8,fLookAtDurationMin
+0x28dfab0,0x42e4,fLookAtDurationMax
+0x28dfab0,0x4300,fLookAtCooldownMin
+0x28dfab0,0x431c,fLookAtCooldownMax
+0x28dfab0,0x42ac,fLookAtChance
+0x28dfab0,0x42c4,fLookAtDurationMin
+0x28dfab0,0x42e0,fLookAtDurationMax
+0x28dfab0,0x42fc,fLookAtCooldownMin
+0x28dfab0,0x4318,fLookAtCooldownMax
+0x28dfab0,0x42a8,fLookAtChance
+0x28dfab0,0x42c0,fLookAtDurationMin
+0x28dfab0,0x42dc,fLookAtDurationMax
+0x28dfab0,0x42f8,fLookAtCooldownMin
+0x28dfab0,0x4314,fLookAtCooldownMax
+0x28dfab0,0x42a4,fLookAtChance
+0x28dfab0,0x42d8,fLookAtDurationMin
+0x28dfab0,0x42f4,fLookAtDurationMax
+0x28dfab0,0x4310,fLookAtCooldownMin
+0x28dfab0,0x432c,fLookAtCooldownMax
+0x28dfab0,0x42bc,fLookAtChance
+0x28dfab0,0x4388,bAllowBleedingState
+0x28dfab0,0x43a8,fHealthDecayInitialSprintingTime
+0x28dfab0,0x438c,fBleedStateHealthThreshold
+0x28dfab0,0x4390,fBleedDieObstacleCheckRayLength
+0x28dfab0,0x4398,BleedingHealthRatioSettings
+0x28dfab0,0x43e8,bAllowChargeRecover
+0x28dfab0,0x43f0,ChargeRecoverDurations
+0x28dfab0,0x4400,bAllowKnockedDown
+0x28dfab0,0x4404,fKnockedDownEdgeDetectDistance
+0x28dfab0,0x4408,fKnockedDownFrontDamage
+0x28dfab0,0x4410,fKnockedDownBackDamage
+0x28dfab0,0x440c,fKnockedDownSideDamage
+0x28dfab0,0x4414,fMinSpeedToChainKnockedDown
+0x28dfab0,0x44f3,bisVulnerableStateEnabled
+0x28dfab0,0x44f4,fVulnerableStateMaxDuration
+0x28dfab0,0x44f8,fVulnerableStateCooldown
+0x28dfab0,0x44fc,fVulnerableStateEnterDamageHPFraction
+0x28dfab0,0x4500,fVulnerableStateEnterDamageTimeWindow
+0x28dfab0,0x4504,fVulnerableStateExitDamageHPFraction
+0x28dfab0,0x43c0,fUnreachableAttackDisSmall
+0x28dfab0,0x43c4,fUnreachableAttackDisSmallSpeed
+0x28dfab0,0x43c8,fUnreachableAttackDisMedium
+0x28dfab0,0x43cc,fUnreachableAttackDisMediumSpeed
+0x28dfab0,0x43d0,fUnreachableAttackDisFar
+0x28dfab0,0x43d4,fUnreachableAttackDisFarSpeed
+0x28dfab0,0x43d8,fUnreachableAttackAngularSpeed
+0x28dfab0,0x43dc,fUnreachableAttackOffsetRadiusXY
+0x28dfab0,0x43e0,fUnreachableAttackOffsetRadiusZ
+0x28dfab0,0x43e4,sAttackTargetBoneName
+0x28dfab0,0x4418,bShouldTriggerCarcassUnspawn
+0x28dfab0,0x441c,fDelay
+0x28dfab0,0x4420,selTriggerType
+0x28dfab0,0x4389,bForceCannotSwim
+0x28dfab0,0x4444,fNoneWaterLevelDepth
+0x28dfab0,0x4448,fIsInWaterDepth
+0x28dfab0,0x444c,fDepthToStartSwimming
+0x28dfab0,0x4450,fWaterLevelHysteresisOffset
+0x28dfab0,0x4454,fWaterProbeSphereRadius
+0x28dfab0,0x4458,fWaterProbeSpherePosOffsetY
+0x28dfab0,0x445c,fWaterProbeSpherePosOffsetZ
+0x28dfab0,0x4460,fWaterProbeSpeedThreshold
+0x28dfab0,0x4464,fWaterProbeDepth
+0x28dfab0,0x4468,fDepthFromHeadToStartSwimming
+0x28dfab0,0x446c,fGentleSlopeAngle
+0x28dfab0,0x66c,fNavmeshSwimmingClipToleranceXY
+0x28dfab0,0x670,fNavmeshSwimmingClipToleranceZ
+0x28dfab0,0x4470,bTreatTargetInWaterUnreachable
+0x28dfab0,0x450c,bEnableFireReaction
+0x28dfab0,0x4514,fMinRunWayDistance
+0x28dfab0,0x4510,fMaxRunWayDistance
+0x28dfab0,0x4518,fMinThinkingTime
+0x28dfab0,0x451c,fMaxThinkingTime
+0x28dfab0,0x4520,fTooCloseRange
+0x28dfab0,0x4524,iMaxStimToFlee
+0x28dfab0,0x44c4,bFullBodyStunReactionToPrimedAttack
+0x28dfab0,0x44c5,bFullBodyStunDuringAttack
+0x28dfab0,0x44c0,fFullBodyStunCooldownTime
+0x28dfab0,0x44c6,bFullBodyStunMakingStompAttack
+0x28dfab0,0x44c7,bFallingStateEnabled
+0x28dfab0,0x44c8,bFallingStateForceRagdoll
+0x28dfab0,0x44cc,fFallingStateRagdollLinearDamping
+0x28dfab0,0x44d0,fFallingRecoveryStabilizeThreshold
+0x28dfab0,0x44d4,bThrownStateEnabled
+0x28dfab0,0x44d8,fThrownStateTriggerFactor
+0x28dfab0,0x44dc,fThrownStateRagdollLinearDamping
+0x28dfab0,0x44e0,fThrownRecoveryDelayTimeMin
+0x28dfab0,0x44e4,fThrownRecoveryDelayTimeMax
+0x28dfab0,0x44e8,fThrownRecoveryTimeout
+0x28dfab0,0x44ec,fThrownRecoveryStabilizeThreshold
+0x28dfab0,0x44f0,bThrownSkipAware
+0x28dfab0,0x44f1,bKickable
+0x28dfab0,0x44f2,bCanBeThreatWhenIsDownOrRevived
+0x28dfab0,0x4508,selBloodSplatterEffect
+0x28dfab0,0x4528,fChangeTemperHealthThreshold
+0x28dfab0,0x452c,selChangeTemperDetectionTarget
+0x28dfab0,0x4530,bCanBeTakenDownQte
+0x28dfab0,0x4534,fCanBeTakendownByQteHealthThreshold
+0x28dfab0,0x4538,bBackKickEnabled
+0x28dfab0,0x453c,fMinDelayBetweenBackKicks
+0x28dfab0,0x4540,fMaxDelayBetweenBackKicks
+0x28dfab0,0x4544,fBackKickDistance
+0x28dfab0,0x4548,fBackKickAngle
+0x28dfab0,0x454c,fBackKickDamageFactor
+0x28dfab0,0x4550,sBackKickKnockdownBoneName
+0x28dfab0,0x4554,bBackKickOnlyTriggerInPanic
+0x28dfab0,0x1e0,fNoNavShapeCastRadius
+0x28dfab0,0x456c,fWoundedRageHealthThreshold
+0x28dfab0,0x4570,bTreatHitByRockDifferentWithHurtReaction
+0x28dfab0,0x4574,fSecondHitByRockTriggerCombatTimer
+0x28dfab0,0x4578,fDistanceFromThreatToFleeOnHurt
+0x28dfab0,0x4580,bFleeFromUnreachableHurtWhenInCombat
+0x28dfab0,0x457c,HostilityFlag
+0x28dfab0,0x3cc0,JumpOverSettings
+0x28dfab0,0x4581,bDisengagementEnabled
+0x28dfab0,0x4598,fMinFleeDistance
+0x28dfab0,0x459c,fMaxFleeDistance
+0x28dfab0,0x45a0,fMinFleeTime
+0x28dfab0,0x45a4,fMaxFleeTime
+0x28dfab0,0x4588,HealthThreshold
+0x28dfab0,0x45c0,bEnableExtraDamageTestPoint
+0x28dfab0,0x45c4,vecExtraDamageTestPoint
+0x28dfab0,0x45a8,fRadius
+0x28dfab0,0x45ac,fAngle
+0x28dfab0,0x45b0,fCooldown
+0x28dfab0,0x45b4,fDuration
+0x28dfab0,0x45b8,bStealthInIdle
+0x28dfab0,0x45bc,fIdleFearStimCooldownTime
+0x28dfab0,0x45d0,bBackToBattlefieldPlayAnimation
+0x28dfab0,0x45d4,fBackToBattlefieldPlayAnimationDelay
+0x28dfab0,0x45e4,fSlowDownSpeedFactor
+0x28dfab0,0x45d8,bNeedRotateSmoothing
+0x28dfab0,0x45dc,fMaxRotateSmoothingBlendFactor
+0x28dfab0,0x45e0,fMaxSteeringRotateAngle
+0x28dfab0,0x45e8,bForceDisableSteeringObstacle
+0x28dfab0,0x45f0,selAnimalSteeringConfigType
+0x28dfab0,0x45e9,bShouldOverrideSteeringEntityRadius
+0x28dfab0,0x45ec,fOverrideSteeringEntityRadius
+0x28dfab0,0x45f4,bForceStaticsSteering
+0x28dfab0,0x45f5,bStaticsSteeringPostProcessEnabled
+0x28dfab0,0x45f8,DynamicCASettingsPacks
+0x28dfab0,0x4608,bUseDynamicSTPIdle
+0x28dfab0,0x448,AllianceTag
+0x28dfab0,0x458,TagsScaredBy
+0x28dfab0,0x468,TagsScares
+0x28dfab0,0x4609,bUseEntityOrientationForFOV
+0x28dfab0,0x460c,Setting
+0x28dfab0,0x4618,bCanUseCombatSystem
+0x28dfab0,0x461c,fIntimidationDistanceMinValue
+0x28dfab0,0x4620,fIntimidationDistanceAvgValue
+0x28dfab0,0x4624,fIntimidationDistanceMaxValue
+0x28dfab0,0x462c,fMinCombatRound
+0x28dfab0,0x4630,fMaxCombatRound
+0x28dfab0,0x4634,fMinCombatRoundByOrder
+0x28dfab0,0x4638,fMaxCombatRoundByOrder
+0x28dfab0,0x4628,bCanFleeInResolutionPhase
+0x28dfab0,0x4629,bCanForceEndCombatInResolutionPhase
+0x28dfab0,0x462a,bShouldKeepPreviousAnimalCombatTargetInMemory
+0x28dfab0,0x4640,fCombatSupportRadius
+0x28dfab0,0x4644,fCombatSupportAngleMin
+0x28dfab0,0x4648,fCombatSupportAngleMax
+0x28dfab0,0x464c,fCombatSupportFollowThreshold
+0x28dfab0,0x4650,fBaseAggressiveRate
+0x28dfab0,0x4654,fWinRate
+0x28dfab0,0x4658,WinRateMultiplier
+0x28dfab0,0x4668,bReactionHasOnSpotAnim
+0x28dfab0,0x4669,bReactionHasLowSpeedShortAnim
+0x28dfab0,0x466a,bReactionHasLowSpeedMediumAnim
+0x28dfab0,0x466b,bReactionHasLowSpeedLongAnim
+0x28dfab0,0x466c,bReactionHasHighSpeedShortAnim
+0x28dfab0,0x466d,bReactionHasHighSpeedMediumAnim
+0x28dfab0,0x466e,bReactionHasHighSpeedLongAnim
+0x28dfab0,0x466f,bIntimidationHasOnSpotAttack
+0x28dfab0,0x4670,bIntimidationHasLowSpeedCloseRangeAttack
+0x28dfab0,0x4671,bIntimidationHasLowSpeedMediumRangeAttack
+0x28dfab0,0x4672,bIntimidationHasLowSpeedLongRangeAttack
+0x28dfab0,0x4673,bIntimidationHasHighSpeedCloseRangeAttack
+0x28dfab0,0x4674,bIntimidationHasHighSpeedMediumRangeAttack
+0x28dfab0,0x4675,bIntimidationHasHighSpeedLongRangeAttack
+0x28dfab0,0x4676,bRepositionHasBackwardAnim
+0x28dfab0,0x4677,bWhiteListMode
+0x28dfab0,0x4678,WhiteListTags
+0x28dfab0,0x4690,bCanBeSelfDestruction
+0x28dfab0,0x4691,bCanBeSelfDestructionTakedown
+0x28dfab0,0x4694,fSelfDestructionHPThreshold
+0x28dfab0,0x4698,fSelfDestructionAfterSpawnTime
+0x28dfab0,0x469c,bDisableSelfDestructionForAnimalQTE
+0x28dfab0,0x46b0,bForceFieldActivationHPPercentage
+0x28dfab0,0x46b4,fForceFieldDuration
+0x28dfab0,0x46b8,fForceFieldCoolDown
+0x28dfab0,0x46bc,bHasFriendlyState
+0x28dfab0,0x4727,bRelaxUnreachableTargetReaction
+0x28dfab0,0x4728,fTimeDurationForRelaxUnreachableTargetReaction
+0x28dfab0,0x472c,fTimeCoolDownForRelaxUnreachableTargetReaction
+0x28dfab0,0x224,ReactionSetting
+0x28dfab0,0x460a,bIsCamouflaged
+0x28dfab0,0x46c0,fOutOfCageDistance
+0x28dfab0,0x46c4,bShouldTurnOffLookUpInCage
+0x28dfab0,0x46c5,bCanBePettedWithoutOwner
+0x28dfab0,0x46e8,CallReinforcementHealthThreshold
+0x28dfab0,0x46f8,fCallReinforcementBurrowDuration
+0x28dfab0,0x46fc,fCallReinforcementSandSearchRadius
+0x28dfab0,0x4734,bCanTriggerCombatBarkDuringAggressiveState
+0x2b06a30,0x2c0,entGetUniqueGroupFromCS
+0x2b06a30,0x2c8,bReportPawnTargetList
+0x2b06a30,0x2cc,selSensorySettingsType
+0x2b06a30,0x2d0,fBroadcastEventMaxRadius
+0x2b06a30,0x2e4,bCanCheckCorpseNeutral
+0x2b06a30,0x2d4,bForceAwarenessStateNoneInMedium
+0x2b06a30,0x2d8,selEnableAcquisitionListener
+0x2b06a30,0x2dc,selEnableEntityAnticipatedPosition
+0x2b06a30,0x2e0,selAlwaysReportAllies
+0x2b06a30,0x2e5,bIgnoreImpaired
+0x2b06a30,0x2e6,bHasStabilityWhenHurt
+0x2b06a30,0x2e8,selMentalBalance
+0x2b06a30,0x1c8,entTargetLastKnownPosition
+0x2b06a30,0x1d0,entDefaultTarget
+0x2b06a30,0x1c0,selThreatLevel
+0x2b06a30,0x1e8,selTargetToUse
+0x2b06a30,0x1ec,bForceUpdateLKP
+0x2b06a30,0x1ed,bInfuseWithNoValidTarget
+0x2b06a30,0x2ec,bDisablePostCombatSTP
+0x2b06a30,0x2ed,bNoCautiousCooldown
+0x2b06a30,0x2ef,bOverrideCautiousCooldown
+0x2b06a30,0x2f0,fCautiousCooldownTime
+0x2b06a30,0x2ee,bEvaluateCAOnceOnly
+0x2b06a30,0x2f4,bHolsterWeaponInRelax
+0x2b06a30,0x2f8,fSearchDuration
+0x2b06a30,0x2fc,bSearchGenerateRiskPointsInBattlefield
+0x2b06a30,0x300,fMaxStpRadius
+0x2b06a30,0x308,Settings
+0x2b06a30,0x4a0,bForceCoverEvaluation
+0x2b06a30,0x4a1,bModulateDamageProgress
+0x2b06a30,0x4a4,selDamageProgressMode
+0x2b06a30,0x4a8,selAPHeuristicAttackPrimary
+0x2b06a30,0x4ac,bUseEnginePosAsTargetPosForVehicles
+0x2b06a30,0x4ad,bStealthEnabled
+0x2b06a30,0x4b0,selAlwaysStealthInIdle
+0x2b06a30,0x4b4,selStealthCheckTargetInitialRelationships
+0x2b06a30,0x4c8,targetingprefsmodulatorTargetingPrefsModulator
+0x2b06a30,0x4d0,bIgnoreTargetDependencies
+0x2b06a30,0x4d4,selAddTargetsPriority
+0x2b06a30,0x4d8,AddTargetsEvaluator
+0x2b06a30,0x508,StartDialog
+0x2b06a30,0x518,FinishDialog
+0x2b06a30,0x4f8,TriggerSwitches
+0x2b06a30,0x538,selAllowDynamicConversations
+0x2b06a30,0x53c,selAllowSystemicNpcConversation
+0x2b06a30,0x540,WeaponPrefModulations
+0x2b06a30,0x550,fRamFrequency
+0x2b06a30,0x554,fVehicleSpeedOverride
+0x2b06a30,0x558,fFindVehicleMaxDistance
+0x2b06a30,0x55c,fFindVehicleThreatRadius
+0x2b06a30,0x560,bCanRetreat
+0x2b06a30,0x561,bShouldWaitForOthers
+0x2b06a30,0x562,bForceUseVehicle
+0x2b06a30,0x563,bDisableDynamicAvoidance
+0x2b06a30,0x564,bDisableFireAvoidance
+0x2b06a30,0x565,bAllowPathfindThroughObstacles
+0x2b06a30,0x566,bAllowPathfindThroughVehicles
+0x2b06a30,0x567,bStayInVehicleAtAllCosts
+0x2b06a30,0x570,selIdleExitVehicleThreatLevel
+0x2b06a30,0x578,entExitAreaDestinationOverride
+0x2b06a30,0x568,bDisableSystemicMoveToTarget
+0x2b06a30,0x569,bDisableSystemicMoveToBattlefield
+0x2b06a30,0x56a,bDisableSystemicMoveTo
+0x2b06a30,0x56b,bDogfightEvadeOnly
+0x2b06a30,0x56c,bDogfightAttackOnly
+0x2b06a30,0x56d,bHelicopterCircleSearchEnabled
+0x2b06a30,0x56e,bHelicopterUseLinearSystemicPatrol
+0x2b06a30,0x580,bCanKeepUsingVehicleWhileStealth
+0x2b06a30,0x581,bRoadPatrolEnabled
+0x2b06a30,0x582,bCanCheckContextualActionsInsideVehicle
+0x2b06a30,0x56f,bCanUsePlayerVehicle
+0x2b06a30,0x583,bStormStance
+0x2b06a30,0x584,selMoraleOperation
+0x2b06a30,0x58c,selMinimumConfidenceLevelToEngageTarget
+0x2b06a30,0x588,bPreventLastManFromFleeing
+0x2b06a30,0x59a,bDespawnCandidateOverride
+0x2b06a30,0x59b,bGhostingCandidateOverride
+0x2b06a30,0x598,bSwicthSpawnType
+0x2b06a30,0x590,selSpawnType
+0x2b06a30,0x599,bRestoreSpawnType
+0x2b06a30,0x59c,bCanFallOnSpawn
+0x2b06a30,0x5a0,Regen
+0x2b06a30,0x5b0,bApplySettings
+0x2b06a30,0x5b8,Settings
+0x2b06a30,0x600,bCanBeRevivedByAll
+0x2b06a30,0x608,AITags
+0x2b06a30,0x618,selEnableCurrentBuildingInfo
+0x2b06a30,0x61c,bDisableIntelDelivery
+0x2b06a30,0x620,agenteventsettingsmodulatorAgentEventSettingsModulator
+0x2b06a30,0x628,awarenesssettingsmodulatorAwarenessSettingsModulation
+0x2b06a30,0x648,AirStrike
+0x2b06a30,0x6a8,bReactToInterestingSounds
+0x2b06a30,0x6ac,selReactToSuspiciousTarget
+0x2b06a30,0x6b0,bAllowDecelerationAroundPlayer
+0x2b06a30,0x6b1,bAllowFallFromPawnCollisionOnLadder
+0x2b06a30,0x6b4,selAllowReposition
+0x2b17b10,0x58,selOnlyEngageTargetTargetingAnAlly
+0x2b17b10,0x5c,selOnlyEngageTargetTargetingAnAllyCheckContact
+0x2b17b10,0x60,fOnlyEngageTargetTargetingAnAllyMinAcquisitionRatio
+0x2b17b10,0x7c,fOnlyEngageTargetTargetingAnAllyTargetMaxInitialRelationshipsAllyMaxHealthPercentage
+0x2b17b10,0x80,selCanEngageTargetForAmbush
+0x2b17b10,0x84,fEngageAmbushAllyMaxDistance
+0x2b17b10,0x88,fEngageAmbushTargetMinDistance
+0x2b17b10,0x90,selCanEngageTargetUnidentified
+0x2b17b10,0x94,selCanEngageTargetDown
+0x2b17b10,0x98,selCanEngagePlayerTargetDown
+0x2b17b10,0x9c,selCanEngageCompanionTargetDown
+0x2b17b10,0xa0,selCanEngageAnimalCompanionTargetDown
+0x2b17b10,0xa4,selCanEngageTargetImpaired
+0x2b17b10,0xa8,selCanEngageNonSystemicAlly
+0x2b17b10,0x8c,selCanEngage
+0x2b17b10,0xac,selCanCooldownIfTargetUnaware
+0x2b17b10,0x30,fDuration
+0x2b17b10,0x34,selAllowReloadBeforeMoving
+0x2b17b10,0x38,selCoverFastProgression
+0x2b17b10,0x3c,fCoverLongProgressionMinDistance
+0x2b17b10,0x40,selCoverReposition
+0x2b17b10,0x54,selChargeWhenNoLOFAtCoverAgainstNPC
+0x2b17b10,0xc0,selPriority
+0x2b17b10,0xb8,selEnableLKPClearanceCharge
+0x2b17b10,0xbc,selEnableLKPClearanceFlush
+0x2b17b10,0xc4,selExclusiveLKPClearanceOnCustomTarget
+0x2b17b10,0xc8,fLKPClearanceMinTimeSinceLastEventOverride
+0x2b17b10,0xcc,fLKPClearanceMinDistance
+0x2b17b10,0xd0,fLKPClearanceMinTimeSinceLastEventOverrideStealth
+0x2b17b10,0xd4,fLKPClearanceMinDistanceStealth
+0x2b17b10,0xf4,MoveShootIntent
+0x2b17b10,0x11c,VehicleShootIntent
+0x2b17b10,0x44,selDisableGrenadesAgainstNPCs
+0x2b17b10,0x48,selDisableGrenades
+0x2b17b10,0x4c,selPreserveFriendlyFromGrenades
+0x2b17b10,0x50,selPreserveNeutralFromGrenades
+0x2b17b10,0x14,selEnableBackgroundLOFCheckOnNPC
+0x2b17b10,0x18,selEnableBackgroundLOFCheckOnNPCFastMovingTarget
+0x2b17b10,0x1c,fBackgroundLOFCheckTargetDistanceOffset
+0x2b17b10,0xb0,selEnableTaunt
+0x2b17b10,0xd8,fSupportMinDist
+0x2b17b10,0xdc,fSupportMaxDist
+0x2b17b10,0xe0,fSupportThrowProjectilePerc
+0x2b17b10,0xe4,fSupportTauntPerc
+0x2b17b10,0xe8,fSupportMinWaitTimeAfterRepositioning
+0x2b17b10,0xec,fSupportMaxWaitTimeAfterRepositioning
+0x2b17b10,0xf0,nSupportAngleStep
+0x2b17b10,0xb4,selUseBattlefieldToSelectCombatSTP
+0x2b17b10,0x15c,selCanDropWeapon
+0x2b17b10,0x160,selCanDropSecondaryWeapon
+0x2b17b10,0x148,DropHitLocations
+0x2b17b10,0x164,selForceUseSecondaryWeapon
+0x2b17b10,0x168,selCanPickupPrimaryWeaponWithSecondary
+0x2b17b10,0x16c,selCanShootIncomingExplosives
+0x2b17b10,0x170,ProjectileDetectionMaxDistance
+0x2b17b10,0x174,ProjectileDetectionMaxHeightDifference
+0x2b17b10,0x178,ShootAtProjectilePercent
+0x2b17b10,0x17c,CanThrowExplosivesFromVehicles
+0x2b17b10,0x184,OnHurtPercent
+0x2b17b10,0x180,selIsExpertMountedWeaponUser
+0x2b17b10,0x188,CanDoMeleeAttack
+0x2b17b10,0x18c,selCanBeTakendown
+0x2b17b10,0x190,MeleeReactionInitiative
+0x2b87c80,0x30,bCanBeStunned
+0x2b87c80,0x31,bProvideDetectionFeedback
+0x2b87c80,0x32,bIsLeader
+0x2b87c80,0x33,bIsArdent
+0x2b87c80,0x34,bHasVaultAgility
+0x2b87c80,0x35,bIsSuppressor
+0x2b87c80,0x36,bAbilityHomingMissiles
+0x2b87c80,0x37,bHasImprovedConcealment
+0x2b87c80,0x38,bHasRangerWhisperAbility
+0x2b87c80,0x3c,fHurtDeafeningTime
+0x2b87c80,0x40,bAvoidFire
+0x2b87c80,0x41,bIsImmuneToBurn
+0x2b87c80,0x42,bIsImmuneToBurnEnableNonCombatReaction
+0x2b87c80,0x43,bUseBurnDeafeningTime
+0x2b87c80,0x44,bCanBurnAlive
+0x2b87c80,0x48,fHumanTorchProbability
+0x2b87c80,0x4c,fHumanTorchRandomDestProbability
+0x2b87c80,0x50,bCanRandomDestTowardsPlayer
+0x2b87c80,0x54,fHumanTorchRunAroundProbability
+0x2b87c80,0x58,bIgnoreProjectile
+0x2b87c80,0x5c,fProjectileOnGroundDetectionRadius
+0x2b87c80,0x60,fProjectileOnWaterDetectionRadius
+0x2b87c80,0x64,fReactionDistToAnimalThreat
+0x2b87c80,0x68,bIgnoreCorpseSeen
+0x2b87c80,0x69,bIsUnnoticeableByAI
+0x2b87c80,0x70,fPawnSpeeds
+0x2b87c80,0xb4,bCanUseNavlinkInRunRange
+0x2b87c80,0xb5,bNeverTurnsHostile
+0x2b87c80,0xb8,fForgivenessTimer
+0x2b87c80,0xbc,bMuteDefaultCombatBarks
+0x2b87c80,0xbd,bMuteDefaultSearchBarks
+0x2b87c80,0xbe,bMuteDefaultReactionBarks
+0x2b87c80,0xbf,bMuteDefaultIdleBarks
+0x2b87c80,0xc0,fInIronsightReactionToPanicTransitionTime
+0x2b87c80,0xc4,fCautiousDuration
+0x2b87c80,0xc8,bHolsterWeaponWhenInRelax
+0x2b87c80,0xcc,nNbrOfInterestBeforeAlert
+0x2b87c80,0xd4,fSearchDuration
+0x2b87c80,0xd8,bDelegateInvestigating
+0x2b87c80,0xd9,bInvestigateLowPriority
+0x2b87c80,0xda,bExamineBodyLookAround
+0x2b87c80,0xdb,bSearchTechniqueTwoHandedCrouch
+0x2b87c80,0xe0,Settings
+0x2b87c80,0x278,fSuppressTimeAfterLostContact
+0x2b87c80,0x27c,selThrowProjectileSpeed
+0x2b87c80,0x286,bUseVehicle
+0x2b87c80,0x287,bDriveVehicle
+0x2b87c80,0x288,bUseMountedWeaponVehicle
+0x2b87c80,0x289,bAcePilot
+0x2b87c80,0x2f0,fSecondaryWeaponUseLowRange
+0x2b87c80,0x2f4,fSecondaryWeaponUseHighRange
+0x2b87c80,0x2e0,selPrimaryWeapon
+0x2b87c80,0x2e4,selSecondaryWeapon
+0x2b87c80,0x2e8,selVehicleWeapon
+0x2b87c80,0x338,nMaxChaserChasingPlayer
+0x2b87c80,0x33c,nMaxChaserAttackerOnTarget
+0x2b87c80,0x320,uPressureEventsForPressured
+0x2b87c80,0x324,fMinSecondsToStayPressured
+0x2b87c80,0x328,fMaxSecondsToStayPressured
+0x2b87c80,0x32c,uPressureEventsForSuppressed
+0x2b87c80,0x330,fMinSecondsToStaySuppressed
+0x2b87c80,0x334,fMaxSecondsToStaySuppressed
+0x2b87c80,0x340,moralesettingsMoraleSettings
+0x2b87c80,0x350,groupmanagersettingsGroupManagerSettings
+0x2b87c80,0x360,TargetTrackerInfos
+0x2b87c80,0x378,targetingprefsDefaultTargetingPrefs
+0x2b87c80,0x388,targetingprefsmodulatorTargetingPrefsModulatorStealth
+0x2b87c80,0x390,bProcessFriendlyTargetAsAllied
+0x2b87c80,0x398,WeakSpotNodes
+0x2b87c80,0x280,fCombatSoftReservationRadius
+0x2b87c80,0x284,bCanComboInMelee
+0x2b87c80,0x285,bCanChargeInMelee
+0x2b87c80,0x3a8,bCanDoAnimalVsPawnQTE
+0x2b87c80,0x3b0,arkSpawnArchetypeId
+0x2b87c80,0x2f8,curveDamageDistanceMultiplierNPCVsAnimal
+0x2b87c80,0x318,bAllowAnimalStealthMeleeDamage
+0x2b87c80,0x319,bAllowRagdoll
+0x2b87c80,0x3b8,agenteventsettingsDefaultEventSettings
+0x2b87c80,0x3c8,selMentalBalance
+0x2b87c80,0x3cc,selMaxMentalBalance
+0x2b87c80,0x3d0,bCanBeStressed
+0x2b87c80,0x3dc,bIgnoreHeight
+0x2b87c80,0x3e0,fRadius
+0x2b87c80,0x3e4,fMaxRadius
+0x2b87c80,0x3e8,bCanAutoTagInPatch
+0x2b87c80,0x3ec,fTagInPatchRadius
+0x2b87c80,0x3f0,fVisionConeAngleSelf
+0x2b87c80,0x3f4,fVisionConeRadiusSelf
+0x2b87c80,0x3f8,fVisionConeAngleOwner
+0x2b87c80,0x3fc,fVisionConeRadiusOwner
+0x2b87c80,0x400,fExpiredTimer
+0x2b87c80,0x40c,fTagFeedbackCooldown
+0x2b87c80,0x404,bAllied
+0x2b87c80,0x405,bFriendly
+0x2b87c80,0x406,bNeutral
+0x2b87c80,0x407,bSuspicious
+0x2b87c80,0x408,bHostile
+0x2b87c80,0x410,AirStrikeSettings
+0x2b87c80,0x470,pawncommandsettingsCommandSettings
+0x2bf7e00,0xd8,MinVelocity
+0x2bf7e00,0xdc,Multiplier
+0x2bf7e00,0xe0,TargetHighExposureMultiplier
+0x2bf7e00,0xe4,TargetMediumExposureMultiplier
+0x2bf7e00,0xe8,TargetLowExposureMultiplier
+0x2bf7e00,0xec,TargetExposureMultiplierPositiveDamping
+0x2bf7e00,0xf0,TargetExposureMultiplierNegativeDamping
+0x2bf7e00,0xf4,Invisible
+0x2bf7e00,0xf8,Fuzzy
+0x2bf7e00,0xfc,Visible
+0x2bfe220,0x558,MeleeUsage
+0x2bfe220,0x710,GroundPoundUsage
+0x2bfe220,0x8c8,SpecialArrowUsage
+0x2bfe220,0x8d8,PowerAttack
+0x2bfe220,0x1b,GadgetThrowSpeed
+0x2bfe220,0x8e0,EvaluationContext
+0x2c6a6b0,0x4a8,bAcquisitionFocusOnTarget
+0x2c6a6b0,0x4ac,fAcquisitionAccumulationMaxDistance
+0x2c6a6b0,0x4b0,fAcquisitionAccumulationTimerThreshold
+0x2c6a6b0,0x4b4,fAcquisitionAccumulationTimerCooldown
+0x2c6a6b0,0x4b8,fAcquisitionAccumulationTimerExtension
+0x2c6a6b0,0x500,StealthMoveModulation
+0x2c6a6b0,0x510,StealthCoverModulation
+0x2c6a6b0,0x520,StealthExposedModulation
+0x2c6a6b0,0x530,fStealthAcquisitionScreenVisibilityMultiplier
+0x2c6a6b0,0x538,TaggedModulation
+0x2c6a6b0,0x548,GroundVehicleModulation
+0x2c6a6b0,0x558,AirborneVehicleModulation
+0x2c6a6b0,0x588,VegetationNullifyLKPDist
+0x2c6a6b0,0x58c,IgnoreVegetationIfInVehicleDistance
+0x2c6a6b0,0x590,OcclusionNullifyRadiusDetectionDist
+0x2c6a6b0,0x608,Medium
+0x2c6a6b0,0x688,FocusUnderwaterMaxDepth
+0x2c6a6b0,0x68c,SixthSenseMaxDist
+0x2c6a6b0,0x690,SixthSenseMaxTime
+0x2c6a6b0,0x698,ThreatDeafeningTime
+0x2c6a6b0,0x69c,ThreatBulletShotDeafeningTime
+0x2c6a6b0,0x6a0,InterestDeafeningTime
+0x2c6a6b0,0x6a4,InterestDeafeningTimeFromThreat
+0x2c6a6b0,0x6a8,FearDeafeningTime
+0x2c6a6b0,0x6ac,VehicleFearDeafeningTime
+0x2c6a6b0,0x6b0,BurnDeafeningTime
+0x2c6a6b0,0x388,RockDetection
+0x2c6a6b0,0x478,RockMinSpeed
+0x2c6a6b0,0x3b8,ProjectileDetection
+0x2c6a6b0,0x3e8,CorpseDetection
+0x2c6a6b0,0x418,VisualStimDetection
+0x2c6a6b0,0x448,AirborneVehicleDetection
+0x2c6a6b0,0x47c,AwarenessStateCooldown
+0x2c6a6b0,0x6b8,MaxInterestingDistance
+0x2c6a6b0,0x6b4,MaxThreatheningDistance
+0x2c6a6b0,0x6bc,MaxExplosionDistance
+0x2c6a6b0,0x6c0,MaxPlayerUncrouchDetectionAngle
+0x2c6a6b0,0x6d4,FogDensityThreshold
+0x2dad3b0,0xb8,fTallGrassMinHeight
+0x2dad3b0,0xbc,fPeripheralRestrictedAreaWidth
+0x2dad3b0,0xc0,fNoteworthyEntitiesAreaSquareRadius
+0x2dad3b0,0x9c,SnapRadius
+0x2dad3b0,0x98,BangRadius
+0x2dad3b0,0xa0,BarkRadius
+0x2dad3b0,0xc8,BlueArmy
+0x2dad3b0,0x118,RedArmy
+0x2dad3b0,0x168,GreyArmy
+0x2dad3b0,0x1b8,NeutralArmy
+0x2dad3b0,0x208,GreenArmy
+0x2dad3b0,0x258,YellowArmy
+0x2dad3b0,0x2a8,BlackArmy
+0x2dad3b0,0x2f8,PinkArmy
+0x2db41f0,0x8b,CannotUseVehicleToReachTarget
+0x2db41f0,0x8c,IgnoreBattlefield
+0x2db41f0,0x8d,IsSystemicUse
+0x2dec1f0,0xf0,entConvoyEntity
+0x2dec1f0,0xe0,entLocationMarker
+0x2dec1f0,0x1e9,bUseCharacterForAcknowledgement
+0x2dec1f0,0x1d3,bDiscoverOnAcknowledgement
+0x2dec1f0,0x1e8,bNeedsInitializationPhase
+0x2dec1f0,0x1a0,locidGoal
+0x2dec1f0,0x1d2,bSaveOnActivation
+0x2dec1f0,0xd0,spwnptStartSpawnPoint
+0x2dec1f0,0x1cd,bTeleportPayerOnStart
+0x2dec1f0,0x1c8,bCanQuickLaunch
+0x2dec1f0,0x108,inventorypackQuickLaunchPlayerSetup
+0x2dec1f0,0x1cf,bIsRepeatable
+0x2dec1f0,0x1d0,bCanSaveLastUsedVehicle
+0x2dec1f0,0x1d1,bStoppableWhenAcknowledged
+0x2dec1f0,0xc4,sndActivityMixingStartSoundId
+0x2dec1f0,0xc8,sndActivityMixingStopSoundId
+0x2dec1f0,0x1c9,bEnabled
+0x2dec1f0,0xc0,NumPawns
+0x2dec1f0,0x50,aifactionOwningFactionOverride
+0x2dec1f0,0x60,aifactionOpposingFactionOverride
+0x2dec1f0,0x168,arkCSArchetypeId
+0x2dec1f0,0x1b4,selCSPriority
+0x2dec1f0,0x198,reinprefabsReinforcementPrefabs
+0x2dec1f0,0x128,Rewards
+0x2dec1f0,0x138,StealthRewards
+0x2dec1f0,0x148,PlayerDetectedWithoutAlarmRewards
+0x2dec1f0,0x158,LiberatedRegionRewards
+0x2dee2b0,0xa8,bIsRestrictedByRegion
+0x2dee2b0,0xa9,bIsAutoTracked
+0x2dee2b0,0xaa,bIsTrackingForced
+0x2e232f0,0x4d,bScript
+0x2e232f0,0x4e,bGroup
+0x2e232f0,0x4f,bIsRepeatable
+0x2e232f0,0x50,bCanSaveLastUsedVehicle
+0x2e232f0,0x59,bPreventJoinOptions
+0x2e232f0,0x57,bFactionOverrides
+0x2e232f0,0x54,bAcknowledgeEntity
+0x2e232f0,0x54,bSaveOnActivation
+0x2e232f0,0x37,selAcknowledgeSaveType
+0x2e232f0,0x56,bNeedsInitializationPhase
+0x2e232f0,0x51,bStoppableWhenAcknowleged
+0x2e232f0,0x52,bMissionBlockId
+0x2e232f0,0x53,bAIBudgetOverride
+0x2e232f0,0x58,bCharacterData
+0x2e232f0,0x5a,bRequiredIntel
+0x2e98bd0,0x100,arkStartingGhostMarkerArchetypeId
+0x2e98bd0,0x130,charablAbilities
+0x2f29410,0xbc,MaxEncounterCooldownOnRestart
+0x3129560,0x188,MoonPhase
+0x3129560,0x18c,MoonSizeScale
+0x3129560,0x1a8,ExposureCompensation
+0x3129560,0x198,DistantAmbientGroundColorR
+0x3129560,0x19c,DistantAmbientGroundColorG
+0x3129560,0x1a0,DistantAmbientGroundColorB
+0x3129560,0x1a4,DistantAmbientSkyOcclusion
+0x3129560,0x124,SunFlareId
+0x3129560,0x128,MoonFlareId
+0x31b0cd0,0xd0,nEmitFactor
+0x31b0cd0,0xd4,nVolumeDim1Ratio
+0x31b0cd0,0xd8,nVolumeDim2Ratio
+0x31b0cd0,0xdc,nVolumeDim3Ratio
+0x31b0cd0,0x94,vectorClippingOffset
+0x31b0cd0,0xe0,nPriority

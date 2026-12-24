@@ -1,0 +1,157 @@
+#pragma once
+#include "game/internal.h"
+#include "aim.h"
+#include "spin.h"
+#include "steady.h"
+#include "tracers.h"
+#include "view.h"
+#include "weapons.h"
+
+// What the cheats share with each other. Everybody else uses the header of each one.
+namespace entities {
+
+// ---------------------------------------------------------------- view.cpp
+
+using RenderCameraFn = Object* (*)(Object* camera);
+using HeldWeaponFn = Object* (*)(Object** handle, int hand);
+
+extern RenderCameraFn g_renderCamera;
+extern ClassFn g_animationClass;
+extern HeldWeaponFn g_heldWeapon;
+extern volatile LONG g_viewWorks;
+
+View CurrentView();
+
+struct Hits { Object* first; uint32_t space, count; };
+using PawnOfFn = Object* (*)(Object* camera);
+using CastRayFn = void (*)(Object* world, const Vector* from, const Vector* along, Hits* hits, void* filter, Object* ignored, int kind);
+using MakeFilterFn = void* (*)(void* filter, uint32_t what, int unused);
+using DropFn = void (*)(void* object);
+using PhysicsOfFn = Object* (*)(Object* pawn, int unused);
+
+extern PawnOfFn g_pawnOf;
+extern CastRayFn g_castRay;
+extern MakeFilterFn g_makeFilter;
+extern DropFn g_dropFilter, g_dropHits;
+extern PhysicsOfFn g_physicsOf;
+extern ClassOfFn g_bodiesOf;
+extern volatile LONG g_thirdWorks;
+
+struct Behind { Object* render; Vector eye; };
+extern Behind g_behind;  // where the camera was moved to
+
+// Where the player looks from, for the start of the tracers.
+struct Eye { Vector at, forward, up, right; float hands; ULONGLONG time; };  // hands: how much larger the weapon is drawn than the world
+
+extern Eye g_eye;  // guarded by g_lock
+
+Object* ShiftsOf(Object* pawn);
+uint32_t CountOf(Object* list);
+Object* HeldWeapon(Object* pawn);
+void InstallView();
+
+// ---------------------------------------------------------------- tracers.cpp
+
+extern volatile LONG g_traceMine, g_traceOthers, g_tracersWork;
+
+using BodyOfFn = Object* (*)(Object* world, int body);
+
+extern BodyOfFn g_bodyOf;
+
+struct Bullet {  // the parts of the game's own that are used
+    int ray;                // which ray was asked for, or -1
+    Vector at, step, way;   // where it is, how far it goes in this update, the direction it was fired in
+    int index;              // within one shot, for shotguns
+    uint32_t mark;
+    float flown;
+    Vector end;             // where this step ends, at the first thing that the ray hit
+    bool hit;
+    // The nearest thing with health that the ray reached.
+    bool living, first;     // whether there is one, and whether nothing was in front of it
+    Vector place;
+    Object* health;         // where the game keeps its health, and how much that was
+    float healthy;
+};
+
+constexpr int kMostBullets = 64;       // of one weapon that are followed at the same time
+
+float Length(const Vector& a, const Vector& b);
+void InstallTracers();
+
+// ---------------------------------------------------------------- aim.cpp
+
+extern volatile LONG g_aimOn, g_aimReady, g_aimWorks;  // ready: the functions are known
+
+using LookOfFn = Object* (*)(Object* pawn);
+using GetLookFn = Vector* (*)(Object* look, Vector* out);
+
+extern LookOfFn g_lookOf;
+extern GetLookFn g_getLook;
+
+void AimFailed(const char* what);
+void AimView(Object* camera);
+void AimBullets(Object* strategy, Object* weapon, Bullet* bullets, int count);
+void InstallAim();
+
+// ---------------------------------------------------------------- bob.cpp
+
+extern volatile LONG g_noBob;
+extern volatile LONG g_bobReady, g_bobWorks;
+
+// The game's numbers that were changed for one update of the camera.
+struct BobChanges {
+    struct { Object* at; float before[3]; } added = {}, height = {};
+    void Add(decltype(added)& c, Object* at, const Steady::Vec& v, int count) {
+        memcpy(c.before, at, 4 * count);
+        const float add[3] = {v.x, v.y, v.z};
+        float now[3];
+        for (int i = 0; i < count; i++) now[i] = c.before[i] + add[i];
+        memcpy(at, now, 4 * count);
+        c.at = at;
+    }
+    void PutBack() {
+        if (added.at) memcpy(added.at, added.before, 12);
+        if (height.at) memcpy(height.at, height.before, 4);
+    }
+};
+
+void HoldCameraStill(Object* camera, float seconds, BobChanges& changes);
+void InstallBob();
+
+// ---------------------------------------------------------------- spin.cpp
+
+// The player's body as it is drawn while it spins, see SpinBody.
+extern volatile LONG g_spinOn;
+extern volatile LONG g_spinReady, g_spinWorks;
+
+struct Turned {
+    Object *entity, *body, *weapon;  // the player, and the graphics that are turned with them
+    float turn[3][3], height;       // height: of the point it turns around, above the feet
+    float pitch;                    // of the back and head, in radians, up above 0
+    ULONGLONG time;
+};
+
+bool IsTurned(Turned& out);
+void TurnAround(const Turned& t, const float* feet, float* point);
+
+// Attached things stay turned until the player's next pose, as the game sends them again when their own pose
+// is done. What they had before is kept here.
+struct Left { Object* graphic; float before[4][4], drawn[4][4]; uint8_t flags; };
+
+bool IsLeft(Object* graphic, Left& out);
+void PutBackLeft();
+void SpinBody(Object* camera, const View& view);
+void BendWhenTurned(Object* pawn);
+void InstallSpin();
+
+// ---------------------------------------------------------------- weapons.cpp
+
+extern volatile LONG g_god, g_ammo, g_noSpread, g_noRecoil, g_noHeat, g_throwables, g_weaponsWork;
+extern volatile LONG g_fireSpeed;  // in percent
+extern volatile LONG g_lastShot;   // when the player last fired, from GetTickCount
+
+void UpdateGodMode();
+void KeepFast(Object* pawn);
+void InstallWeapons();
+
+}  // namespace entities

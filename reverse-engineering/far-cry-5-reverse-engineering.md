@@ -1,0 +1,302 @@
+# Far Cry 5: reverse engineering notes
+
+What was found out about the game while building the trainer, for continuing the work later. Last updated 2026-12-24.
+
+- **Build:** `FC_m64.dll` with time stamp 1743608884, 250,234,888 bytes, SHA-256 `00833fae4d5d70213158a146ca98439b28a8e962b934885ecccd906204880af2` (Ubisoft Connect). **Every address below is only right for this build.**
+- **Addresses** are offsets from the start of `FC_m64.dll` in memory. In a disassembler add the image base `0x180000000`.
+- **Status:** "seen" means that it works in the real game. "From code" means that it was read in the code or tested with made-up objects only. Where nothing is said, the trainer uses it in the real game without errors.
+- The addresses are in the trainer's `src\game\addresses.h`. The code that uses them is in `src\game` (reading the game) and in `src\cheats`, one file for each feature. Direct3D is in `src\cheats\visuals.cpp`, `src\game\shaders.cpp` and `src\game\dxbc.cpp`.
+
+Files next to this one, all made by scanning the DLL:
+
+| File | Content |
+|---|---|
+| `classes.csv` | 10,309 class names with their class getters, and method tables for 8,628 of them |
+| `script-functions.csv` | 1,161 functions that the game's scripts can call, by name |
+| `properties.csv` | 2,882 names of settings with their offset in the object, such as `fRecoilMaxPitch` |
+| `ghidra-symbols.txt` | the names above as `name address type`, meant for Ghidra's `ImportSymbolsScript.py`. That import has not been tried |
+
+## 1. The file and how to read it
+
+- `FarCry5.exe` is only a small starter. The game is in `FC_m64.dll`. The engine is Dunia.
+- The section names are misleading: `.reloc` (0x1000 to 0x4108C00) holds plain code, `.xtls` (from 0x4109000) constants and method tables, `.sbss` (from 0x4CB9000) changing data.
+- Many functions are only a jump (`E9`) into `.xpdata`, from 0x57CE000. That code is often shuffled and harder to read. Follow the jump, but call the first address.
+- `.pdata` is not the usual exception table; take its place from the PE header. It gives the start and end of nearly every function, also chained parts.
+- C++ RTTI names exist for only about 840 types. Instead, the engine's own classes have **class getters** (see below) that contain their names.
+
+## 2. Basic objects
+
+**Class getters and tables.** Method 1 of nearly every table returns the object's class. A class has its depth at `+0x08` and the ids of all its base classes, then its own, from `+0x10` (4 bytes each). An object is of class C when `ids[depth(C) - 1]` is C's own id.
+
+**Lists** are `pointer, u32 space, u32 count` (count at `+0x0C`). Mask the count with `0x7FFFFFFF`.
+
+**Handles** are small counted objects: reference count at `+0x08`, entity at `+0x10`. A component has its entity's handle at `+0x08`. `0x4CB9E70` is the handle of nobody.
+
+**Entity**
+
+| Offset | Meaning |
+|---|---|
+| `+0x08` | id, 64 bit |
+| `+0x28` | link to what it hangs on; that one's handle is at link `+0xC0` |
+| `+0x30`, `+0x40`, `+0x50` | right, forward, up |
+| `+0x60` | position, meters, Z up. For people this is at the feet |
+| `+0xA8` | components: pointer, count at `+0xB4`. The first entry is skipped |
+| `+0xE8` | flags; bit 3 (value 8) = hangs on another entity |
+
+Matrices are row vectors: `world = x * right + y * forward + z * up + position`.
+
+**Health:** `CCountersComponentGO` `+0x48` is an object with the current value at `+0x18` and the maximum at `+0x1C` (floats).
+
+**Relation to the player:** `CPawnAgent + 0x298` for people (table there `0x45EAC00`), `CAnimalAgentBase + 0x2C70` for animals (table `0x452DFC8`), given to the function `0x260BFC0` with a pointer to the player's handle.
+
+## 3. Functions
+
+| Address | Real code | What it is |
+|---|---|---|
+| `0x260bfc0` | same | int Relation(relations, handle**): 0 hostile, 1 suspicious, 2 neutral, 3 friendly, 4 allied |
+| `0x7e0800` | `0x7257970` | int BoneIndex(skeleton, crc32*): number in the skeleton or -1 |
+| `0x7e0ad0` | `0x7258530` | bool BonePosition(skeleton, index, float[3]): in the space of the body |
+| `0xada170` | `0x806daf0` | class getter: CGraphicComponent |
+| `0xef8680` | `0x910b790` | class getter: CCountersComponentGO |
+| `0x2586700` | same | class getter: CPawnAgent |
+| `0x2585400` | same | class getter: CAnimalAgentBase |
+| `0x31ecf70` | same | start of the hidden-object test (CPU job) |
+| `0x31ecf80` | same | its body: boxes in, one byte per box out, 1 = hidden |
+| `0x181b7b0` | `0xb740930` | reads the god mode number |
+| `0xbe8080` | same | RenderCamera(camera component) |
+| `0xad7660` | `0x8066680` | class getter: CMigrationAnimComponent |
+| `0x1ac35d0` | same | HeldWeapon(handle**, hand) |
+| `0xb3ead0` | `0x821dad0` | AddBoneChange(animation component, entry*) |
+| `0xb6d540` | `0x82ab8d0` | Rig(animation component) |
+| `0x7dc670` | `0x7241cb0` | int16 RigBone(rig, crc32) |
+| `0xf285e0` | `0x93a2c80` | Pawn(camera component) |
+| `0x1be0830` | `0xc60ea70` | ShowArms(pawn, bool): arms or whole body |
+| `0x793250` | same | CastRay(world, from*, along*, hits*, filter*, ignored, kind) |
+| `0x70ad30` | `0x6f94fd0` | MakeFilter(filter[128], mask, 0) |
+| `0x70f750` | `0x6fa17f0` | frees a filter |
+| `0x6df020` | `0x6f48740` | frees a hits list |
+| `0x1a39490` | `0xc0b9540` | Physics(pawn, 0) |
+| `0x1554060` | `0xac3a250` | Bodies(physics): what a ray should ignore |
+| `0xc85e90` | same | Send(graphic): gives the place to the renderer |
+| `0x78b520` | `0x714e000` | RayResult(world, ray number): hits or null; reading does not use it up |
+| `0x78d890` | `0x7158ba0` | Body(world, body number) |
+| `0x1ba2070` | `0xc50d240` | Look(pawn) |
+| `0x1a562e0` | `0xc103860` | GetAngles(look, out): in the world |
+| `0x1a94d80` | `0xc189c70` | ToLocal(out, handle**, angles*) |
+| `0x1a76920` | `0xc14ef40` | SetAngles(look, angles*) |
+| `0x1ba3010` | same | turn of a bone in the world, used by the camera |
+| `0x7e0da0` | `0x72593c0` | BoneTurn(skeleton, bone, quaternion*) |
+| `0xf420b0` | same | adds the extra turn and the shakes to the camera |
+| `0x1d96c60` | same | float FireRate(weapon), shots per minute |
+| `0x20e5910` | same | start of the player's firing state |
+| `0x20f94b0` | same | whether the next shot may come |
+| `0x1dcc360` | same | a weapon is put away; sets its own fire rate back to -1 |
+| `0x1f19250` | `0xe13e350` | FindItem(inventory, item) |
+
+## 4. Methods in tables
+
+The trainer swaps these pointers instead of patching code. Address of a slot = table + 8 * method.
+
+| Class | Table | Method | Function | What it does |
+|---|---|---|---|---|
+| CPawnAi | `0x460a488` | 42 | `0x2c7bf30` | end of update of a person |
+| CPawnPlayer | `0x44b2758` | 42 | `0x21249b0` | end of update of the player |
+| CGamePawnPlayer | `0x44b24a8` | 42 | `0x1bf6090` | the same for this class |
+| CAnimalAi | `0x4570360` | 42 | `0x2912f00` | end of update of an animal |
+| CAnimal | `0x4291720` | 42 | `0xf16e10` | the same for this class |
+| CVehiclePhysComponent | `0x42d7440` | 38 | `0x1198df0` | update of a vehicle, base class |
+| CVehicleWheeledPhysComponent | `0x42d83a8` | 38 | `0x1199bb0` | cars |
+| CVehicleMotorcyclePhysComponent | `0x42d87c8` | 38 | `0x1198720` | motorcycles |
+| CVehicleHelicopterPhysComponent | `0x42d7e48` | 38 | `0x1197ff0` | helicopters |
+| CVehiclePlanePhysComponent | `0x42da9e0` | 38 | `0x1199ad0` | planes |
+| CVehicleFloatingPhysComponent | `0x42d7a00` | 38 | `0x1197790` | boats |
+| CWeapon | `0x44390e0` | 40 | `0x1e37000` | one shot: recoil, spread, ammo (weapon, pawn) |
+| CFCXWeapon | `0x44018e0` | 40 | `0x1e37000` | the same function for this class |
+| CWeaponFireFlameStrategy | `0x443d2a0` | 7 | `0x1e21880` | burns fuel while the flamethrower is on |
+| CInventoryComponent | `0x447d7e8` | 46 | `0x1f5bcf0` | RemoveItem(inventory, item, amount, reason); reason 14 = loaded or shot by a weapon, 0 and 7 = thrown or placed |
+| CWeapon | `0x44390e0`, `0x44018e0` | 46 | `0x1d96c60` | float FireRate(weapon), shots per minute; weapon `+0x110` unless -1, else values `+0x74`. **Swapping this slot does nothing for the player**, see section 9 |
+| CWeaponFireBulletStrategy | `0x4439fa0` | 7 | `0x1e21830` | update of the bullets in the air (strategy, seconds, phase) |
+| CWeaponFireProjectileStrategy | `0x443b7b0` | 7 | `0x1e222e0` | the same for projectiles |
+| CWeaponFishingRodStrategy | `0x443f2e0` | 7 | `0x1e222e0` | the same for the fishing rod |
+| CWeaponFireArrowStrategy | `0x443d5c8` | 7 | `0x1e21490` | the same for arrows |
+| CWeaponFireAutoCrossbowStrategy | `0x443d898` | 7 | `0x1e21560` | the same for the auto crossbow |
+| CWeaponFireBulletStrategy | `0x4439fa0` | 67 | `0x1da7ae0` | number of the muzzle bone or -1 |
+| CWeaponFireBulletStrategy | `0x4439fa0` | 68 | `0x1da7b10` | matrix of the muzzle |
+| CCameraPawnComponent | `0x42965d0` | 38 | `0xf3e0d0` | update of the camera: field of view, eye |
+| CPawnPlayer | `0x44b2758` | 51 | `0x2124980` | how the player holds the weapon; adds to the bone-change list |
+| CGraphicComponent | `0x424c6c8` | 25 | `0xc4ec00` | copies the place from the entity when that has moved |
+| CGraphicComponent | `0x424c6c8` | 38 | `0xc46080` | returns the skeleton |
+
+`CGraphicComponent` also gets a `CEntityMoveEvent`: the list of handlers is at `0x4FA09A8` (pointer at `+0x08`, count at `+0x14`, 0x20 bytes each, function at `+0x08`), and the handler is `0xC59B30`.
+
+The test for hidden objects is called through the pointer at `0x4F71640`, which is empty in the file and set while the game runs.
+
+## 5. Global data
+
+| Address | Meaning |
+|---|---|
+| `0x5060728` | the game. `[[[0x5060728] + 0x40] + 0x90]` holds the rules: `+0x4C` god mode (1 = on, 2 also exists), `+0x54` the scripts' switch for unlimited ammo (from code, not used) |
+| `0x4F7E828` | the physics world, for rays |
+| `0x4CB9E70` | the handle of nobody |
+
+## 6. Skeletons and poses
+
+- `CGraphicComponent`: matrix at `+0x2A0`, box of 6 floats at `+0xA8`, skeleton from method 38.
+- Bones are named by the **CRC-32 (the usual zlib one) of the name**: Hips `DED10611`, Spine `530EC1CB`, Spine1 `8F39FA4E`, Spine2 `1630ABF4`, Neck `8023796D`, Head `07C159A2`, LeftShoulder `2D4660A8`, LeftArm `EB830ADA`, LeftForeArm `89B93A80`, LeftHand `B675F36C`, LeftUpLeg `176183F0`, LeftLeg `060DF401`, LeftFoot `58988870`. The right side has the same names with Right. Animals use other names, which are not known.
+
+**Skeleton**
+
+| Offset | Meaning |
+|---|---|
+| `+0x2C` | number of bones |
+| `+0x98` | bones, 0x30 bytes each: parent `+0x24` (i16), number of bones behind it that hang on it `+0x28` (u16) |
+| `+0xA0`, `+0xA8` | transforms relative to the parent, and in the body: 0x20 bytes each, quaternion then position |
+| `+0xB0` | flags per bone; bit 3 = the transform in the body still has to be worked out |
+| `+0xB8`, `+0xBC` | a u32, then the scale (float, 1.0). With scale 0 all positions come out as 0 |
+| `+0xD8` | pairs of name and number, count at `+0xE4` |
+
+**Changing bones.** The animation has a list of changes that is applied to every pose. It is at `[[CMigrationAnimComponent + 0x18] + 0x30] + 0x228`. Entries have 0x30 bytes:
+
+| Offset | Meaning |
+|---|---|
+| `+0x00` | quaternion x, y, z, w |
+| `+0x10` | shift, 3 floats |
+| `+0x20` | -1 |
+| `+0x24` | bone (u16), numbered as in the **rig** and not as in the skeleton |
+| `+0x26` | 0 = relative to the parent, else in the space of the body, and all bones behind it follow |
+
+Add entries with `0xB3EAD0`. They are used by `0x85A000` (step type 11) one after another, so turns on a chain of bones add up. A turn by angle a around X (right) is `(sin(a/2), 0, 0, cos(a/2))`, with a above 0 looking up. The trainer adds a fifth of the angle to Spine, Spine1, Spine2, Neck and Head.
+
+The rig has its bones at `+0x00`, count at `+0x0C`, 0x30 bytes each with the name at `+0x28`.
+
+## 7. The player
+
+- **Pawn:** `0xF285E0(camera)`. Its state object is at `+0x2A68`: byte `+0x671` = the arms are shown and not the whole body; int `+0x30` = the bone whose turn the camera takes over (read in `0x1BA3010`).
+- **How the weapon is held:** method 51 of the pawn calls `0x1AB40F0`, which works out the offset and adds it as the last entry of the bone-change list. The offsets for each stance are chosen in `0x1AA13A0`.
+- **Third person:** `0x1BE0830(pawn, false)` shows the whole body, then the trainer moves the eye of the render camera back.
+
+**Look angles.** `look = 0x1BA2070(pawn)`, read with `0x1A562E0`, turned into the pawn's own frame with `0x1A94D80`, set with `0x1A76920`. In radians: x = pitch, y = roll, z = yaw. In the look object they are at `+0x10`, `+0x14`, `+0x18`.
+`forward = (-sin(yaw) cos(pitch), cos(yaw) cos(pitch), sin(pitch))`
+
+**Camera** (`CCameraPawnComponent`): `+0x1A` active, `+0x5C` base field of view, `+0x60` base field of view of the hands, `+0xD0` the hands have their own.
+
+**How the camera gets its turn and place** (method 38, `0xF3E0D0`):
+
+1. Place: position of the pawn's entity + camera `+0x90`, `+0x94`, `+0x98` (the last is the eye's height) + a turned offset from camera `+0xEC`. It does not come from a bone.
+2. Turn: turn of the entity, times the turn of the bone at pawn state `+0x30`, times an extra turn at camera `+0xD4`.
+3. `0xF420B0` fills that extra turn every frame, from pawn state `+0x534` (pitch, roll, yaw in radians) and the camera shakes.
+
+**Camera bob.** In the logs `+0x534` and the height did not swing at all, while the bone swung by up to 5 degrees. So the bob comes from the bone, which means from the animation. The trainer measures how the bone swings around the look angles, writes the opposite turn to `+0x534` before method 38, and puts the old value back afterwards. It leaves out the extra turn for 0.4 seconds after a shot, because recoil uses it too.
+
+**Render camera** (`0xBE8080(camera)`): `+0x14`, `+0x18` field of view, `+0x1C`, `+0x20` the same for the hands, `+0x7C` eye, `+0x94` forward, `+0xA0` up, `+0xAC` right. All angles are in radians. Change it after method 38 of the camera has run.
+
+## 8. Where bodies are drawn
+
+`CGraphicComponent`: `+0x110` bits 0 and 1 = has to be sent to the renderer again, `+0x111` bit 1 = take the place from the entity plus the shift at `+0x2E0`.
+
+- Method 25 copies the place from the entity, `0xC85E90` sends it to the renderer. To turn only the picture, write the matrix, send it, and put the old one back.
+- **Attached objects such as the weapon** are placed later through the move event, and are sent once more when their own pose is done (`0x84D9F40`). Their turned matrix has to stay until the player's next method 51. With this the gun turns with the body (seen).
+
+## 9. Weapons
+
+**CWeapon:** `+0x70` owner's handle, `+0x108` shared resource (its values start at `+0x18`), `+0x188` rounds in the clip, `+0x1D0` clip is empty, `+0xC4` clip has changed, `+0x1E0` fire strategy, `+0x408` spread at this moment, `+0x550` aimed (0 to 1), `+0x7E0` gravity factor, `+0x7E4` factor for where falling begins.
+
+**Weapon values** (shared by everybody with that weapon, so change them only during the player's own shot): `0x18C` to `0x1A8` reload times, `0x21C`, `0x220`, `0x224` recoil left, right, vertical, `0x228`, `0x22C` roll, `0x234`, `0x254` Y offset per shot, `0x328` clip size, `0x1DC0` bHasInfiniteAmmo. From code, not used: `0x74` iFireRate, `0x41C` fIronsightFOVDegrees, `0x1D8` fDrawTime. The names are registered in `0x1DEF570`; 372 are in `properties.csv`.
+
+**Bullet strategy:** `+0x50` weapon, `+0xC0` its values (`0x4A0` to `0x4AC` spread angles, `0x518` gravity, `0x51C` distance from which bullets fall), `+0x7A8` list of the bullets in the air. Spread is applied in `0x1D6BA30`, one bullet is fired by `0x1E10CF0`.
+
+**A bullet in the air**, 0x80 bytes:
+
+| Offset | Meaning |
+|---|---|
+| `+0x00` | number of its ray, -1 for none |
+| `+0x10` | position |
+| `+0x1C` | next step |
+| `+0x28` | direction |
+| `+0x34` | velocity |
+| `+0x40` | which bullet of the shot it is |
+| `+0x48` | the same number for all bullets of one shot |
+| `+0x4C`, `+0x50` | age and life |
+| `+0x54` | meters flown |
+| `+0x64` | energy left |
+
+**The update has phases.** Phase 1 (`0x1E30750`) asks for a ray along the next step. Phase 2 (`0x1E30140`) reads what it hit (`0x1DD3320`), then moves or removes the bullet. Changes to the direction belong before phase 1. A bullet with 0 meters flown is put back to the eye, so one that is placed somewhere else needs a small value there.
+
+**Ray results** are lists of hits, 0x30 bytes each: place at `+0x00`, body number at `+0x18`. `0x78D890(world, number)` gives the body, whose handle is at `+0x08`. Bodies without an entity are walls and ground.
+
+**Rays of your own:** make a filter (the trainer uses mask `0x2DBF`, kind `0x13`, which is what the pawn's camera uses), call `0x793250`, then free the hits and the filter. `along` is the whole way and not a direction of length 1.
+
+**Heat.** In the weapon at `+0x1F0`: float heat 0 to 1, int state `+0x1F8`, byte too hot `+0x1FC`. Pointer to its numbers at `+0x3A8`, where byte `+8` is UseOverheat. `0x1DB4D50(heat, amount)` adds heat, `0x1D76E00(heat)` resets everything.
+
+**Throwables.** `0x1F19250(inventory, item)` finds an item in an inventory. Thrown things are CInventoryItemThrown (`0x447d050`), gadgets CInventoryItemGadget (`0x447ce90`).
+
+**Sway and bob.** `0x1ABE330(sway, pawn, weapon, seconds, shift, turn)` adds up the sway of the weapon. All of it is multiplied with six floats in the weapon at `+0x5EC` to `+0x603`; with 0 there is none, and the place for aiming stays. `0x1DC09F0` works out the sway of the aim into `+0x4DC`, `+0x4E0`. The hands and weapon hang on the bone `Attachment` (`3602DA6B`), and the shift of method 51 of the pawn goes there. The camera takes its place from the pawn and not from a bone, only its turn comes from one. `0x7E0DA0(skeleton, bone, quaternion*)` reads a bone's turn. In the game the hands swing by about 7 to 56 mm on average (seen).
+
+**Fire rate.** The player's firing state (table `0x44BC758`, start `0x20E5910`) calls `0x1D96C60` directly and not through the table, so a swapped slot 46 has no effect.
+
+| Offset in the state | Meaning |
+|---|---|
+| `+0x48` | phase; 2 = may fire again |
+| `+0x4C` | seconds between shots, 60 / rate |
+| `+0x50` | time since the last shot |
+
+To change the rate, write shots per minute to the weapon at `+0x110`. -1 there means that the shared value counts, and `0x1DCC360` sets it back to -1. If the weapon's values `+0x78` are 0, the next shot waits only for the animation. The weapon's fire mode is at `+0x648`.
+
+Rates seen in the game: 600, 350, 165, 20, and 60000 for one weapon, which looks like "no limit". That the changed value is written is seen in the log; how much faster each kind of weapon really fires is not measured.
+
+## 10. Script functions
+
+The game's scripts are Lua. `0x3303D0` pushes a function and `0x308BC0` stores it under a name, which gave the list in `script-functions.csv`. Each takes the Lua state. **This is the quickest way to find something new**: look for a script function that does nearly what is wanted, and see what it calls. God mode (`EnableGodMode`) and the look angles (`SetPlayerLookAnglesFromAngles`) were found like this.
+
+Not looked at yet, but promising: `SetTimeOfDay`, `SetTimeScale`, `SetPlayerMoney`, `AddPlayerMoney`, `TeleportEntity`, `BeginTimedSlowMotion`.
+
+## 11. Rendering
+
+- Direct3D 11 with deferred contexts, so hooks must cover those too.
+- **The shaders keep their names** (RDEF part), so they can be found by the names of their buffers and values:
+
+| Light | Buffer and value |
+|---|---|
+| Sun on solid things | `CTileLightingParameterProvider`, `SunColor` |
+| Sun on see-through things | `CTileLightingBlendedParameterProvider`, `SunColor` |
+| Sun on clouds | `CSunShadowProvider`, `SunColor` |
+| Reflections | `CEnvMapReLightingParameterProvider`, `LightColor` |
+| The sun itself | `CCelestialBodyShaderParameterProvider`, `SunRadiance` (byte 132) |
+| Sky | `CBrunetonSkyParameterProvider`, `TintAndMultiply` |
+| Lamps and fires | structured buffer `LightsLightingData`, color at byte 16 |
+| Light from the sky | written by `cs_13ac4ecbb8d16a87` to `g_SkyParamBuffer` |
+
+- Single shaders, by the trainer's own hash: sky `cs_6cabfa32faf585f7`, fire `ps_800925ea58cc5108`, smoke `ps_a140d94783dc714f`, clouds `ps_226c727032bcf92a`, disc of the sun `ps_2fc3da68453a5db6`, glow of the sun `ps_79de662d2003fe0a`.
+- `ps_5d5c8b31ceb83665` also changes the pixel when the sun is picked, but it only makes a half-size copy of the picture.
+- **The sun in the sky** is drawn in two parts, and the light on the world is separate from both (seen):
+  - **Disc:** the shader multiplies `SunRadiance` with how much light the air and fog let through and with the exposure. The result in one pick was about 4800, 3600, 2800, where the sky behind it was between 2 and 11. Any color that bright turns white, so the trainer recolors the output and multiplies it with 1/300. The same buffer holds `HDRMul` (128), `SunDirection` (144), `MoonSunShineRadiance` (160), `MoonEarthShineRadiance` (176) and `MoonDirectionWS` (192), for the moon.
+  - **Glow:** a texture called `FlareDiffuseSampler` times a color from the vertex shader, added in a half-size picture with 16 draws a frame. Nothing in the shader says which light it belongs to, so flares of other lights probably use it too (a guess).
+- **Exposure** is the first value in the structured buffer `ExposureBuffer`. The disc and the glow multiply with it and then limit the result to 8192.
+- **Camera:** buffer `CViewportShaderParameterProvider`: inverse projection at byte 0, inverse view at 64, view-projection at 256, camera position at 688. `clip = dot(row, position)`.
+- **Depth** is 0.1 / distance, and 0 for the sky.
+- **G-buffer:** target 0 = square root of the color as Y with Co and Cg in a checkerboard, smoothness in z. Target 1 (R10G10B10A2) = world normal * 2.0079 - 1.
+- **Characters** have a `BlendMatrices` buffer in the vertex shader. Material names start with `Character`, `Weapon` or `Vehicle`.
+- The arms and weapon are drawn with their own field of view. To match the picture, multiply how far a point of the weapon is right and up from the middle of the view by `tan(world / 2) / tan(hands / 2)`.
+
+## 12. Open questions and guesses
+
+- The box of `CGraphicComponent` (`+0xA8`) looks right in the logs, but whether it is always relative to the body is a guess. The trainer accepts both.
+- The turning of the head (section 6) passes a test with the game's own code. How it looks in the real game is not confirmed yet.
+- Whether headlights and lamps use the same glow shader as the sun is not checked.
+- The moon should be recolorable like the sun, through the values named in section 11. Not tried.
+- Particles such as smoke get their sunlight in vertex shaders, which are not patched.
+- The buffer value `FireGlowEV` in `CGlobalShaderParameterProvider` exists and is not used yet.
+- `properties.csv` is incomplete, and it was read by a script that pairs each name with the number next to it. **Check an offset before writing to it.** Entries of nested groups can count from the start of the group.
+
+## 13. How to continue
+
+1. **For something with a name:** search `script-functions.csv`, then `classes.csv`, then `properties.csv`.
+2. **For a class:** take its method table, and look at who uses the class getter.
+3. **For a value in a setting:** open the function that registers it, take the offset, and search the code for that offset.
+4. **For something you can see:** use the trainer's Picker page on it. `draws.txt` in the `pickN` folder lists every draw, and `*` marks those that changed the pixel, with its value before and after (half floats in hex, low byte first). The shaders themselves are in the `shaders` folder next to it.
+5. **If a swapped table slot does nothing**, look for direct calls to the function. The game often skips the table, as with the fire rate. Then change the value that the function reads.
+6. **Prefer swapping a pointer in a table** to patching code, and check the expected pointer or the first bytes first. `Resolve`, `Is` and `Swap` in `src\game\memory.h` do this.
+7. **Read the game's data inside `Guarded`**, so that a wrong guess switches off one feature and does not crash the game. It can't be used inside itself.
+8. **After a game update** the time stamp differs and the trainer switches these features off. Class names, script names, property names and bone names stay the best way to find everything again. Offsets inside objects often stay, addresses do not.
+
+The trainer is for the solo campaign. It stays out when Easy Anti-Cheat runs, and nothing here is about getting around that. Rename `winmm.dll` before co-op or Arcade.

@@ -1,0 +1,145 @@
+#pragma once
+#include "entities.h"
+
+#include <windows.h>
+
+// Every place below was found in this build of FC_m64.dll. In another build they would point
+// at something else, so nothing is used until the build and the functions have been compared.
+// How they were found is in the reverse engineering notes.
+namespace entities {
+
+constexpr DWORD kBuild = 1743608884;  // time stamp in the file's header
+struct Function { uint32_t at; uint8_t start[8]; };
+constexpr Function kRelationship = {0x260bfc0, {0x48, 0x89, 0x5c, 0x24, 0x10, 0x48, 0x89, 0x6c}};
+constexpr Function kBoneIndex = {0x7e0800, {0xe9, 0x6b, 0x71, 0xa7, 0x06, 0xcc, 0xcc, 0xcc}};
+constexpr Function kBonePosition = {0x7e0ad0, {0xe9, 0x5b, 0x7a, 0xa7, 0x06, 0xcc, 0xcc, 0xcc}};
+constexpr Function kGraphicClass = {0xada170, {0xe9, 0x7b, 0x39, 0x59, 0x07, 0xcc, 0xcc, 0xcc}};
+constexpr Function kCountersClass = {0xef8680, {0xe9, 0x0b, 0x31, 0x21, 0x08, 0xcc, 0xcc, 0xcc}};
+constexpr Function kAgentClass = {0x2586700, {0x40, 0x53, 0x48, 0x83, 0xec, 0x20, 0x48, 0x83}};
+constexpr Function kAnimalAgentClass = {0x2585400, {0x40, 0x53, 0x48, 0x83, 0xec, 0x20, 0x48, 0x83}};
+struct Method { uint32_t table, function; };
+// The method that ends an update, in the tables of the classes for people, the player and animals. For
+// vehicles it is the update of the component with their physics: a base, and one for each way to move.
+enum Actor { kPerson, kPlayer, kBeast, kCar };
+struct UpdateMethod { Method method; int index; Actor actor; };
+constexpr UpdateMethod kUpdates[] = {
+    {{0x460a488, 0x2c7bf30}, 42, kPerson}, {{0x44b2758, 0x21249b0}, 42, kPlayer}, {{0x44b24a8, 0x1bf6090}, 42, kPlayer},
+    {{0x4570360, 0x2912f00}, 42, kBeast}, {{0x4291720, 0xf16e10}, 42, kBeast},
+    {{0x42d7440, 0x1198df0}, 38, kCar}, {{0x42d83a8, 0x1199bb0}, 38, kCar}, {{0x42d87c8, 0x1198720}, 38, kCar},
+    {{0x42d7e48, 0x1197ff0}, 38, kCar}, {{0x42da9e0, 0x1199ad0}, 38, kCar}, {{0x42d7a00, 0x1197790}, 38, kCar}};
+constexpr int kUpdateCount = int(sizeof(kUpdates) / sizeof(kUpdates[0]));
+// Where an agent keeps how it stands to others, and the table that is there when it does.
+struct Relations { int offset; uint32_t table; };
+constexpr Relations kPersonRelations = {0x298, 0x45eac00}, kAnimalRelations = {0x2c70, 0x452dfc8};
+constexpr int kGraphicMatrix = 0x2A0, kGraphicBox = 0xA8;
+constexpr int kSkeletonIndex = 38;  // CGraphicComponent's method that returns its skeleton
+// The job that tests boxes against what hides them. The game calls it through a pointer in its data.
+constexpr Function kHiddenTest = {0x31ecf70, {0x48, 0x8d, 0x15, 0x09, 0x00, 0x00, 0x00, 0xe9}};
+constexpr Function kHiddenTestBody = {0x31ecf80, {0x48, 0x89, 0x5c, 0x24, 0x08, 0x48, 0x89, 0x6c}};
+constexpr uint32_t kHiddenTestPointer = 0x4f71640;
+// Bones are found by the CRC-32 of their name, in the order of Joint.
+constexpr uint32_t kBones[kJoints] = {
+    0xded10611, 0x530ec1cb, 0x8f39fa4e, 0x1630abf4, 0x8023796d, 0x07c159a2,
+    0x2d4660a8, 0xeb830ada, 0x89b93a80, 0xb675f36c, 0xf60647e5, 0x6bb3f727, 0x7257a1aa, 0x75f94d30,
+    0x176183f0, 0x060df401, 0x58988870, 0x757f1291, 0x863d09fc, 0x9b14362c};
+// The player's god mode: the object with the rules of the game, and the number that the game's own
+// script function EnableGodMode writes there. 1 is on for damage, falls and dying.
+constexpr uint32_t kGamePointer = 0x5060728;
+constexpr int kWorldInGame = 0x40, kRulesInWorld = 0x90, kGodMode = 0x4C;
+constexpr Function kGodModeReader = {0x181b7b0, {0xe9, 0x7b, 0x51, 0xf2, 0x09, 0xcc, 0xcc, 0xcc}};
+// Methods for weapons, in the tables of their classes.
+constexpr Method kShoots[] = {{0x44390e0, 0x1e37000}, {0x44018e0, 0x1e37000}};
+constexpr int kShootIndex = 40;          // CWeapon: one shot, with its recoil, spread and ammo
+constexpr Method kFlame = {0x443d2a0, 0x1e21880};
+constexpr int kFlameIndex = 7;           // CWeaponFireFlameStrategy: burns fuel while it is on
+constexpr Method kRemoveItem = {0x447d7e8, 0x1f5bcf0};
+constexpr int kRemoveItemIndex = 46;     // CInventoryComponent: takes items away, for a reason
+constexpr int kUsedByWeapon = 14;        // that reason when a weapon is loaded or shot without a clip
+constexpr int kThrown[] = {0, 7, kUsedByWeapon};  // reasons when something is thrown or placed
+constexpr Function kFindItem = {0x1f19250, {0xe9, 0xfb, 0x50, 0x22, 0x0c, 0xcc, 0xcc, 0xcc}};
+constexpr uint32_t kThrowables[] = {0x447d050, 0x447ce90};  // tables of CInventoryItemThrown and CInventoryItemGadget
+constexpr Method kFireRates[] = {{0x44390e0, 0x1d96c60}, {0x44018e0, 0x1d96c60}};
+constexpr int kFireRateIndex = 46;       // CWeapon: shots per minute. The player's own code calls it without the table
+constexpr int kOwnRate = 0x110;          // in a weapon: a number that is used instead of the shared one, or -1
+// In a weapon: how hot it is (0 to 1, then a byte that says it has to cool down), and the numbers for it.
+constexpr int kHeat = 0x1F0, kTooHot = 0x1FC, kHeatValues = 0x3A8, kGetsHot = 8;
+constexpr Function kCoolDown = {0x1d76e00, {0xe9, 0xab, 0x29, 0xdd, 0x0b, 0xcc, 0xcc, 0xcc}};
+constexpr uint32_t kBulletStrategyTable = 0x4439fa0;
+// The camera of a pawn: its update works out the fields of view and hands them to the render camera.
+constexpr Method kCamera = {0x42965d0, 0xf3e0d0};
+constexpr int kCameraIndex = 38;
+constexpr Function kRenderCamera = {0xbe8080, {0x48, 0x8d, 0x51, 0x1c, 0x41, 0xb0, 0x01, 0x48}};
+constexpr int kBaseFov = 0x5C, kBaseNearFov = 0x60, kHasNearFov = 0xD0;  // in the camera, radians
+constexpr int kFov = 0x14, kNearFov = 0x1C;  // in the render camera, each twice. Near is for hands and weapon
+// The player's method that works out how the weapon is held. It ends by adding a turn and a shift of
+// the hands to a list of the animation.
+constexpr Method kHold = {0x44b2758, 0x2124980};
+constexpr int kHoldIndex = 51;
+constexpr Function kAnimationClass = {0xad7660, {0xe9, 0x1b, 0xf0, 0x58, 0x07, 0xcc, 0xcc, 0xcc}};
+constexpr Function kHeldWeapon = {0x1ac35d0, {0x40, 0x53, 0x55, 0x56, 0x57, 0x41, 0x56, 0x48}};
+constexpr uint32_t kNoHandle = 0x4cb9e70;  // the handle of nobody, which is not counted
+constexpr int kAimed = 0x550;              // in a weapon: 0 from the hip, 1 with the sights up
+constexpr int kShifts = 0x228, kShiftSize = 0x30;  // the list: quaternion, shift, -1, bone
+// The list also turns bones. An entry with a number at +0x26 other than 0 is in the space of the body (right,
+// forward, up), and the bones behind it follow. Bones are numbered as in the rig, found by the name's CRC-32.
+constexpr Function kAddShift = {0xb3ead0, {0xe9, 0xfb, 0xef, 0x6d, 0x07, 0xcc, 0xcc, 0xcc}};
+constexpr Function kRigOf = {0xb6d540, {0xe9, 0x8b, 0xe3, 0x73, 0x07, 0xcc, 0xcc, 0xcc}};
+constexpr Function kRigBone = {0x7dc670, {0xe9, 0x3b, 0x56, 0xa6, 0x06, 0xcc, 0xcc, 0xcc}};
+constexpr Function kBoneTurn = {0x7e0da0, {0xe9, 0x1b, 0x86, 0xa7, 0x06, 0xcc, 0xcc, 0xcc}};
+// What the pawn's camera is worked out from, besides that bone's turn: how high it is above the pawn, and in the
+// pawn's state a turn around right, forward and up that is added.
+constexpr int kEyeHeight = 0x98, kAddedTurn = 0x534;
+constexpr int kPoseBones = 0x98, kPoseNames = 0xD8;  // in a skeleton: its bones, and pairs of name and number
+constexpr int kBoneSize = 0x30, kBonesBehind = 0x28;  // in a bone: how many come after it that hang on it
+constexpr int kLookBone = 0x30;  // in the pawn's state: the bone whose turn the camera takes over
+// Third person. The game has a switch between the arms and the whole body, which its other cameras use,
+// and the camera stops at walls with the same test that the pawn's camera uses for itself.
+constexpr Function kPawnOf = {0xf285e0, {0xe9, 0x9b, 0xa6, 0x47, 0x08, 0xcc, 0xcc, 0xcc}};
+constexpr Function kShowArms = {0x1be0830, {0xe9, 0x3b, 0xe2, 0xa2, 0x0a, 0xcc, 0xcc, 0xcc}};
+constexpr Function kCastRay = {0x793250, {0x48, 0x89, 0x5c, 0x24, 0x08, 0x48, 0x89, 0x6c}};
+constexpr Function kMakeFilter = {0x70ad30, {0xe9, 0x9b, 0xa2, 0x88, 0x06, 0xcc, 0xcc, 0xcc}};
+constexpr Function kDropFilter = {0x70f750, {0xe9, 0x9b, 0x20, 0x89, 0x06, 0xcc, 0xcc, 0xcc}};
+constexpr Function kDropHits = {0x6df020, {0xe9, 0x1b, 0x97, 0x86, 0x06, 0xcc, 0xcc, 0xcc}};
+constexpr Function kPhysicsOf = {0x1a39490, {0xe9, 0xab, 0x00, 0x68, 0x0a, 0xcc, 0xcc, 0xcc}};
+constexpr Function kBodiesOf = {0x1554060, {0xe9, 0xeb, 0x61, 0x6e, 0x09, 0xcc, 0xcc, 0xcc}};
+constexpr uint32_t kPhysicsWorld = 0x4f7e828;
+constexpr int kCameraActive = 0x1A;                  // in the camera
+constexpr int kPawnState = 0x2A68, kArmsShown = 0x671;  // the pawn's state object, and a flag in it
+constexpr int kEye = 0x7C, kForward = 0x94, kUp = 0xA0, kRight = 0xAC;  // in the render camera
+constexpr uint32_t kCameraRays = 0x2dbf;  // what stops the camera, and the kind of test
+constexpr int kCameraTest = 0x13;
+// Where a body is drawn. When something has moved, method 25 of its graphic copies the place and turn from
+// the object, and kSendGraphic later gives them to the renderer. The object itself stays as it is.
+constexpr Method kMoved = {0x424c6c8, 0xc4ec00};
+constexpr int kMovedIndex = 25;
+// Objects that hang on another one are placed later, once the pose is known. Their graphic hears of it
+// through its class's list of handlers for events: 0x20 bytes each, with the function at +8.
+constexpr uint32_t kGraphicHandlers = 0x4fa09a8, kMoveHandler = 0xc59b30;
+constexpr int kParentLink = 0x28, kParent = 0xC0, kObjectFlags = 0xE8;  // object -> link -> handle of what it hangs on
+constexpr uint8_t kHasParent = 8;
+constexpr Function kSendGraphic = {0xc85e90, {0xb2, 0x01, 0xe9, 0xd9, 0xf9, 0xff, 0xff, 0xcc}};
+constexpr int kGraphicChanged = 0x110, kGraphicFlags = 0x111, kGraphicShift = 0x2E0;
+constexpr uint8_t kPlaceChanged = 1, kPlaceOfObject = 2;  // a bit of each: send again; take the place from the object, plus a shift
+// Bullets. A weapon has a strategy for how it fires, and those for bullets keep a list of the ones in
+// the air. Phase 1 of their update asks for a ray along the next step of each bullet, phase 2 takes
+// what the ray has hit, and either moves the bullet or takes it out of the list.
+constexpr Method kBullets[] = {{0x4439fa0, 0x1e21830}, {0x443b7b0, 0x1e222e0}, {0x443f2e0, 0x1e222e0}, {0x443d5c8, 0x1e21490}, {0x443d898, 0x1e21560}};
+constexpr int kBulletClasses = 5, kBulletIndex = 7;
+constexpr int kMuzzleBoneIndex = 67, kMuzzleIndex = 68;  // methods: the bone of the muzzle or -1, and its matrix
+constexpr uint32_t kMuzzleBone = 0x1da7ae0, kMuzzle = 0x1da7b10;
+constexpr Function kRayResult = {0x78b520, {0xe9, 0xdb, 0x2a, 0x9c, 0x06, 0xcc, 0xcc, 0xcc}};  // null when there is none yet
+constexpr Function kBodyOf = {0x78d890, {0xe9, 0x0b, 0xb3, 0x9c, 0x06, 0xcc, 0xcc, 0xcc}};  // the body with a number, or null
+constexpr int kHitSize = 0x30, kHitBody = 0x18;  // in the ray's result: the place first, and the number of the body
+constexpr int kStrategyWeapon = 0x50, kWeaponOwner = 0x70, kFlying = 0x7A8;  // the list: pointer, space, count
+constexpr int kBulletSize = 0x80;
+// Where the player looks: three angles in radians, up, sideways and around. The scripts' function
+// SetPlayerLookAnglesFromAngles uses the last two of these, the second one for a pawn that stands on something turned.
+constexpr Function kLookOf = {0x1ba2070, {0xe9, 0x7b, 0x28, 0xfe, 0xff, 0xcc, 0xcc, 0xcc}};
+constexpr Function kGetLook = {0x1a562e0, {0xe9, 0x7b, 0xd5, 0x6a, 0x0a, 0xcc, 0xcc, 0xcc}};
+constexpr Function kLocalLook = {0x1a94d80, {0xe9, 0xeb, 0x4e, 0x6f, 0x0a, 0xcc, 0xcc, 0xcc}};
+constexpr Function kSetLook = {0x1a76920, {0xe9, 0x1b, 0x86, 0x6d, 0x0a, 0xcc, 0xcc, 0xcc}};
+// How a bullet falls: values of the strategy, each times one of the weapon.
+constexpr int kStrategyValues = 0xC0, kGravity = 0x518, kFallsFrom = 0x51C, kWeaponGravity = 0x7E0, kWeaponFallsFrom = 0x7E4;
+constexpr int kBulletVelocity = 0x34, kBulletFlown = 0x54;
+
+}  // namespace entities

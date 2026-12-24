@@ -1,0 +1,740 @@
+#include "menu.h"
+#include "game/capture.h"
+#include "cheats/aim.h"
+#include "cheats/cheats.h"
+#include "cheats/spin.h"
+#include "cheats/tracers.h"
+#include "cheats/view.h"
+#include "cheats/weapons.h"
+#include "game/entities.h"
+#include "imgui.h"
+#include "game/shaders.h"
+#include "cheats/visuals.h"
+#include "widgets.h"
+
+#include <algorithm>
+#include <cstdio>
+#include <cstring>
+#include <string>
+
+// A text box that keeps what is typed until it is finished. Returns true then.
+static bool NameBox(const char* id, const char* hint, uint64_t key, const std::string& saved, std::string& out) {
+    static uint64_t editing = 0;
+    static char text[64];
+    char shown[64];
+    snprintf(shown, sizeof(shown), "%s", editing == key ? text : saved.c_str());
+    ImGui::SetNextItemWidth(-1);
+    ImGui::InputTextWithHint(id, hint, shown, sizeof(shown));
+    if (ImGui::IsItemActive()) {
+        editing = key;
+        memcpy(text, shown, sizeof(text));
+    }
+    if (!ImGui::IsItemDeactivated()) return false;
+    editing = 0;
+    if (saved == shown) return false;
+    out = shown;
+    return true;
+}
+
+// One shader of a pick. Returns true when a group changed.
+static bool HitRow(const capture::Hit& h) {
+    using namespace shaders;
+    bool changed = false;
+    std::string label = Label(h.hash), game = GameNameOf(h.hash), typed;
+    ImGui::PushID(int(h.hash));
+    if (!h.compute) {
+        bool pink = Pink() == h.hash;
+        ImGui::BeginDisabled(!Usable(h.hash));
+        if (ui::Button(pink ? "Stop##try" : "Try##try", pink) && ((pink = !pink), true)) SetPink(pink ? h.hash : 0);
+        for (int i = kLights; i < kGroups; i++) {
+            ImGui::SameLine(0, ui::Px(5));
+            bool in = GroupOf(h.hash) == i;
+            if (ui::Button(groups[i].name, in)) {
+                Assign(h.hash, in ? -1 : i);
+                if (!in) groups[i].enabled = true;
+                SetPink(0);
+                changed = true;
+            }
+        }
+        ImGui::EndDisabled();
+    }
+    ui::Hint("%s, %s, %dx", game.empty() ? "no name in the game" : game.c_str(),
+                        h.compute ? "compute" : h.blended ? "see-through" : "solid", h.draws);
+    if (NameBox("##label", "Your name for it, such as fire or smoke", h.hash, label, typed)) SetLabel(h.hash, typed.c_str());
+    ImGui::PopID();
+    ImGui::Spacing();
+    return changed;
+}
+
+// Lists the shaders that drew the clicked pixel. Returns true when a group changed.
+static bool Picker() {
+    using namespace shaders;
+    static bool waiting = false;
+    static std::string note;
+    bool changed = false;
+
+    if (waiting) {
+        ImGui::TextWrapped("Click the thing you want to recolor, outside this window. The game stops for a moment.");
+        if (ui::Button("Cancel")) waiting = false;
+        else if (ImGui::IsMouseClicked(0) && !ImGui::GetIO().WantCaptureMouse) {
+            ImVec2 p = ImGui::GetIO().MousePos, size = ImGui::GetIO().DisplaySize;
+            capture::Start(p.x / size.x, p.y / size.y);
+            note.clear();
+            waiting = false;
+        }
+        return false;
+    }
+    if (capture::Busy()) {
+        ImGui::TextUnformatted("Checking every draw at that point...");
+        return false;
+    }
+    if (ui::Button("Pick something with the mouse", true, -1)) {
+        SetPink(0);
+        waiting = true;
+    }
+    if (!capture::Done()) return false;
+
+    if (capture::Saved() > 0) {
+        ImGui::AlignTextToFramePadding();
+        ImGui::Text("Pick %d", capture::Saved());
+        ImGui::SameLine();
+        std::string typed;
+        if (NameBox("##note", "What did you click? For example: campfire at night", ~0ull, note, typed)) {
+            note = typed;
+            capture::SetNote(note.c_str());
+        }
+    }
+    ui::Hint("%s", "These drew the point you clicked. Press Try to paint one pink, then add the right one to a group. "
+                       "Names are saved in bin\\labels.txt.");
+    ImGui::Spacing();
+    static const char* const kTitles[] = {"Things in the world", "Whole screen (changes everything)", "Compute (can only be named)"};
+    int listed = 0;
+    for (int kind = 0; kind < 3; kind++) {
+        int count = 0;
+        for (const capture::Hit& h : capture::Hits()) count += (h.compute ? 2 : h.wholeScreen ? 1 : 0) == kind;
+        listed += count;
+        if (!count || !ImGui::CollapsingHeader(kTitles[kind], kind ? 0 : ImGuiTreeNodeFlags_DefaultOpen)) continue;
+        for (const capture::Hit& h : capture::Hits())
+            if ((h.compute ? 2 : h.wholeScreen ? 1 : 0) == kind) changed |= HitRow(h);
+    }
+    if (!listed) ImGui::TextUnformatted("No shader changed that point.");
+    return changed;
+}
+
+// Saves once the person lets go of a slider or closes a color.
+template <typename Save>
+static void SaveWhenDone(bool& dirty, Save save) {
+    if (!dirty || ImGui::IsAnyItemActive()) return;
+    save();
+    dirty = false;
+}
+
+// ---------------------------------------------------------------- pages
+
+static bool g_lightingDirty, g_visualsDirty, g_cheatsDirty;
+
+static bool ShadersMissing() {
+    shaders::Stats stats = shaders::LastFrame();
+    if (stats.seen) return false;
+    ui::BeginCard("NOT READY");
+    if (stats.unknown)
+        ImGui::TextWrapped("The game was already running when IceWare loaded, so its shaders can't be recolored. "
+                           "Close the game completely, start the loader, then start the game again.");
+    else
+        ImGui::TextWrapped("The game has not drawn anything yet that IceWare can see.");
+    ui::Hint("%d shaders created, %d calls with unknown shaders", stats.created, stats.unknown);
+    ui::EndCard();
+    return true;
+}
+
+static void GroupCard(int i, const char* title) {
+    shaders::Group& g = shaders::groups[i];
+    ui::BeginCard(title);
+    g_lightingDirty |= ui::Switch("Recolor", &g.enabled);
+    if (g.enabled) {
+        g_lightingDirty |= ui::Color("Color", g.color);
+        g_lightingDirty |= ui::Slider("Strength", &g.strength, 0, 1, "%.2f");
+        g_lightingDirty |= ui::Slider("Brightness", &g.brightness, 0, 10, "%.2f", true);
+    }
+    if (i == shaders::kSunItself) {
+        ui::Hint("%s", g.count ? "The sun you see and its glow. Flares of other lamps change too."
+                               : "The game has not loaded the sun yet.");
+    } else if (i >= kLights) {
+        ui::Hint(g.count ? g.count == 1 ? "%d shader" : "%d shaders" : "Nothing here yet. Add it on the Picker page.", g.count);
+        if (g.enabled && g.count && ui::Button("Forget these shaders")) {
+            shaders::ClearGroup(i);
+            g_lightingDirty = true;
+        }
+    }
+    ui::EndCard();
+}
+
+static void LightPage() {
+    if (ShadersMissing()) return;
+    ui::BeginCards();
+    GroupCard(shaders::kSunItself, "SUN");
+    GroupCard(kSun, "SUNLIGHT");
+    GroupCard(kAmbient, "LIGHT FROM THE SKY");
+    ui::NextColumn();
+    GroupCard(kSky, "SKY");
+    GroupCard(kLamps, "LAMPS AND FIRELIGHT");
+    ui::EndCards();
+}
+
+static void ThingsPage() {
+    if (ShadersMissing()) return;
+    ui::BeginCards();
+    GroupCard(shaders::kClouds, "CLOUDS");
+    GroupCard(shaders::kSmoke, "SMOKE");
+    ui::NextColumn();
+    GroupCard(shaders::kFire, "FIRE");
+    GroupCard(shaders::kOther, "OTHER");
+    ui::EndCards();
+}
+
+static void PickerPage() {
+    if (ShadersMissing()) return;
+    ui::BeginCard("FIND A SHADER");
+    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(ui::Px(8), ui::Px(6)));
+    g_lightingDirty |= Picker();
+    ImGui::PopStyleVar();
+    shaders::Stats stats = shaders::LastFrame();
+    ui::Hint("%d shaders in this frame, %d can be recolored", stats.seen, stats.usable);
+    ui::EndCard();
+}
+
+static void StatusCard() {
+    visuals::Settings& s = visuals::settings;
+    if (!s.Any()) return;
+    ui::BeginCard("STATUS");
+    visuals::Stats stats = visuals::LastFrame();
+    switch (entities::Status()) {
+    case entities::State::kWrongVersion:
+        ImGui::TextWrapped("This version of the game is different from the one IceWare knows, so it can't find the people in it.");
+        break;
+    case entities::State::kStopped:
+        ImGui::TextWrapped("Reading the people in the game failed, so this is off until the next start. Details are in FarCry5Trainer.log.");
+        break;
+    case entities::State::kRunning:
+        ui::Hint("Nearby: %d people, %d animals, %d vehicles", stats.people, stats.animals, stats.vehicles);
+        ui::Hint("%d shown", stats.shown);
+        if (s.Chams() && s.model) ui::Hint("%d model parts drawn again", stats.parts);
+        if (!stats.camera) ui::Hint("Waiting for the game to draw the world.");
+        break;
+    default:
+        ui::Hint("Starting...");
+    }
+    ui::EndCard();
+}
+
+static int g_group = visuals::kHostiles;  // whose switches and colors the pages show
+
+// Whose switches these are. The dot is on the groups for which something of the page is on.
+template <typename IsOn, typename Copy>
+static void GroupTabs(IsOn isOn, Copy copy) {
+    static const char* const kNames[] = {"Hostiles", "Friendlies", "Neutral", "Animals", "Vehicles"};
+    visuals::Style* groups = visuals::settings.groups;
+    bool marked[visuals::kGroups];
+    for (int g = 0; g < visuals::kGroups; g++) marked[g] = isOn(groups[g]);
+    ui::Tabs(kNames, marked, visuals::kGroups, &g_group);
+    if (ui::Button("Use these switches for all groups")) {
+        for (int g = 0; g < visuals::kGroups; g++) copy(groups[g], groups[g_group]);
+        g_visualsDirty = true;
+    }
+}
+
+static void AllGroupsCard(bool chams) {
+    visuals::Settings& s = visuals::settings;
+    ui::BeginCard("ALL GROUPS");
+    if (chams) {
+        static const char* const kShapes[] = {"Game model", "Simple body"};
+        int shape = s.model ? 0 : 1;
+        if (ui::Choice("Shape", &shape, kShapes, 2)) {
+            s.model = shape == 0;
+            g_visualsDirty = true;
+        }
+        if (!s.model) ui::Hint("Animals and vehicles need the game model.");
+        g_visualsDirty |= ui::Slider("Strength", &s.strength, 0.1f, 1, "%.2f");
+    }
+    g_visualsDirty |= ui::Slider("Distance", &s.distance, 20, 1000, "%.0f m", true);
+    ui::EndCard();
+}
+
+static void PreviewCard(int group, bool walls = true) {
+    static bool occluded = false;
+    ui::BeginCard("PREVIEW");
+    ImVec2 size(ImGui::GetContentRegionAvail().x, ui::Px(236));
+    visuals::WantPreview(UINT(size.x), UINT(size.y), group, walls && occluded);
+    ImVec2 at = ImGui::GetCursorScreenPos(), end(at.x + size.x, at.y + size.y);
+    ImDrawList* d = ImGui::GetWindowDrawList();
+    if (ID3D11ShaderResourceView* picture = visuals::Preview())
+        d->AddImageRounded(ImTextureRef(ImTextureID(reinterpret_cast<uintptr_t>(picture))), at, end, ImVec2(0, 0), ImVec2(1, 1), IM_COL32_WHITE, ui::Px(6));
+    d->AddRect(at, end, ImGui::GetColorU32(ImGuiCol_Border), ui::Px(6));
+    ImGui::Dummy(size);
+    if (walls) ui::Switch("Occluded", &occluded);
+    ui::EndCard();
+}
+
+static const char* const kModes[] = {"Textured", "Flat", "Metallic", "Prisma"};
+
+// The player's own arms, weapon and body.
+static void LocalPage() {
+    static const char* const kNames[] = {"Arms", "Weapon", "Body"};
+    static const int kWhich[] = {visuals::kArms, visuals::kWeapon, visuals::kSelf};
+    static int part = 0;
+    visuals::Settings& s = visuals::settings;
+    bool marked[3];
+    for (int i = 0; i < 3; i++) marked[i] = s.groups[kWhich[i]].chams;
+    ui::Tabs(kNames, marked, 3, &part);
+    visuals::Style& g = s.groups[kWhich[part]];
+    bool body = kWhich[part] == visuals::kSelf;
+    ui::BeginCards();
+    ui::BeginCard("CHAMS");
+    g_visualsDirty |= ui::Switch("Enabled", &g.chams);
+    g_visualsDirty |= ui::Choice("Mode", &g.mode, kModes, 4);
+    if (body) g_visualsDirty |= ui::Switch("Show through walls", &g.throughWalls);
+    g_visualsDirty |= ui::Color(body ? "In sight" : "Color", g.visible);
+    if (body) {
+        g_visualsDirty |= ui::Color("Occluded", g.hidden);
+        ui::Hint("Your body is only seen in third person, which is on the View page.");
+    }
+    ui::EndCard();
+    ui::BeginCard("ALL CHAMS");
+    g_visualsDirty |= ui::Slider("Strength", &s.strength, 0.1f, 1, "%.2f");
+    if (!s.model && !body) {
+        ImGui::TextWrapped("Arms and weapon need the game's own model, but the shape is set to a simple body.");
+        if (ui::Button("Use the game model")) s.model = g_visualsDirty = true;
+    }
+    ui::EndCard();
+    ui::NextColumn();
+    PreviewCard(kWhich[part], body);
+    StatusCard();
+    ui::EndCards();
+}
+
+static void ChamsPage() {
+    GroupTabs([](const visuals::Style& g) { return g.chams; }, [](visuals::Style& to, const visuals::Style& from) {
+        to.chams = from.chams;
+        to.mode = from.mode;
+        to.throughWalls = from.throughWalls;
+    });
+    visuals::Style& g = visuals::settings.groups[g_group];
+    ui::BeginCards();
+    ui::BeginCard("CHAMS");
+    g_visualsDirty |= ui::Switch("Enabled", &g.chams);
+    g_visualsDirty |= ui::Choice("Mode", &g.mode, kModes, 4);
+    g_visualsDirty |= ui::Switch("Show through walls", &g.throughWalls);
+    g_visualsDirty |= ui::Color("In sight", g.visible);
+    g_visualsDirty |= ui::Color("Occluded", g.hidden);
+    ui::EndCard();
+    AllGroupsCard(true);
+    ui::NextColumn();
+    PreviewCard(g_group);
+    StatusCard();
+    ui::EndCards();
+}
+
+static void ViewPage() {
+    cheats::Settings& s = cheats::settings;
+    entities::GameView game = entities::GamesView();
+    bool changed = false;
+    ui::BeginCards();
+    ui::BeginCard("FIELD OF VIEW");
+    changed |= ui::Switch("Enabled", &s.fov);
+    if (s.degrees == 0) s.degrees = 90;
+    changed |= ui::Slider("Degrees", &s.degrees, 50, 140, "%.0f");
+    if (game.degrees > 0) ui::Hint("The game's own is %.0f", game.degrees);
+    ui::EndCard();
+    ui::BeginCard("THIRD PERSON");
+    changed |= ui::Switch("Enabled", &s.third);
+    changed |= ui::Slider("Distance", &s.thirdBack, 1, 8, "%.1f m");
+    changed |= ui::Slider("Left / right", &s.thirdRight, -1.5f, 1.5f, "%.2f m");
+    changed |= ui::Slider("Down / up", &s.thirdUp, -1, 1.5f, "%.2f m");
+    static const char* const kKeys[] = {"None", "F6", "F7", "F8", "F10", "Mouse 4", "Mouse 5"};
+    static const int kCodes[] = {0, VK_F6, VK_F7, VK_F8, VK_F10, VK_XBUTTON1, VK_XBUTTON2};
+    int key = 0;
+    for (int i = 0; i < IM_ARRAYSIZE(kCodes); i++) if (kCodes[i] == int(s.thirdKey)) key = i;
+    if (ui::Choice("Key", &key, kKeys, IM_ARRAYSIZE(kKeys))) {
+        s.thirdKey = float(kCodes[key]);
+        changed = true;
+    }
+    ui::Hint("The camera stops at walls.");
+    ui::EndCard();
+    if (s.fov || s.hands || s.third) {
+        ui::BeginCard("STATUS");
+        entities::State state = entities::Status();
+        if (state == entities::State::kWrongVersion)
+            ImGui::TextWrapped("This version of the game is different from the one IceWare knows, so these do nothing.");
+        else if (state == entities::State::kStopped || !entities::ViewWorks())
+            ImGui::TextWrapped("Something in the game was not as expected, so these are off until the next start. Details are in FarCry5Trainer.log.");
+        else if (s.third && !entities::ThirdWorks())
+            ImGui::TextWrapped("Third person did not work as expected, so it is off until the next start. Details are in FarCry5Trainer.log.");
+        else if (state != entities::State::kRunning || ((s.fov || s.hands) && game.degrees == 0))
+            ui::Hint("Waiting for the game's camera.");
+        else
+            ui::Hint("Ready");
+        ui::EndCard();
+    }
+    ui::NextColumn();
+    ui::BeginCard("VIEWMODEL");
+    changed |= ui::Switch("Enabled", &s.hands);
+    if (s.handsDegrees == 0) s.handsDegrees = 60;
+    changed |= ui::Slider("Field of view", &s.handsDegrees, 30, 130, "%.0f");
+    if (game.handsDegrees > 0) ui::Hint("The game's own is %.0f", game.handsDegrees);
+    changed |= ui::Slider("Left / right", &s.right, -30, 30, "%.1f cm");
+    changed |= ui::Slider("Back / forward", &s.forward, -30, 30, "%.1f cm");
+    changed |= ui::Slider("Down / up", &s.up, -30, 30, "%.1f cm");
+    if (ui::Button("Back to the middle")) {
+        s.right = s.forward = s.up = 0;
+        changed = true;
+    }
+    ui::Hint("The position returns to normal while you aim.");
+    ui::EndCard();
+    ui::BeginCard("WATERMARK");
+    changed |= ui::Switch("Enabled", &s.watermark);
+    ui::Hint("The name, frames per second and time at the top right. It stays when the menu is closed.");
+    ui::EndCard();
+    ui::EndCards();
+    if (changed) {
+        cheats::Apply();
+        g_cheatsDirty = true;
+    }
+}
+
+static void AimPage() {
+    cheats::Settings& s = cheats::settings;
+    visuals::Circle& circle = visuals::settings.circle;
+    bool changed = false;
+    auto choice = [&](const char* name, float& value, const char* const* names, int count) {
+        int i = std::min(std::max(int(value), 0), count - 1);
+        if (!ui::Choice(name, &i, names, count)) return;
+        value = float(i);
+        changed = true;
+    };
+    ui::BeginCards();
+    ui::BeginCard("AIMBOT");
+    static const char* const kModes[] = {"Off", "Snap", "Silent"};
+    static const char* const kParts[] = {"Head", "Neck", "Chest", "Nearest"};
+    choice("Mode", s.aimMode, kModes, 3);
+    choice("Aim at", s.aimPart, kParts, 4);
+    if (int(s.aimMode) == entities::kSnapAim) {
+        static const char* const kKeys[] = {"Always", "Right mouse", "Left mouse", "Mouse 4", "Mouse 5", "Shift", "Alt"};
+        static const int kCodes[] = {0, VK_RBUTTON, VK_LBUTTON, VK_XBUTTON1, VK_XBUTTON2, VK_SHIFT, VK_MENU};
+        int key = 0;
+        for (int i = 0; i < IM_ARRAYSIZE(kCodes); i++) if (kCodes[i] == int(s.aimKey)) key = i;
+        if (ui::Choice("While holding", &key, kKeys, IM_ARRAYSIZE(kKeys))) { s.aimKey = float(kCodes[key]); changed = true; }
+        changed |= ui::Slider("Smoothing", &s.aimSmooth, 0, 1, "%.2f s");
+        ui::Hint("Turns your view to the target.");
+    } else if (int(s.aimMode) == entities::kSilentAim) {
+        ui::Hint("Your view stays where it is. Only your bullets fly to the target.");
+    }
+    ui::EndCard();
+    ui::BeginCard("MAGIC BULLET");
+    changed |= ui::Switch("Enabled##magic", &s.aimMagic);
+    ui::Hint("Your bullets start right in front of the target, so cover does not stop them. Works with every mode.");
+    ui::EndCard();
+    if (s.Aims()) {
+        ui::BeginCard("STATUS");
+        entities::State state = entities::Status();
+        if (state == entities::State::kWrongVersion)
+            ImGui::TextWrapped("This version of the game is different from the one IceWare knows, so this does nothing.");
+        else if (state == entities::State::kStopped || !entities::AimWorks())
+            ImGui::TextWrapped("Something in the game was not as expected, so this is off until the next start. Details are in FarCry5Trainer.log.");
+        else if (state != entities::State::kRunning) ui::Hint("Starting...");
+        else ui::Hint(entities::HasTarget() ? "Ready. There is a target." : "Ready. No target now.");
+        ui::EndCard();
+    }
+    ui::NextColumn();
+    ui::BeginCard("TARGETS");
+    changed |= ui::Switch("Enemies", &s.aimEnemies);
+    changed |= ui::Switch("Friendlies", &s.aimFriendlies);
+    changed |= ui::Switch("Animals", &s.aimAnimals);
+    ui::Hint(s.aimEnemies || s.aimFriendlies || s.aimAnimals ? "Neutral people are left out." : "Nothing is chosen, so there is never a target.");
+    ui::EndCard();
+    ui::BeginCard("RANGE");
+    changed |= ui::Slider("Field of view", &s.aimDegrees, 1, 90, "%.0f\xC2\xB0");
+    changed |= ui::Slider("Distance", &s.aimDistance, 10, 500, "%.0f m");
+    changed |= ui::Switch("Only visible", &s.aimVisible);
+    if (s.aimMagic) ui::Hint("Magic bullet also picks targets behind cover.");
+    ui::EndCard();
+    ui::BeginCard("CIRCLE");
+    g_visualsDirty |= ui::Switch("Show field of view", &circle.on);
+    g_visualsDirty |= ui::Color("Color", circle.color);
+    g_visualsDirty |= ui::Color("With a target", circle.found);
+    ui::EndCard();
+    ui::EndCards();
+    if (changed) {
+        cheats::Apply();
+        g_cheatsDirty = true;
+    }
+}
+
+static void FunPage() {
+    cheats::Settings& s = cheats::settings;
+    bool changed = false;
+    ui::BeginCards();
+    // As shown in the menu, and what each is for the game. Backwards is only for yaw.
+    static const int kModes[] = {entities::kNoSpin, entities::kSpinStatic, entities::kSpinAround, entities::kSpinJitter, entities::kSpinRandom, entities::kSpinBackwards};
+    static const char* const kNames[] = {"Off", "Static", "Spin", "Jitter", "Random", "Backwards"};
+    static const char* const kPitchNames[] = {"Off", "Static", "Up and down", "Jitter", "Random"};
+    auto choose = [&](const char* const* names, int count, float& mode) {
+        int m = 0;
+        for (int i = 0; i < count; i++) if (kModes[i] == int(mode)) m = i;
+        if (ui::Choice("Mode", &m, names, count)) {
+            mode = float(kModes[m]);
+            changed = true;
+        }
+        return kModes[m];
+    };
+    auto turning = [&](int count, float& mode, float& angle, float& speed, float& width) {
+        int m = choose(kNames, count, mode);
+        if (m == entities::kNoSpin) return;
+        changed |= ui::Slider("Angle", &angle, -180, 180, "%.0f\xC2\xB0");
+        if (m == entities::kSpinAround) changed |= ui::Slider("Speed", &speed, -5, 5, "%.1f turns/s");
+        if (m == entities::kSpinJitter) changed |= ui::Slider("Width", &width, 0, 180, "%.0f\xC2\xB0");
+    };
+    ui::BeginCard("SPINBOT YAW");
+    ImGui::PushID("yaw");
+    turning(6, s.yawMode, s.yawAngle, s.yawSpeed, s.yawWidth);
+    ImGui::PopID();
+    ui::Hint("Turns you around. Static keeps one angle, and the other modes add it.");
+    ui::EndCard();
+    ui::BeginCard("SPINBOT PITCH");
+    ImGui::PushID("pitch");
+    int pitch = choose(kPitchNames, 5, s.lookMode);
+    if (pitch != entities::kNoSpin) changed |= ui::Slider("Down / up", &s.lookAngle, -89, 89, "%.0f\xC2\xB0");
+    if (pitch == entities::kSpinAround) changed |= ui::Slider("Speed", &s.lookSpeed, 0, 5, "%.1f per second");
+    if (pitch == entities::kSpinAround || pitch == entities::kSpinJitter) changed |= ui::Slider("Width", &s.lookWidth, 0, 178, "%.0f\xC2\xB0");
+    ImGui::PopID();
+    ui::Hint("Bends your head and back as if you looked up or down.");
+    ui::EndCard();
+    if (s.Spins()) {
+        ui::BeginCard("STATUS");
+        entities::State state = entities::Status();
+        if (state == entities::State::kWrongVersion)
+            ImGui::TextWrapped("This version of the game is different from the one IceWare knows, so this does nothing.");
+        else if (state == entities::State::kStopped || !entities::SpinWorks())
+            ImGui::TextWrapped("Something in the game was not as expected, so this is off until the next start. Details are in FarCry5Trainer.log.");
+        else if (!s.third) ui::Hint("Turn on third person to see it.");
+        else if (state != entities::State::kRunning) ui::Hint("Starting...");
+        else ui::Hint(entities::FirstPerson() ? "The game shows only your arms now." : "Ready");
+        ui::EndCard();
+    }
+    ui::NextColumn();
+    ui::BeginCard("OTHER MANIPULATION");
+    ImGui::PushID("tilt");
+    turning(5, s.pitchMode, s.pitchAngle, s.pitchSpeed, s.pitchWidth);
+    if (s.pitchMode != 0) changed |= ui::Switch("Around the middle", &s.pitchMiddle);
+    ImGui::PopID();
+    ui::Hint("Tilts your whole body, forward above 0. It turns around your feet, or around the middle of your body.");
+    ui::EndCard();
+    ui::BeginCard("THIRD PERSON");
+    changed |= ui::Switch("Enabled", &s.third);
+    ui::Hint("Distance and key are on the View page. Only your drawn body turns. You still look, walk and shoot as before.");
+    ui::EndCard();
+    ui::EndCards();
+    if (changed) {
+        cheats::Apply();
+        g_cheatsDirty = true;
+    }
+}
+
+static void PlayerPage() {
+    cheats::Settings& s = cheats::settings;
+    bool changed = false;
+    ui::BeginCards();
+    ui::BeginCard("HEALTH");
+    changed |= ui::Switch("God mode", &s.god);
+    ui::EndCard();
+    ui::BeginCard("CAMERA");
+    changed |= ui::Switch("No camera bob", &s.noBob);
+    ui::EndCard();
+    if (s.Any()) {
+        ui::BeginCard("STATUS");
+        entities::State state = entities::Status();
+        if (state == entities::State::kWrongVersion)
+            ImGui::TextWrapped("This version of the game is different from the one IceWare knows, so these do nothing.");
+        else if (state == entities::State::kStopped)
+            ImGui::TextWrapped("Something in the game was not as expected, so these are off until the next start. Details are in FarCry5Trainer.log.");
+        else if (state != entities::State::kRunning)
+            ui::Hint("Starting...");
+        else if (!entities::WeaponsWork())
+            ImGui::TextWrapped("The game's weapons are not built as expected, so only god mode works.");
+        else
+            ui::Hint("Ready");
+        ui::EndCard();
+    }
+    ui::NextColumn();
+    ui::BeginCard("WEAPONS");
+    changed |= ui::Switch("Infinite ammo", &s.ammo);
+    changed |= ui::Switch("No spread", &s.noSpread);
+    changed |= ui::Switch("No recoil", &s.noRecoil);
+    changed |= ui::Switch("No overheat", &s.noHeat);
+    changed |= ui::Switch("Infinite throwables", &s.throwables);
+    changed |= ui::Switch("Rapid fire", &s.rapid);
+    if (s.rapid) changed |= ui::Slider("Speed", &s.rapidSpeed, 1.5f, 5, "%.1fx");
+    ui::EndCard();
+    ui::EndCards();
+    if (changed) {
+        cheats::Apply();
+        g_cheatsDirty = true;
+    }
+}
+
+static void EspPage() {
+    static const char* const kStyles[] = {"Off", "Full", "Corners"};
+    GroupTabs([](const visuals::Style& g) { return g.boxStyle || g.skeleton || g.health; }, [](visuals::Style& to, const visuals::Style& from) {
+        to.boxStyle = from.boxStyle;
+        to.skeleton = from.skeleton;
+        to.health = from.health;
+    });
+    visuals::Style& g = visuals::settings.groups[g_group];
+    bool people = g_group < visuals::kAnimals;
+    ui::BeginCards();
+    ui::BeginCard("ESP");
+    g_visualsDirty |= ui::Choice("Box", &g.boxStyle, kStyles, 3);
+    if (people) g_visualsDirty |= ui::Switch("Skeleton", &g.skeleton);
+    g_visualsDirty |= ui::Switch("Health bar", &g.health);
+    g_visualsDirty |= ui::Color("Box color", g.box);
+    if (people) g_visualsDirty |= ui::Color("Skeleton color", g.bones);
+    ui::EndCard();
+    AllGroupsCard(false);
+    ui::NextColumn();
+    PreviewCard(g_group);
+    StatusCard();
+    ui::EndCards();
+}
+
+static void TracersPage() {
+    visuals::Tracers& t = visuals::settings.tracers;
+    ui::BeginCards();
+    ui::BeginCard("YOUR SHOTS");
+    g_visualsDirty |= ui::Switch("Enabled", &t.mine);
+    g_visualsDirty |= ui::Color("Color", t.mineColor);
+    ui::EndCard();
+    ui::BeginCard("EVERYBODY ELSE'S SHOTS");
+    g_visualsDirty |= ui::Switch("Enabled##others", &t.others);
+    g_visualsDirty |= ui::Color("Color##others", t.othersColor);
+    ui::EndCard();
+    ui::BeginCard("HITMARKER");
+    g_visualsDirty |= ui::Switch("Enabled##marks", &t.marks);
+    g_visualsDirty |= ui::Color("Color##marks", t.markColor);
+    g_visualsDirty |= ui::Slider("Size", &t.markSize, 4, 30, "%.0f");
+    ui::Hint("A cross where a tracer hits a person, an animal or anything else with health.");
+    ui::EndCard();
+    ui::NextColumn();
+    ui::BeginCard("LOOK");
+    g_visualsDirty |= ui::Slider("Stay for", &t.show, 0, 10, "%.1f s");
+    g_visualsDirty |= ui::Slider("Fade out over", &t.fade, 0, 5, "%.1f s");
+    g_visualsDirty |= ui::Slider("Thickness", &t.width, 1, 8, "%.1f");
+    g_visualsDirty |= ui::Switch("Show through walls", &t.throughWalls);
+    ui::Hint("The time starts when the bullet hits something.");
+    ui::EndCard();
+    if (t.Any()) {
+        ui::BeginCard("STATUS");
+        entities::State state = entities::Status();
+        if (state == entities::State::kWrongVersion)
+            ImGui::TextWrapped("This version of the game is different from the one IceWare knows, so it can't find the bullets in it.");
+        else if (!entities::TracersWork())
+            ImGui::TextWrapped("Reading the bullets did not work as expected, so tracers are off until the next start. Details are in FarCry5Trainer.log.");
+        else if (state != entities::State::kRunning) ui::Hint("Starting...");
+        else if (!visuals::LastFrame().camera) ui::Hint("Waiting for the game to draw the world.");
+        else ui::Hint("Ready. Bullets only, not arrows, rockets or flames.");
+        ui::EndCard();
+    }
+    ui::EndCards();
+}
+
+// ---------------------------------------------------------------- the watermark
+
+void DrawWatermark() {
+    // The frames of half a second are counted, so that the number stays readable.
+    static float shown, seconds;
+    static int frames;
+    float step = ImGui::GetIO().DeltaTime;
+    if (step > 1) {  // it was not drawn for a while
+        shown = seconds = 0;
+        frames = 0;
+    } else {
+        seconds += step;
+        frames++;
+    }
+    if (frames && (seconds >= 0.5f || shown == 0)) shown = float(frames) / std::max(seconds, 0.0001f);
+    if (seconds >= 0.5f) {
+        seconds = 0;
+        frames = 0;
+    }
+    SYSTEMTIME now;
+    GetLocalTime(&now);
+    char fps[32], time[32];
+    snprintf(fps, sizeof(fps), "%.0f FPS", shown);
+    snprintf(time, sizeof(time), "%02d:%02d:%02d", now.wHour, now.wMinute, now.wSecond);
+    const char* const parts[] = {fps, time};
+    ui::Watermark("IceWare", parts, 2);
+}
+
+// ---------------------------------------------------------------- the window
+
+void DrawMenu() {
+    static const struct Page { const char *section, *name; ui::Icon icon; void (*draw)(); } kPages[] = {
+        {"World", "Lighting", ui::kSun, LightPage},
+        {nullptr, "Things", ui::kDrop, ThingsPage},
+        {nullptr, "Picker", ui::kTarget, PickerPage},
+        {"Visuals", "Chams", ui::kPerson, ChamsPage},
+        {nullptr, "ESP", ui::kBox, EspPage},
+        {nullptr, "Local", ui::kHand, LocalPage},
+        {nullptr, "Tracers", ui::kBullet, TracersPage},
+        {nullptr, "View", ui::kEye, ViewPage},
+        {"Cheats", "Aim", ui::kCross, AimPage},
+        {nullptr, "Player", ui::kShield, PlayerPage},
+        {nullptr, "Fun", ui::kSpin, FunPage},
+    };
+    static int current = 0;
+    using ui::Px;
+
+    ImVec2 screen = ImGui::GetIO().DisplaySize;
+    ImVec2 window(std::min(Px(780), screen.x), std::min(Px(690), screen.y));
+    ImGui::SetNextWindowPos(ImVec2(std::min(Px(60), (screen.x - window.x) / 2), std::min(Px(60), (screen.y - window.y) / 2)), ImGuiCond_FirstUseEver);
+    ImGui::SetNextWindowSize(window);
+    if (ImGui::Begin("IceWare", nullptr, ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse)) {
+        float side = Px(172);
+        ImVec2 at = ImGui::GetWindowPos(), size = ImGui::GetWindowSize();
+        ImDrawList* d = ImGui::GetWindowDrawList();
+        d->AddRectFilled(at, ImVec2(at.x + side, at.y + size.y), IM_COL32(10, 17, 27, 255), Px(10), ImDrawFlags_RoundCornersLeft);
+        d->AddLine(ImVec2(at.x + side, at.y), ImVec2(at.x + side, at.y + size.y), ImGui::GetColorU32(ImGuiCol_Border));
+
+        ImGui::PushStyleColor(ImGuiCol_ChildBg, IM_COL32(0, 0, 0, 0));
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(Px(12), Px(16)));
+        ImGui::BeginChild("sidebar", ImVec2(side, 0), ImGuiChildFlags_AlwaysUseWindowPadding, ImGuiWindowFlags_NoScrollbar);
+        ui::Logo("IceWare", "Far Cry 5");
+        for (int i = 0; i < IM_ARRAYSIZE(kPages); i++) {
+            if (kPages[i].section) ui::Heading(kPages[i].section);
+            if (ui::NavItem(kPages[i].name, kPages[i].icon, i == current)) current = i;
+        }
+        if (ImGui::GetCursorPosY() <= ImGui::GetWindowHeight() - Px(74)) {  // left out when a small screen has no room
+            ImGui::SetCursorPosY(ImGui::GetWindowHeight() - Px(74));
+            ImGui::SetCursorPosX(ImGui::GetCursorPosX() + Px(8));
+            ImGui::BeginGroup();
+            ui::Hint("%.0f FPS\nInsert: show or hide\nEnd: switch off", ImGui::GetIO().Framerate);
+            ImGui::EndGroup();
+        }
+        ImGui::EndChild();
+
+        ImGui::SameLine(0, 0);
+        ImGui::PopStyleVar();
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(Px(18), Px(16)));
+        ImGui::PushID(current);  // each page keeps its own scroll position
+        ImGui::BeginChild("page", ImVec2(0, 0), ImGuiChildFlags_AlwaysUseWindowPadding);
+        ImGui::PopStyleVar();
+        ImGui::PopStyleColor();
+        ui::Title(kPages[current].name);
+        kPages[current].draw();
+        ImGui::EndChild();
+        ImGui::PopID();
+        ui::DraggedColor();
+    }
+    ImGui::End();
+    SaveWhenDone(g_lightingDirty, shaders::Save);
+    SaveWhenDone(g_visualsDirty, visuals::Save);
+    SaveWhenDone(g_cheatsDirty, cheats::Save);
+}

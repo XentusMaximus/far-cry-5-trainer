@@ -1,0 +1,604 @@
+// Internal trainer: hooks the swap chain's Present and draws an ImGui window there.
+#include <windows.h>
+#include <d3d11.h>
+#include <dxgi1_2.h>
+#include <initializer_list>
+
+#include "MinHook.h"
+#include "game/capture.h"
+#include "cheats/aim.h"
+#include "cheats/cheats.h"
+#include "game/entities.h"
+#include "backends/imgui_impl_dx11.h"
+#include "backends/imgui_impl_win32.h"
+#include "imgui.h"
+#include "imgui_internal.h"
+#include "menu/input.h"
+#include "game/log.h"
+#include "menu/menu.h"
+#include "game/shaders.h"
+#include "cheats/visuals.h"
+#include "menu/widgets.h"
+
+extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND, UINT, WPARAM, LPARAM);
+
+namespace {
+
+constexpr int kMenuKey = VK_INSERT;
+constexpr int kOffKey = VK_END;
+
+using PresentFn = HRESULT(STDMETHODCALLTYPE*)(IDXGISwapChain*, UINT, UINT);
+using Present1Fn = HRESULT(STDMETHODCALLTYPE*)(IDXGISwapChain1*, UINT, UINT, const DXGI_PRESENT_PARAMETERS*);
+
+HMODULE g_self;
+PresentFn g_present;
+Present1Fn g_present1;
+decltype(&SetCursorPos) g_setCursorPos;
+decltype(&ClipCursor) g_clipCursor;
+decltype(&GetRawInputData) g_getRawInputData;
+decltype(&GetRawInputBuffer) g_getRawInputBuffer;
+
+// Present and the window procedure can run on different threads and both use ImGui.
+CRITICAL_SECTION g_lock;
+struct Lock {
+    Lock() { EnterCriticalSection(&g_lock); }
+    ~Lock() { LeaveCriticalSection(&g_lock); }
+};
+
+volatile LONG g_open;
+DWORD g_presentDepth;  // TLS slot: Present may call Present1 internally
+
+HWND g_hwnd;
+ID3D11Device* g_device;
+void* volatile g_gamePSSetShader;  // from the game's own context, hooked by the main thread
+void* volatile g_gameCSSetShader;
+ID3D11DeviceContext* g_context;
+bool g_failed;
+
+bool g_haveClip;  // the cursor clip the game wants, put back when the menu closes
+RECT g_clip;
+
+// ---------------------------------------------------------------- input
+
+constexpr wchar_t kProcProperty[] = L"FarCry5TrainerWndProc";
+
+// The original procedure is kept on the window itself, so ours can stay in place for good. An
+// overlay may have wrapped it since, and taking it out would leave the overlay with a dead pointer.
+LRESULT CallGame(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
+    WNDPROC game = WNDPROC(GetPropW(hwnd, kProcProperty));
+    if (msg == WM_NCDESTROY) RemovePropW(hwnd, kProcProperty);
+    if (IsWindowUnicode(hwnd)) return game ? CallWindowProcW(game, hwnd, msg, wp, lp) : DefWindowProcW(hwnd, msg, wp, lp);
+    return game ? CallWindowProcA(game, hwnd, msg, wp, lp) : DefWindowProcA(hwnd, msg, wp, lp);
+}
+
+LRESULT CALLBACK HookedWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
+    if (g_open && hwnd == g_hwnd) {
+        bool mouseButton = (msg >= WM_LBUTTONDOWN && msg <= WM_MBUTTONDBLCLK) ||
+                           (msg >= WM_XBUTTONDOWN && msg <= WM_XBUTTONDBLCLK);
+        bool captured = (msg >= WM_MOUSEFIRST && msg <= WM_MOUSELAST) || (msg >= WM_KEYFIRST && msg <= WM_KEYLAST);
+        // Captured input comes from input::Feed. Without it, buttons are polled, see PollInput.
+        if (msg != WM_SETCURSOR && !(input::Working() ? captured : mouseButton)) {
+            Lock lock;
+            if (ImGui::GetCurrentContext()) ImGui_ImplWin32_WndProcHandler(hwnd, msg, wp, lp);
+        }
+        switch (msg) {
+        case WM_SETCURSOR:
+            if (LOWORD(lp) == HTCLIENT) { SetCursor(nullptr); return TRUE; }
+            break;
+        case WM_KEYDOWN: case WM_CHAR:
+        case WM_MOUSEMOVE: case WM_MOUSEWHEEL: case WM_MOUSEHWHEEL:
+        case WM_LBUTTONDOWN: case WM_LBUTTONDBLCLK:
+        case WM_RBUTTONDOWN: case WM_RBUTTONDBLCLK:
+        case WM_MBUTTONDOWN: case WM_MBUTTONDBLCLK:
+        case WM_XBUTTONDOWN: case WM_XBUTTONDBLCLK:
+            return 0;  // releases still go to the game, so that no key stays stuck
+        }
+    }
+    return CallGame(hwnd, msg, wp, lp);
+}
+
+// Removes movement and presses from raw input but keeps releases.
+void NeutraliseRawInput(RAWINPUT* in) {
+    if (in->header.dwType == RIM_TYPEMOUSE) {
+        in->data.mouse.usFlags = MOUSE_MOVE_RELATIVE;
+        in->data.mouse.lLastX = in->data.mouse.lLastY = 0;
+        in->data.mouse.usButtonFlags &= RI_MOUSE_LEFT_BUTTON_UP | RI_MOUSE_RIGHT_BUTTON_UP |
+                                        RI_MOUSE_MIDDLE_BUTTON_UP | RI_MOUSE_BUTTON_4_UP | RI_MOUSE_BUTTON_5_UP;
+        in->data.mouse.usButtonData = 0;
+    } else if (in->header.dwType == RIM_TYPEKEYBOARD) {
+        in->data.keyboard.Flags |= RI_KEY_BREAK;
+        in->data.keyboard.Message = WM_KEYUP;
+    }
+}
+
+UINT WINAPI HookedGetRawInputData(HRAWINPUT h, UINT cmd, LPVOID data, PUINT size, UINT header) {
+    UINT r = g_getRawInputData(h, cmd, data, size, header);
+    if (g_open && cmd == RID_INPUT && data && r != UINT(-1) && r > 0) NeutraliseRawInput(static_cast<RAWINPUT*>(data));
+    return r;
+}
+
+UINT WINAPI HookedGetRawInputBuffer(PRAWINPUT data, PUINT size, UINT header) {
+    UINT count = g_getRawInputBuffer(data, size, header);
+    if (g_open && data && count != UINT(-1)) {
+        BYTE* p = reinterpret_cast<BYTE*>(data);
+        for (UINT i = 0; i < count; i++) {
+            RAWINPUT* in = reinterpret_cast<RAWINPUT*>(p);
+            p += (in->header.dwSize + 7) & ~7u;
+            NeutraliseRawInput(in);
+        }
+    }
+    return count;
+}
+
+BOOL WINAPI HookedSetCursorPos(int x, int y) {
+    return g_open ? TRUE : g_setCursorPos(x, y);
+}
+
+BOOL WINAPI HookedClipCursor(const RECT* rect) {
+    Lock lock;
+    g_haveClip = rect != nullptr;
+    if (rect) g_clip = *rect;
+    return g_clipCursor(g_open ? nullptr : rect);
+}
+
+void SetOpen(bool open) {
+    if (open) {
+        g_haveClip = GetClipCursor(&g_clip) != FALSE;
+        InterlockedExchange(&g_open, 1);
+        g_clipCursor(nullptr);
+        input::Capture(g_hwnd);
+    } else {
+        input::Release();
+        InterlockedExchange(&g_open, 0);
+        if (g_haveClip) g_clipCursor(&g_clip);
+    }
+    ImGui::GetIO().MouseDrawCursor = open;
+    ImGui::GetIO().ClearInputKeys();
+    ImGui::ClearActiveID();  // otherwise a text box stays active and End is taken as typing
+}
+
+// The mouse and hotkeys are polled because a game can turn off the normal window messages.
+void PollInput() {
+    static bool menuWas = false, offWas = false;
+    bool focused = GetForegroundWindow() == g_hwnd;
+    auto down = [&](int vk) { return focused && (GetAsyncKeyState(vk) & 0x8000) != 0; };
+
+    bool menu = down(kMenuKey), off = down(kOffKey);
+    if (menu && !menuWas) {
+        shaders::SetSuspended(false);
+        visuals::SetSuspended(false);
+        cheats::SetSuspended(false);
+        SetOpen(!g_open);
+    }
+    static bool thirdWas = false;
+    int thirdKey = int(cheats::settings.thirdKey);
+    bool third = thirdKey > 0 && down(thirdKey);
+    if (third && !thirdWas && !(g_open && ImGui::GetIO().WantTextInput)) cheats::ToggleThird();
+    thirdWas = third;
+    int aimKey = int(cheats::settings.aimKey);
+    entities::HoldAim(focused && !g_open && (aimKey <= 0 || down(aimKey)));
+    if (off && !offWas && !(g_open && ImGui::GetIO().WantTextInput)) {
+        // The DLL and its hooks stay: another overlay may have hooked on top of them.
+        if (g_open) SetOpen(false);
+        shaders::SetPink(0);
+        shaders::SetSuspended(true);
+        visuals::SetSuspended(true);
+        cheats::SetSuspended(true);
+        Log("Switched off with End");
+    }
+    menuWas = menu;
+    offWas = off;
+
+    if (!g_open || input::Working()) return;
+    ImGuiIO& io = ImGui::GetIO();
+    POINT p;
+    if (focused && GetCursorPos(&p) && ScreenToClient(g_hwnd, &p)) io.AddMousePosEvent(float(p.x), float(p.y));
+    bool swapped = GetSystemMetrics(SM_SWAPBUTTON) != 0;
+    io.AddMouseButtonEvent(0, down(swapped ? VK_RBUTTON : VK_LBUTTON));
+    io.AddMouseButtonEvent(1, down(swapped ? VK_LBUTTON : VK_RBUTTON));
+    io.AddMouseButtonEvent(2, down(VK_MBUTTON));
+}
+
+// ---------------------------------------------------------------- rendering
+
+void ShutdownUi() {
+    if (!ImGui::GetCurrentContext()) return;
+    if (g_open) SetOpen(false);
+    shaders::SetPink(0);
+    shaders::Reset();
+    visuals::Reset();
+    ImGui_ImplDX11_Shutdown();
+    ImGui_ImplWin32_Shutdown();
+    ImGui::DestroyContext();
+    g_context->Release();
+    g_device->Release();
+    g_context = nullptr;
+    g_device = nullptr;
+}
+
+bool InitUi(IDXGISwapChain* chain, HWND hwnd) {
+    if (FAILED(chain->GetDevice(IID_PPV_ARGS(&g_device)))) {
+        Log("The swap chain has no D3D11 device. Is the game running in DirectX 11 mode?");
+        g_failed = true;
+        return false;
+    }
+    g_device->GetImmediateContext(&g_context);
+    g_hwnd = hwnd;
+
+    shaders::SetWindow(hwnd);
+    ImGui::CreateContext();
+    ImGuiIO& io = ImGui::GetIO();
+    io.IniFilename = nullptr;
+    io.ConfigFlags |= ImGuiConfigFlags_NoMouseCursorChange;
+    ui::Setup(ImGui_ImplWin32_GetDpiScaleForHwnd(hwnd));
+    ImGui_ImplWin32_Init(hwnd);
+    ImGui_ImplDX11_Init(g_device, g_context);
+
+    if (!GetPropW(hwnd, kProcProperty)) {
+        bool wide = IsWindowUnicode(hwnd) != FALSE;
+        LONG_PTR game = wide ? GetWindowLongPtrW(hwnd, GWLP_WNDPROC) : GetWindowLongPtrA(hwnd, GWLP_WNDPROC);
+        SetPropW(hwnd, kProcProperty, HANDLE(game));
+        if (wide) SetWindowLongPtrW(hwnd, GWLP_WNDPROC, LONG_PTR(HookedWndProc));
+        else SetWindowLongPtrA(hwnd, GWLP_WNDPROC, LONG_PTR(HookedWndProc));
+    }
+
+    void** table = *reinterpret_cast<void***>(g_context);
+    g_gamePSSetShader = table[9];
+    g_gameCSSetShader = table[69];
+    Log("ImGui is ready on window %p", static_cast<void*>(hwnd));
+    return true;
+}
+
+void Render(IDXGISwapChain* chain) {
+    Lock lock;
+    if (g_failed) return;
+
+    DXGI_SWAP_CHAIN_DESC desc;
+    if (FAILED(chain->GetDesc(&desc)) || !desc.OutputWindow || !IsWindowVisible(desc.OutputWindow)) return;
+
+    if (ImGui::GetCurrentContext() && !IsWindow(g_hwnd)) ShutdownUi();  // the game recreated its window
+    if (!ImGui::GetCurrentContext()) {
+        if (!InitUi(chain, desc.OutputWindow)) return;
+    } else {
+        if (desc.OutputWindow != g_hwnd) {
+            // The first window can be a splash screen, so follow the one in front.
+            if (GetForegroundWindow() == desc.OutputWindow) {
+                ShutdownUi();
+            }
+            return;
+        }
+        ID3D11Device* device = nullptr;
+        if (FAILED(chain->GetDevice(IID_PPV_ARGS(&device)))) return;
+        bool same = device == g_device;
+        device->Release();
+        if (!same) {  // the game recreated its device
+            ShutdownUi();
+            return;
+        }
+    }
+
+    PollInput();
+    shaders::Frame(g_device, g_context);
+    capture::Frame(g_device, g_context);
+    visuals::Frame(chain, g_device, g_context);
+    bool watermark = cheats::ShowsWatermark();
+    if (!g_open && !watermark) return;
+
+    // Made per frame, so we never hold the back buffer when the game resizes it.
+    ID3D11Texture2D* buffer = nullptr;
+    ID3D11RenderTargetView* target = nullptr;
+    if (FAILED(chain->GetBuffer(0, IID_PPV_ARGS(&buffer)))) return;
+    HRESULT hr = g_device->CreateRenderTargetView(buffer, nullptr, &target);
+    buffer->Release();
+    if (FAILED(hr)) return;
+
+    ImGui_ImplDX11_NewFrame();
+    ImGui_ImplWin32_NewFrame();
+    if (g_open && input::Working()) input::Feed();
+    ImGui::NewFrame();
+    if (watermark) DrawWatermark();
+    if (g_open) DrawMenu();
+    ImGui::Render();
+
+    ID3D11RenderTargetView* oldTargets[D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT] = {};
+    ID3D11DepthStencilView* oldDepth = nullptr;
+    g_context->OMGetRenderTargets(D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT, oldTargets, &oldDepth);
+    g_context->OMSetRenderTargets(1, &target, nullptr);
+    ImGui_ImplDX11_RenderDrawData(ImGui::GetDrawData());
+    g_context->OMSetRenderTargets(D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT, oldTargets, oldDepth);
+    for (auto* t : oldTargets) if (t) t->Release();
+    if (oldDepth) oldDepth->Release();
+    target->Release();
+}
+
+struct PresentScope {
+    ULONG_PTR depth = ULONG_PTR(TlsGetValue(g_presentDepth));
+    PresentScope() { TlsSetValue(g_presentDepth, LPVOID(depth + 1)); }
+    ~PresentScope() { TlsSetValue(g_presentDepth, LPVOID(depth)); }
+};
+
+HRESULT STDMETHODCALLTYPE HookedPresent(IDXGISwapChain* chain, UINT sync, UINT flags) {
+    PresentScope scope;
+    if (scope.depth == 0 && !(flags & DXGI_PRESENT_TEST)) Render(chain);
+    return g_present(chain, sync, flags);
+}
+
+HRESULT STDMETHODCALLTYPE HookedPresent1(IDXGISwapChain1* chain, UINT sync, UINT flags, const DXGI_PRESENT_PARAMETERS* params) {
+    PresentScope scope;
+    if (scope.depth == 0 && !(flags & DXGI_PRESENT_TEST)) Render(chain);
+    return g_present1(chain, sync, flags, params);
+}
+
+// ---------------------------------------------------------------- shader hooks
+
+using CreatePSFn = HRESULT(STDMETHODCALLTYPE*)(ID3D11Device*, const void*, SIZE_T, ID3D11ClassLinkage*, ID3D11PixelShader**);
+using CreateCSFn = HRESULT(STDMETHODCALLTYPE*)(ID3D11Device*, const void*, SIZE_T, ID3D11ClassLinkage*, ID3D11ComputeShader**);
+using PSSetFn = void(STDMETHODCALLTYPE*)(ID3D11DeviceContext*, ID3D11PixelShader*, ID3D11ClassInstance* const*, UINT);
+using CSSetFn = void(STDMETHODCALLTYPE*)(ID3D11DeviceContext*, ID3D11ComputeShader*, ID3D11ClassInstance* const*, UINT);
+CreatePSFn g_createPS;
+using CreateVSFn = HRESULT(STDMETHODCALLTYPE*)(ID3D11Device*, const void*, SIZE_T, ID3D11ClassLinkage*, ID3D11VertexShader**);
+CreateCSFn g_createCS;
+CreateVSFn g_createVS;
+
+// Work done inside Present is ours or an overlay's, not the game's.
+bool InPresent() { return TlsGetValue(g_presentDepth) != nullptr; }
+
+HRESULT STDMETHODCALLTYPE HookedCreatePS(ID3D11Device* device, const void* code, SIZE_T size, ID3D11ClassLinkage* linkage, ID3D11PixelShader** out) {
+    HRESULT hr = g_createPS(device, code, size, linkage, out);
+    if (SUCCEEDED(hr) && out && !linkage && !InPresent()) {
+        shaders::OnCreatePixel(*out, code, size);
+        visuals::OnCreatePixel(*out);
+    }
+    return hr;
+}
+
+HRESULT STDMETHODCALLTYPE HookedCreateCS(ID3D11Device* device, const void* code, SIZE_T size, ID3D11ClassLinkage* linkage, ID3D11ComputeShader** out) {
+    HRESULT hr = g_createCS(device, code, size, linkage, out);
+    if (SUCCEEDED(hr) && out && !linkage && !InPresent()) {
+        shaders::OnCreateCompute(*out, code, size);
+        visuals::OnCreateCompute(*out, code, size);
+    }
+    return hr;
+}
+
+HRESULT STDMETHODCALLTYPE HookedCreateVS(ID3D11Device* device, const void* code, SIZE_T size, ID3D11ClassLinkage* linkage, ID3D11VertexShader** out) {
+    HRESULT hr = g_createVS(device, code, size, linkage, out);
+    if (SUCCEEDED(hr) && out && !InPresent()) visuals::OnCreateVertex(*out, code, size);
+    return hr;
+}
+
+// Immediate and deferred contexts can use different functions, so each one gets its own slot.
+constexpr int kSlots = 4;
+void* g_psTarget[kSlots];
+void* g_csTarget[kSlots];
+PSSetFn g_psSet[kSlots];
+CSSetFn g_csSet[kSlots];
+
+template <int N>
+void STDMETHODCALLTYPE HookedPSSet(ID3D11DeviceContext* context, ID3D11PixelShader* shader, ID3D11ClassInstance* const* classes, UINT count) {
+    if (InPresent()) return g_psSet[N](context, shader, classes, count);
+    shaders::OnSet(shader, count == 0, [&](ID3D11PixelShader* use, ID3D11Buffer* constants) {
+        g_psSet[N](context, use, classes, count);
+        if (constants) context->PSSetConstantBuffers(kLookSlot, 1, &constants);
+    });
+}
+
+template <int N>
+void STDMETHODCALLTYPE HookedCSSet(ID3D11DeviceContext* context, ID3D11ComputeShader* shader, ID3D11ClassInstance* const* classes, UINT count) {
+    if (InPresent()) return g_csSet[N](context, shader, classes, count);
+    shaders::OnSet(shader, count == 0, [&](ID3D11ComputeShader* use, ID3D11Buffer* constants) {
+        g_csSet[N](context, use, classes, count);
+        if (constants) context->CSSetConstantBuffers(kLookSlot, 1, &constants);
+    });
+}
+
+constexpr PSSetFn kPSDetour[kSlots] = {HookedPSSet<0>, HookedPSSet<1>, HookedPSSet<2>, HookedPSSet<3>};
+constexpr CSSetFn kCSDetour[kSlots] = {HookedCSSet<0>, HookedCSSet<1>, HookedCSSet<2>, HookedCSSet<3>};
+
+template <typename Fn>
+void HookSet(const char* name, void* target, void* (&targets)[kSlots], Fn (&originals)[kSlots], const Fn (&detours)[kSlots]) {
+    if (!target) return;
+    for (int i = 0; i < kSlots; i++) {
+        if (targets[i] == target) return;
+        if (targets[i]) continue;
+        targets[i] = target;
+        MH_STATUS s = MH_CreateHook(target, reinterpret_cast<void*>(detours[i]), reinterpret_cast<void**>(&originals[i]));
+        if (s == MH_OK) s = MH_EnableHook(target);
+        Log("Hook %s %d: %s", name, i, MH_StatusToString(s));
+        return;
+    }
+}
+
+// ---------------------------------------------------------------- draw hooks
+
+// One hook per context method and slot. Index is the method's place in the context's table.
+template <int Index, int Slot, typename... Args>
+struct DrawHook {
+    static inline void* target;
+    static inline void(STDMETHODCALLTYPE* original)(ID3D11DeviceContext*, Args...);
+
+    static void STDMETHODCALLTYPE Detour(ID3D11DeviceContext* context, Args... args) {
+        constexpr bool kDispatch = Index == 41 || Index == 42;
+        if (kDispatch && visuals::WantsDispatches() && !InPresent()) visuals::BeforeDispatch(context);
+        if (!capture::Recording() || InPresent()) {
+            original(context, args...);
+            if (!kDispatch && visuals::WantsDraws() && !InPresent()) {
+                visuals::ModelDraw again(context);  // the same model once more, into our own layer
+                if (again) original(context, args...);
+            }
+            return;
+        }
+        capture::Probe probe = kDispatch ? capture::BeforeDispatch(context) : capture::BeforeDraw(context, First(args...));
+        original(context, args...);
+        capture::AfterDraw(context, probe);
+    }
+
+    // The vertex or index count of a direct draw. Instanced and indirect draws count as 0.
+    template <typename... Rest>
+    static int First(UINT count, Rest...) { return Index == 12 || Index == 13 ? int(count) : 0; }
+    template <typename... Rest>
+    static int First(ID3D11Buffer*, Rest...) { return 0; }
+    static int First() { return 0; }
+
+    static void Install(void** table) {
+        if (target || !table[Index]) return;
+        target = table[Index];
+        MH_STATUS s = MH_CreateHook(target, reinterpret_cast<void*>(&Detour), reinterpret_cast<void**>(&original));
+        if (s == MH_OK) s = MH_EnableHook(target);
+        if (s != MH_OK && s != MH_ERROR_ALREADY_CREATED) Log("Hook for context method %d failed: %s", Index, MH_StatusToString(s));
+    }
+};
+
+template <int Slot>
+void HookDraws(void** table) {
+    DrawHook<12, Slot, UINT, UINT, INT>::Install(table);               // DrawIndexed
+    DrawHook<13, Slot, UINT, UINT>::Install(table);                    // Draw
+    DrawHook<20, Slot, UINT, UINT, UINT, INT, UINT>::Install(table);   // DrawIndexedInstanced
+    DrawHook<21, Slot, UINT, UINT, UINT, UINT>::Install(table);        // DrawInstanced
+    DrawHook<38, Slot>::Install(table);                                // DrawAuto
+    DrawHook<39, Slot, ID3D11Buffer*, UINT>::Install(table);           // DrawIndexedInstancedIndirect
+    DrawHook<40, Slot, ID3D11Buffer*, UINT>::Install(table);           // DrawInstancedIndirect
+    DrawHook<41, Slot, UINT, UINT, UINT>::Install(table);              // Dispatch
+    DrawHook<42, Slot, ID3D11Buffer*, UINT>::Install(table);           // DispatchIndirect
+}
+
+// ---------------------------------------------------------------- setup
+
+struct Targets {
+    void *present, *present1, *createVS, *createPS, *createCS, *psSet[2], *csSet[2];
+    void* context[2][115];  // copies of the context tables, empty when there is no such context
+};
+
+// Throwaway objects share their method tables with the game's ones.
+bool FindTargets(Targets& t) {
+    auto create = reinterpret_cast<PFN_D3D11_CREATE_DEVICE_AND_SWAP_CHAIN>(
+        GetProcAddress(GetModuleHandleW(L"d3d11.dll"), "D3D11CreateDeviceAndSwapChain"));
+    if (!create) return false;
+
+    HWND hwnd = CreateWindowExW(0, L"STATIC", L"", WS_OVERLAPPED, 0, 0, 64, 64, nullptr, nullptr, nullptr, nullptr);
+    if (!hwnd) return false;
+    DXGI_SWAP_CHAIN_DESC desc = {};
+    desc.BufferCount = 1;
+    desc.BufferDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+    desc.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT;
+    desc.OutputWindow = hwnd;
+    desc.SampleDesc.Count = 1;
+    desc.Windowed = TRUE;
+
+    IDXGISwapChain* chain = nullptr;
+    ID3D11Device* device = nullptr;
+    HRESULT hr = E_FAIL;
+    for (D3D_DRIVER_TYPE type : {D3D_DRIVER_TYPE_HARDWARE, D3D_DRIVER_TYPE_WARP}) {
+        hr = create(nullptr, type, nullptr, 0, nullptr, 0, D3D11_SDK_VERSION, &desc, &chain, &device, nullptr, nullptr);
+        if (SUCCEEDED(hr)) break;
+    }
+    if (SUCCEEDED(hr)) {
+        t.present = (*reinterpret_cast<void***>(chain))[8];
+        IDXGISwapChain1* chain1 = nullptr;
+        if (SUCCEEDED(chain->QueryInterface(IID_PPV_ARGS(&chain1)))) {
+            t.present1 = (*reinterpret_cast<void***>(chain1))[22];
+            chain1->Release();
+        }
+        void** deviceTable = *reinterpret_cast<void***>(device);
+        t.createVS = deviceTable[12];
+        t.createPS = deviceTable[15];
+        t.createCS = deviceTable[18];
+        ID3D11DeviceContext* contexts[2] = {};
+        device->GetImmediateContext(&contexts[0]);
+        device->CreateDeferredContext(0, &contexts[1]);
+        for (int i = 0; i < 2; i++) {
+            if (!contexts[i]) continue;
+            void** table = *reinterpret_cast<void***>(contexts[i]);
+            t.psSet[i] = table[9];
+            t.csSet[i] = table[69];
+            memcpy(t.context[i], table, sizeof(t.context[i]));
+            contexts[i]->Release();
+        }
+        chain->Release();
+        device->Release();
+    } else {
+        Log("Could not create the helper swap chain: 0x%08lX", static_cast<unsigned long>(hr));
+    }
+    DestroyWindow(hwnd);
+    return SUCCEEDED(hr);
+}
+
+template <typename T>
+bool Hook(const char* name, void* target, T* detour, T** original) {
+    MH_STATUS s = target ? MH_CreateHook(target, reinterpret_cast<void*>(detour), reinterpret_cast<void**>(original))
+                         : MH_ERROR_FUNCTION_NOT_FOUND;
+    if (s != MH_OK) Log("Hook %s failed: %s", name, MH_StatusToString(s));
+    return s == MH_OK;
+}
+
+bool Install() {
+    for (int i = 0; !(GetModuleHandleW(L"d3d11.dll") && GetModuleHandleW(L"dxgi.dll")); i++) {
+        if (i == 1200) { Log("The game did not load DirectX 11 within 2 minutes"); return false; }
+        Sleep(100);
+    }
+    Targets t = {};
+    if (!FindTargets(t)) return false;
+    if (MH_Initialize() != MH_OK) { Log("MinHook did not start"); return false; }
+
+    HMODULE user32 = GetModuleHandleW(L"user32.dll");
+    auto address = [&](const char* name) { return reinterpret_cast<void*>(GetProcAddress(user32, name)); };
+    bool ok = Hook("Present", t.present, &HookedPresent, &g_present) &&
+              Hook("SetCursorPos", address("SetCursorPos"), &HookedSetCursorPos, &g_setCursorPos) &&
+              Hook("ClipCursor", address("ClipCursor"), &HookedClipCursor, &g_clipCursor) &&
+              Hook("GetRawInputData", address("GetRawInputData"), &HookedGetRawInputData, &g_getRawInputData) &&
+              Hook("GetRawInputBuffer", address("GetRawInputBuffer"), &HookedGetRawInputBuffer, &g_getRawInputBuffer);
+    if (t.present1) Hook("Present1", t.present1, &HookedPresent1, &g_present1);  // optional
+    Hook("CreateVertexShader", t.createVS, &HookedCreateVS, &g_createVS);
+    Hook("CreatePixelShader", t.createPS, &HookedCreatePS, &g_createPS);
+    Hook("CreateComputeShader", t.createCS, &HookedCreateCS, &g_createCS);
+    if (!ok || MH_EnableHook(MH_ALL_HOOKS) != MH_OK) {
+        MH_Uninitialize();
+        Log("The hooks could not be installed");
+        return false;
+    }
+    for (int i = 0; i < 2; i++) {
+        HookSet("PSSetShader", t.psSet[i], g_psTarget, g_psSet, kPSDetour);
+        HookSet("CSSetShader", t.csSet[i], g_csTarget, g_csSet, kCSDetour);
+    }
+    HookDraws<0>(t.context[0]);
+    HookDraws<1>(t.context[1]);
+    Log("Hooks installed");
+    return true;
+}
+
+DWORD WINAPI Main(LPVOID) {
+    LogInit(g_self);
+    Log("Trainer loaded");
+    LogCrashes();
+    shaders::Load(g_self);
+    capture::Load(g_self);
+    visuals::Load(g_self);
+    cheats::Load(g_self);
+    if (!Install()) return 0;
+    if (!input::Start()) Log("The input thread did not start");
+    for (;;) {
+        HookSet("game PSSetShader", g_gamePSSetShader, g_psTarget, g_psSet, kPSDetour);
+        HookSet("game CSSetShader", g_gameCSSetShader, g_csTarget, g_csSet, kCSDetour);
+        entities::Poll();
+        Sleep(50);
+    }
+}
+
+}  // namespace
+
+BOOL WINAPI DllMain(HINSTANCE self, DWORD reason, LPVOID) {
+    if (reason == DLL_PROCESS_ATTACH) {
+        // The loader and the winmm.dll in the game's folder can both be in use. The first one wins.
+        wchar_t once[64];
+        swprintf(once, 64, L"Local\\FarCry5Trainer-%lu", GetCurrentProcessId());
+        if (!CreateMutexW(nullptr, FALSE, once) || GetLastError() == ERROR_ALREADY_EXISTS) return FALSE;
+        g_self = self;
+        InitializeCriticalSection(&g_lock);
+        g_presentDepth = TlsAlloc();
+        if (g_presentDepth == TLS_OUT_OF_INDEXES) return FALSE;
+        HANDLE thread = CreateThread(nullptr, 0, Main, nullptr, 0, nullptr);
+        if (!thread) return FALSE;
+        CloseHandle(thread);
+    }
+    return TRUE;
+}

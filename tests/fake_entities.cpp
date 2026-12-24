@@ -1,0 +1,98 @@
+// Stands in for the files that read and change the game (INGAME in CMakeLists.txt): three people, an animal and a vehicle that stand still in front of the
+// test camera. The stand-in for the game (dx11_app) puts a wall in front of the second one.
+#include "cheats/aim.h"
+#include "cheats/spin.h"
+#include "cheats/tracers.h"
+#include "cheats/view.h"
+#include "cheats/weapons.h"
+#include "game/entities.h"
+#include <windows.h>
+#include <cstring>
+
+namespace entities {
+
+static bool g_wanted;
+void SetWanted(bool wanted) { g_wanted = wanted; }
+void Poll() {}
+void KeepDrawn(const std::vector<Place>&) {}
+void SetCheats(const Cheats& c) { if (c.god || c.ammo || c.noSpread || c.noRecoil || c.noHeat || c.throwables || c.noBob || c.fireSpeed != 1) g_wanted = true; }
+static bool g_third;
+void SetView(const View& v) { g_third = v.third; }
+bool ThirdWorks() { return true; }
+bool FirstPerson() { return !g_third; }
+GameView GamesView() { return {75, 55}; }
+bool ViewWorks() { return true; }
+bool WeaponsWork() { return true; }
+void SetAim(const Aim&) {}
+void SetSpin(const Spin&) {}
+bool SpinWorks() { return true; }
+void HoldAim(bool) {}
+bool AimWorks() { return true; }
+bool HasTarget() { return GetTickCount64() % 2000 < 1000; }
+static bool g_mine, g_others;
+static float g_keep;
+void SetTracers(bool mine, bool others, float keep) { g_mine = mine; g_others = others; g_keep = keep; }
+bool TracersWork() { return true; }
+void Shots(std::vector<Shot>& out) {
+    out.clear();
+    // Every 4 seconds: one of the player's to the side of the wall, a falling one, one behind the wall towards the camera.
+    float age = float(GetTickCount64() % 4000) / 1000;
+    if (age > g_keep) return;
+    if (g_mine) out.push_back({{{1000.15f, 2000.6f, 51.4f}, {1002, 2012, 51.8f}}, 2, true, age, true, {1002, 2012, 51.8f}});
+    if (g_mine) out.push_back({{{1000.15f, 2000.6f, 51.4f}, {999, 2008, 52.6f}, {998, 2016, 52.4f}, {997, 2024, 51}}, 4, true, age, false, {}});
+    if (g_others) out.push_back({{{1001.5f, 2020, 51.5f}, {998, 1998, 51}}, 2, false, age, false, {}});
+}
+Place PlaceOf(const Person&) { return {}; }
+bool Inside(const Person&, const float (&)[3], float) { return false; }
+bool PlayerPosition(float (&)[3]) { return false; }
+State Status() { return g_wanted || g_mine || g_others ? State::kRunning : State::kOff; }
+
+void Snapshot(std::vector<Person>& out) {
+    // Side, up; facing the camera with the arms a little out.
+    static const float kPose[kJoints][2] = {
+        {0, 1.0f}, {0, 1.1f}, {0, 1.25f}, {0, 1.4f}, {0, 1.55f}, {0, 1.65f},
+        {.08f, 1.45f}, {.2f, 1.42f}, {.4f, 1.2f}, {.55f, 1.0f}, {-.08f, 1.45f}, {-.2f, 1.42f}, {-.4f, 1.2f}, {-.55f, 1.0f},
+        {.1f, .95f}, {.13f, .5f}, {.15f, .1f}, {-.1f, .95f}, {-.13f, .5f}, {-.15f, .1f}};
+    out.clear();
+    for (int i = 0; i < (g_third ? 5 : 4); i++) {
+        Person p = {};
+        p.id = i + 1;
+        p.self = i == 4;
+        // Right, ahead. The fourth is behind the camera, the last is the player.
+        const float at[5][2] = {{-2, 6}, {0, 8}, {2.5f, 10}, {0, -5}, {-0.6f, 2.5f}};
+        p.position[0] = 1000 + at[i][0];
+        p.position[1] = 2000 + at[i][1];
+        p.position[2] = 50;
+        for (int j = 0; j < kJoints; j++) {
+            p.joints[j][0] = p.position[0] + kPose[j][0];
+            p.joints[j][1] = p.position[1];
+            p.joints[j][2] = p.position[2] + kPose[j][1];
+            p.joints[j][3] = 1;
+        }
+        p.skeleton = true;
+        p.maxHealth = 200;
+        p.health = i == 0 ? 200.0f : i == 1 ? 100.0f : 40.0f;
+        p.relation = i == 2 ? kNeutral : kHostile;
+        p.distance = at[i][1];
+        out.push_back(p);
+    }
+    // The animal is a row of balls and the vehicle a box, the same as in dx11_app.
+    Person a = {};
+    a.id = 5; a.kind = kAnimal; a.relation = kFriendly; a.skeleton = true; a.distance = 7;
+    a.position[0] = 1001.3f; a.position[1] = 2007; a.position[2] = 50;
+    for (int j = 0; j < 6; j++) {
+        const float at[4] = {1001 + .15f * j, 2007, 50.6f, 1};
+        memcpy(a.joints[j], at, sizeof(at));
+    }
+    out.push_back(a);
+    Person v = {};
+    v.id = 6; v.kind = kVehicle; v.relation = kUnknown; v.skeleton = true; v.distance = 14; v.health = 60; v.maxHealth = 100;
+    v.position[0] = 996; v.position[1] = 2014; v.position[2] = 50;
+    for (int j = 0; j < 8; j++) {
+        const float at[4] = {j & 1 ? 998.0f : 994.0f, j & 2 ? 2015.0f : 2013.0f, j & 4 ? 51.6f : 50.0f, 1};
+        memcpy(v.joints[j], at, sizeof(at));
+    }
+    out.push_back(v);
+}
+
+}  // namespace entities

@@ -1,0 +1,130 @@
+# User guide
+
+Press **Insert** to show or hide the menu. While it is open, the mouse and keyboard only control the menu. All settings are saved in the `FarCry5Trainer` folder in the game's `bin` folder.
+
+## Recolor the light
+
+Switch on **Recolor** in a card on the **Lighting** page and set its color, strength and brightness. These work without picking anything:
+
+- **Sun**: the sun you see in the sky and its glow, without changing the light in the world. Flares of other lights, such as headlights, use the same shader and change too.
+- **Sunlight**: the light that the sun puts on the world, on clouds and in fog, and the sun itself while **Sun** is off.
+- **Sky**: the color of the sky and of the haze in the distance.
+- **Light from the sky**: the soft light in the shade.
+- **Lamps and firelight**: the light that lamps and fires put on things around them.
+
+## Recolor things
+
+Clouds are found on their own. For fire, smoke and anything else:
+
+1. On the **Picker** page, press **Pick something with the mouse** and click the thing in the game, outside the menu.
+2. The menu lists every shader that changed that point. Press **Try** to paint one pink.
+3. When only the right thing is pink, add it to Clouds, Fire, Smoke or Other. Their colors are on the **Things** page.
+
+Shaders under "Whole screen" recolor everything, so they are rarely the right ones. One thing can use several shaders. Choices are saved in `FarCry5Trainer.ini`.
+
+## Label what you find
+
+Type a name under any shader in the list, and what you clicked next to the pick's number. Shader names go to `labels.txt` and the pick's name goes to `note.txt` in its folder. The grey text shows what the game's developers called the shader, if they left a name in it.
+
+Each pick is saved in `pick1`, `pick2` and so on, with the draws and lighting values behind that point. The compiled shaders go to `shaders`.
+
+## See people, animals and vehicles
+
+The **Chams** and **ESP** pages have chams (one color for what is in sight and one for what is behind something), boxes, a skeleton and a health bar. The settings are saved in `visuals.ini`.
+
+Choose a group at the top: hostiles, friendlies, neutral, animals or vehicles. Everything in the first card then only counts for that group, so hostiles can have a box and chams while friendlies have nothing. A dot marks the groups that have something on. **Use these switches for all groups** copies the switches, but not the colors.
+
+- **Box**: off, the full box or only its corners.
+- **Mode**: Textured keeps the pattern of the clothes, Flat is one plain color, Metallic looks like polished metal and Prisma is a moving rainbow.
+- **Shape**: Game model draws the character's real model a second time into a layer of the trainer. Simple body follows the bones, and is also used when the game did not draw a person's model.
+- **Preview**: a made-up person, wolf or pickup truck with your current settings. **Occluded** puts a wall in front of it. The switch only changes the preview.
+- **Animals** have chams, a box and a health bar, but no skeleton lines. They only work with the game model.
+- **Vehicles** have chams, a box, and a health bar if the game keeps one for them. The one that you are in is left out. A parked vehicle may get chams but no box.
+
+The game normally skips people who are fully behind something. With "Show through walls" and the game model on, it draws the shown people anyway, which can cost some frames per second.
+
+This part depends on the game's version. If `FC_m64.dll` is not the known build, it stays off and the page says so.
+
+## Your own arms, weapon and body
+
+The **Local** page has chams for yourself. **Arms**, **Weapon** and **Body** each have their own switch, mode and color, and a preview.
+
+- **Arms** and **Weapon** are the hands and weapon that you see in first person. They need the game model as the shape. The trainer tells them apart by the game's materials and by how close they are to the camera, so somebody who stands right in front of you may be colored too.
+- **Body** is your own character, which you only see in third person.
+
+## Bullet tracers
+
+The **Tracers** page draws a line along the way of each bullet, from the muzzle to what it hit, curved when the bullet drops. Your shots and everybody else's have their own switch and color.
+
+- **Stay for** is how long a line stays after the hit, and **Fade out over** is how long it then takes to disappear.
+- **Show through walls** draws the parts behind something faintly. Without it they are left out.
+- **Hitmarker** puts a cross where a tracer hits a person, an animal or anything else with health. It fades with its line.
+- Arrows, rockets, thrown things and flames have no tracers. The settings are saved in `visuals.ini`.
+
+## Aim assistance
+
+The **Aim** page, for the solo campaign only:
+
+- **Snap** turns your view to the target while you hold the key you choose. **Smoothing** is about how long the turn takes.
+- **Silent** leaves your view alone and turns only the bullets you fire.
+- **Magic bullet** starts your bullets right in front of the target, so cover does not stop them. It works with every mode, also with the mode off.
+- **Targets**: enemies, friendlies and animals each have a switch. Neutral people are never targets. Animals are all of them, also tame ones.
+- A target has to be inside the circle around the middle of the screen. The one nearest to the middle is picked, and kept while it stays inside.
+- Snap and silent aim ahead of moving targets and a little higher when the bullet falls.
+- It works on foot. Arrows, rockets and thrown things only follow the snap.
+
+The settings are saved in `cheats.ini`, the circle in `visuals.ini`.
+
+## Spinbot
+
+The **Fun** page turns your drawn body. You see it in third person, which you can switch on there too.
+
+- **Spinbot yaw** turns you around.
+- **Spinbot pitch** bends your head and back as if you looked up or down, up to 89 degrees. It is added to how your body already looks.
+- **Other manipulation** tilts your whole body forward or back.
+- Each has its own mode and values, so they can be used alone or together.
+- **Mode**: Spin goes around at the speed you choose, below 0 the other way. Jitter flips between two sides, Random jumps to a new angle 8 times a second, and Backwards (yaw only) faces the camera. For pitch, Up and down nods instead of Spin.
+- **Angle** is added to what the mode does. With **Static** it is a fixed angle. **Off** is back to normal, whatever the angle.
+- **Around the middle** tilts you around the middle of your body and not your feet, which suits flips.
+- The weapon in your hands and other things attached to you turn along.
+- Only the picture turns. Your view, walking, shooting and what the game knows about you stay as they are, so people react to you as before.
+
+The settings are saved in `cheats.ini`.
+
+## Copying colors
+
+Drag any color field onto another one to copy its color. To reach another page or tab, hold the color over its name for a moment until it opens.
+
+## Field of view and viewmodel
+
+The **View** page changes your camera. The settings are saved in `cheats.ini`.
+
+It also has the switch for the **watermark** at the top right: the name, your frames per second and your PC's time. It stays while the menu is closed, and End hides it.
+
+- **Field of view** replaces the one from the game's options. Aiming down sights still zooms in.
+- **Viewmodel** has its own field of view for your hands and weapon, and moves them left or right, back or forward, down or up. The position returns to normal while you aim, so the sights still line up.
+- **Third person** puts the camera behind you, with a distance and a shift to the side and up. **F7** switches it, and you can choose another key. The camera stops at walls. Shots still go where the game aims them, so at short range they can land a little beside the middle of the screen.
+
+It works in first person. Other cameras, such as in cutscenes, are left alone.
+
+## Cheats
+
+The **Player** page has god mode, infinite ammo, no spread, no recoil, no camera bob, no overheat, infinite throwables and rapid fire. They only change things for you. The settings are saved in `cheats.ini`.
+
+- **God mode** uses the game's own switch. It covers damage, falls and dying. Switch it off if a story scene that needs you to go down does not continue.
+- **Infinite ammo**: a shot takes nothing from the clip, and thrown items are not used up. Reloading a clip that is already part empty still takes ammo from your bag.
+- **No spread** sends every bullet to the middle of the crosshair, also all pellets of a shotgun. The crosshair itself still opens.
+- **No recoil** stops the aim from climbing. The weapon still moves in your hands.
+- **No camera bob** holds the view still while you walk and run. Your weapon and hands still move. Recoil and other large movements of the camera stay.
+- **No overheat** keeps weapons that get hot, such as mounted guns, cold.
+- **Infinite throwables**: grenades, molotovs, bait and the like are not used up. You need at least one. Thrown shovels and other melee weapons are still gone.
+- **Rapid fire** makes the weapon in your hands fire 1.5 to 5 times as fast, at most 3000 shots a minute. Semi-automatic weapons still need a click for each shot, and weapons that wait for their animation, such as pump or bolt-action ones, keep their pace.
+
+## If something does not work
+
+| What you see | What to do |
+|---|---|
+| No menu, and no `proxy.log` in the `FarCry5Trainer` folder | The game did not load `winmm.dll`. Check that it is next to `FarCry5.exe` |
+| No menu, but there is a `proxy.log` | It says whether the trainer was started, and why not |
+| The game crashed | Look at the end of `FarCry5Trainer.log`. The run before is in `FarCry5Trainer.previous.log` |
+| A page says that the game's version is different | The game was updated. Recoloring still works, the rest needs new addresses |

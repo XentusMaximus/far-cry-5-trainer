@@ -1,0 +1,38 @@
+#pragma once
+#include <windows.h>
+
+// God mode, ammo, spread, recoil and the view: the switches and where they are saved. The files beside this one do the work in the game.
+namespace cheats {
+
+struct Settings {
+    bool god = false, ammo = false, noSpread = false, noRecoil = false, noHeat = false, throwables = false, rapid = false, noBob = false;
+    float rapidSpeed = 3;  // how many times as fast
+    bool watermark = true;  // name, frames per second and time in the corner of the screen
+    // The field of view, and the hands with the weapon: degrees, and centimeters to the right, forward and up.
+    bool fov = false, hands = false;
+    float degrees = 0, handsDegrees = 0, right = 0, forward = 0, up = 0;  // 0 degrees: not chosen yet
+    // The camera behind the player, in meters, and the key that switches it as a Windows key code, or 0.
+    bool third = false;
+    float thirdBack = 2.5f, thirdRight = 0.5f, thirdUp = 0.2f, thirdKey = VK_F7;
+    // Aim assistance, see entities::Aim. The key is what has to be held to turn the view, or 0 for always.
+    float aimMode = 0, aimPart = 0, aimDegrees = 10, aimDistance = 200, aimSmooth = 0, aimKey = VK_RBUTTON;
+    bool aimMagic = false, aimVisible = true, aimEnemies = true, aimFriendlies = false, aimAnimals = false;
+    // The body in third person, see entities::Spin.
+    float yawMode = 0, yawAngle = 0, yawSpeed = 1.5f, yawWidth = 60;
+    float pitchMode = 0, pitchAngle = 0, pitchSpeed = 1, pitchWidth = 60;
+    bool pitchMiddle = false;
+    float lookMode = 0, lookAngle = 0, lookSpeed = 1, lookWidth = 120;  // the head up and down. pitch above is the whole body
+    bool Spins() const { return yawMode != 0 || lookMode != 0 || pitchMode != 0; }
+    bool Aims() const { return aimMode != 0 || aimMagic; }
+    bool Any() const { return god || ammo || noSpread || noRecoil || noHeat || throwables || rapid || noBob; }
+};
+extern Settings settings;
+
+void Load(HMODULE self);
+void Save();
+void Apply();  // after a change of the settings
+void SetSuspended(bool suspended);
+bool ShowsWatermark();
+void ToggleThird();  // for the key
+
+}  // namespace cheats

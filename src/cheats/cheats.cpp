@@ -1,0 +1,116 @@
+#include "cheats.h"
+#include "aim.h"
+#include "spin.h"
+#include "view.h"
+#include "weapons.h"
+#include "game/entities.h"
+#include "game/log.h"
+
+#include <cstdio>
+#include <cstring>
+#include <string>
+
+namespace cheats {
+
+Settings settings;
+static std::wstring g_file;
+static bool g_suspended;
+
+static const struct { const char* key; bool Settings::*value; } kKeys[] = {
+    {"god", &Settings::god}, {"ammo", &Settings::ammo}, {"nospread", &Settings::noSpread}, {"norecoil", &Settings::noRecoil},
+    {"nooverheat", &Settings::noHeat}, {"throwables", &Settings::throwables}, {"rapidfire", &Settings::rapid}, {"nobob", &Settings::noBob},
+    {"fov", &Settings::fov}, {"viewmodel", &Settings::hands}, {"third", &Settings::third},
+    {"aim.magic", &Settings::aimMagic}, {"aim.visible", &Settings::aimVisible}, {"aim.enemies", &Settings::aimEnemies}, {"aim.friendlies", &Settings::aimFriendlies}, {"aim.animals", &Settings::aimAnimals},
+    {"pitch.middle", &Settings::pitchMiddle}, {"watermark", &Settings::watermark}};
+static const struct { const char* key; float Settings::*value; } kNumbers[] = {
+    {"rapidfire.speed", &Settings::rapidSpeed},
+    {"fov.degrees", &Settings::degrees}, {"viewmodel.degrees", &Settings::handsDegrees},
+    {"viewmodel.right", &Settings::right}, {"viewmodel.forward", &Settings::forward}, {"viewmodel.up", &Settings::up},
+    {"third.back", &Settings::thirdBack}, {"third.right", &Settings::thirdRight}, {"third.up", &Settings::thirdUp}, {"third.key", &Settings::thirdKey},
+    {"aim.mode", &Settings::aimMode}, {"aim.part", &Settings::aimPart}, {"aim.degrees", &Settings::aimDegrees}, {"aim.distance", &Settings::aimDistance},
+    {"aim.smooth", &Settings::aimSmooth}, {"aim.key", &Settings::aimKey},
+    {"yaw.mode", &Settings::yawMode}, {"yaw.angle", &Settings::yawAngle}, {"yaw.speed", &Settings::yawSpeed}, {"yaw.width", &Settings::yawWidth},
+    {"pitch.mode", &Settings::pitchMode}, {"pitch.angle", &Settings::pitchAngle}, {"pitch.speed", &Settings::pitchSpeed}, {"pitch.width", &Settings::pitchWidth},
+    {"look.mode", &Settings::lookMode}, {"look.angle", &Settings::lookAngle}, {"look.speed", &Settings::lookSpeed}, {"look.width", &Settings::lookWidth}};
+
+void Load(HMODULE self) {
+    wchar_t path[MAX_PATH];
+    DWORD n = GetModuleFileNameW(self, path, MAX_PATH);
+    if (!n || n >= MAX_PATH) return;
+    g_file = path;
+    g_file.resize(g_file.find_last_of(L'\\') + 1);
+    g_file += L"cheats.ini";
+    if (FILE* f = _wfopen(g_file.c_str(), L"r")) {
+        char line[64], key[32];
+        float value;
+        while (fgets(line, sizeof(line), f))
+            if (sscanf(line, "%31s %f", key, &value) == 2) {
+                for (auto& k : kKeys)
+                    if (!strcmp(key, k.key)) settings.*k.value = value != 0;
+                for (auto& k : kNumbers)
+                    if (!strcmp(key, k.key) && value > -1000 && value < 1000) settings.*k.value = value;
+            }
+        fclose(f);
+    }
+    Apply();
+}
+
+void Save() {
+    if (g_file.empty()) return;
+    FILE* f = _wfopen(g_file.c_str(), L"w");
+    if (!f) { Log("Could not write cheats.ini"); return; }
+    for (auto& k : kKeys) fprintf(f, "%s %d\n", k.key, settings.*k.value);
+    for (auto& k : kNumbers) fprintf(f, "%s %.2f\n", k.key, settings.*k.value);
+    fclose(f);
+}
+
+void Apply() {
+    entities::Cheats c;
+    if (!g_suspended) c = {settings.god, settings.ammo, settings.noSpread, settings.noRecoil, settings.noHeat, settings.throwables, settings.noBob, settings.rapid ? settings.rapidSpeed : 1};
+    entities::SetCheats(c);
+    entities::View v;
+    const Settings& s = settings;
+    auto fov = [](float degrees) { return degrees < 20 ? 20 : degrees > 150 ? 150 : degrees; };
+    if (!g_suspended) v = {s.fov && s.degrees > 0, fov(s.degrees), s.hands && s.handsDegrees > 0, fov(s.handsDegrees), {s.right / 100, s.forward / 100, s.up / 100},
+                             s.third, s.thirdBack, s.thirdRight, s.thirdUp};
+    entities::SetView(v);
+    entities::Aim a;
+    auto in = [](float v, float low, float high) { return v < low ? low : v > high ? high : v; };
+    a.mode = g_suspended ? 0 : int(in(s.aimMode, 0, 2));
+    a.magic = !g_suspended && s.aimMagic;
+    a.part = int(in(s.aimPart, 0, 3));
+    a.visible = s.aimVisible;
+    a.enemies = s.aimEnemies;
+    a.friendlies = s.aimFriendlies;
+    a.animals = s.aimAnimals;
+    a.degrees = in(s.aimDegrees, 1, 90);
+    a.distance = in(s.aimDistance, 10, 500);
+    a.smooth = in(s.aimSmooth, 0, 2);
+    entities::SetAim(a);
+    entities::Spin spin;
+    // Backwards is only for yaw.
+    auto mode = [](float v, bool backwards) { int m = int(v); return m < 0 || m > entities::kSpinStatic || (m == entities::kSpinBackwards && !backwards) ? 0 : m; };
+    if (!g_suspended) {
+        spin.yaw = {mode(s.yawMode, true), in(s.yawAngle, -180, 180), in(s.yawSpeed, -5, 5), in(s.yawWidth, 0, 180)};
+        spin.pitch = {mode(s.lookMode, false), in(s.lookAngle, -89, 89), in(s.lookSpeed, 0, 5), in(s.lookWidth, 0, 178)};
+        spin.tilt = {mode(s.pitchMode, false), in(s.pitchAngle, -180, 180), in(s.pitchSpeed, -5, 5), in(s.pitchWidth, 0, 180)};
+        spin.middle = s.pitchMiddle;
+    }
+    entities::SetSpin(spin);
+}
+
+bool ShowsWatermark() { return settings.watermark && !g_suspended; }
+
+void ToggleThird() {
+    if (g_suspended) return;
+    settings.third = !settings.third;
+    Apply();
+    Save();
+}
+
+void SetSuspended(bool suspended) {
+    g_suspended = suspended;
+    Apply();
+}
+
+}  // namespace cheats

@@ -1,0 +1,63 @@
+# Developer notes
+
+## Build
+
+Double-click `build.bat`. It builds the trainer and copies it to `bin`, `game-folder` and the game folder.
+
+- **The first time** it offers to download the compiler (236 MB, about 900 MB unpacked) into the `tools` folder. Nothing gets installed in Windows. To get rid of it, delete `tools`.
+- **If the game runs**, the script waits until you have closed it.
+- **If the game is in another folder**, change the line with `GAME` at the top of `build.bat`.
+- **If something is odd after moving files**, run `build.bat clean`.
+
+It does not touch the `winmm.dll` in the game folder, so a trainer that is switched off stays off. After a change to `src/game/proxy.cpp`, copy `game-folder/winmm.dll` there yourself.
+
+Without the script: `cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release`, then `cmake --build build`, with MinGW-w64. Visual Studio is not tested and can't build `winmm.dll`.
+
+## Starting without winmm.dll
+
+`bin\FarCry5Loader.exe` puts the trainer into the game too. Run it before the game, with `FarCry5Trainer.dll` in the same folder, because the trainer can only recolor shaders that it sees being created. If both ways are used, only one trainer starts.
+
+## Layout
+
+`src/dllmain.cpp` starts everything and holds the DirectX 11 and input hooks. The rest is in three folders.
+
+`src/game`: what knows the game and the process it runs in
+
+- `entities`: reads people, animals and vehicles, their bones, health and hostility, and starts the parts that are switched on
+- `hidden.cpp`: keeps people behind walls drawn
+- `addresses.h`: every address and offset in the game
+- `memory`: reads the game's memory safely, finds its functions and swaps its methods
+- `vector.h`, `internal.h`: what these files and the cheats share
+- `shaders`: shader tracking and saved colors
+- `dxbc`: finds the light values in a compiled shader and adds the recoloring
+- `capture`: finds the draws behind a clicked point
+- `log`: the log file
+- `loader.cpp`: loads the DLL into the game
+- `proxy.cpp`, `proxy_exports.inc`, `winmm.def`: the `winmm.dll` that the game loads by itself
+
+`src/cheats`: one file for each feature
+
+- `aim`: aim assistance and magic bullets
+- `weapons`: god mode, ammo, spread, recoil, heat, throwables and rapid fire
+- `view`: field of view, the weapon's place and third person
+- `bob.cpp`, `steady.h`: no camera bob
+- `spin`: the spinbot
+- `tracers`: follows bullets for tracers and hitmarkers
+- `visuals`: draws chams, boxes, skeletons, health bars, tracers and the preview
+- `cheats`: the settings of the Aim, Player, Fun and View pages
+- `internal.h`: what the cheats share with each other
+
+`src/menu`: the window
+
+- `menu`: the pages
+- `widgets`: the look of the menu and its controls
+- `input`: keeps the mouse and keyboard away from the game while the menu is open
+
+## Tests and libraries
+
+- `tests/dx11_app.cpp`: a small stand-in for the game (`cmake --build build --target dx11_app`)
+- `tests/fake_entities.cpp`: made-up people, an animal and a vehicle for the stand-in (`FarCry5TrainerTest`)
+- `tests/entities_test.cpp`: runs the files that read and change the game against the game's own `FC_m64.dll`
+- `tests/dxbc_test.cpp`: checks the recoloring on compiled shaders
+- `tests/patch_test.cpp`: patches the shaders saved in `bin\shaders` and checks the result
+- `third_party`: Dear ImGui 1.92.5 and MinHook 1.3.4

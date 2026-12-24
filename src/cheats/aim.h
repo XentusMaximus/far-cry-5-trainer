@@ -1,0 +1,24 @@
+#pragma once
+
+namespace entities {
+
+// Aim assistance: turns the player's view to a target, or only the bullets that the player fires.
+enum AimMode { kNoAim, kSnapAim, kSilentAim };
+enum AimPart { kAimHead, kAimNeck, kAimChest, kAimNearest };
+struct Aim {
+    int mode = kNoAim, part = kAimHead;
+    bool magic = false;    // bullets start right in front of the target, behind any cover
+    bool visible = true;   // leave out who is behind something. Not used with magic
+    // Who may be a target. People who are neutral or not known never are, animals count whatever they think of the player.
+    bool enemies = true, friendlies = false, animals = false;
+    float degrees = 10;    // how far from the middle of the view a target may be
+    float distance = 200;  // meters
+    float smooth = 0;      // seconds that turning the view takes, about
+    bool On() const { return mode != kNoAim || magic; }
+};
+void SetAim(const Aim& aim);
+void HoldAim(bool held);  // whether the view may be turned now
+bool AimWorks();
+bool HasTarget();
+
+}  // namespace entities
