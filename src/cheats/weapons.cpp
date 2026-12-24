@@ -3,6 +3,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
+#include <vector>
 
 namespace entities {
 
@@ -171,24 +173,69 @@ void Flame(Object* strategy, float seconds) {
     if (!Guarded(keep)) WeaponsFailed();
 }
 
+// Is this ammo what something thrown is taken from? Walks through the player's items for the thrown ones.
+bool IsPouch(Object* entry, uint64_t item, int depth = 0) {
+    if (!entry || depth > 40) return false;
+    Object* object = At<Object*>(entry, kTreeObject);
+    uint8_t* table = object ? At<uint8_t*>(object, 8) : nullptr;
+    if (table == g_game.base + kThrowables[0] || table == g_game.base + kThrowables[1]) {
+        Object* descriptor = At<Object*>(object, kItemDescriptor);
+        if (descriptor && At<uint8_t*>(descriptor, 0) == g_game.base + kDescriptorTable) {
+            Object* use = At<Object* (*)(Object*)>(At<Object*>(descriptor, 0), kUseIndex * 8)(descriptor);
+            if (use && At<uint64_t>(use, kPouchOfUse) == item) return true;
+        }
+    }
+    return IsPouch(At<Object*>(entry, 0), item, depth + 1) || IsPouch(At<Object*>(entry, 8), item, depth + 1);
+}
+
+// Is it the ammo of a thrown weapon that the player holds?
+bool IsHeldThrown(Object* inventory, uint64_t item) {
+    Object* weapon = g_heldWeapon ? HeldWeapon(inventory) : nullptr;
+    Object* strategy = weapon ? At<Object*>(weapon, 0x1E0) : nullptr;
+    Object* resource = weapon ? At<Object*>(weapon, 0x108) : nullptr;
+    return strategy && resource && At<uint8_t*>(strategy, 0) == g_game.base + kThrowStrategyTable &&
+           At<uint64_t>(resource + 0x18, kWeaponAmmoItem) == item;
+}
+
+// Writes down the first different things that the player loses, to see what the game does with them.
+void LogTaken(Object* inventory, Object* found, uint64_t item, int amount, int reason, bool kept) {
+    static SRWLOCK lock = SRWLOCK_INIT;
+    static std::vector<std::pair<uint64_t, int>> seen;
+    AcquireSRWLockExclusive(&lock);
+    std::pair<uint64_t, int> key{item, reason * 2 + kept};
+    bool fresh = seen.size() < 30 && std::find(seen.begin(), seen.end(), key) == seen.end();
+    if (fresh) seen.push_back(key);
+    ReleaseSRWLockExclusive(&lock);
+    if (!fresh) return;
+    unsigned long long table = found ? At<uint8_t*>(found, 8) - g_game.base : 0;
+    bool pouch = IsPouch(At<Object*>(inventory, kItemTree + 0x10), item), held = IsHeldThrown(inventory, item);
+    Log("Cheats: %s item %llx, amount %d, reason %d, class %llx, pouch %d, held %d", kept ? "kept" : "the game took", static_cast<unsigned long long>(item), amount, reason, table, pouch, held);
+}
+
 int RemoveItem(Object* inventory, uint64_t item, int amount, int reason) {
     if (g_ammo && reason == kUsedByWeapon) {
         bool players = false;
         auto look = [&] { players = IsPlayersHandle(At<Object*>(inventory, 8)); };
         if (Guarded(look) && players) return amount;  // as if it had been taken
     }
-    if (g_throwables && amount == 1 && std::find(std::begin(kThrown), std::end(kThrown), reason) != std::end(kThrown)) {
+    if (g_throwables && amount > 0) {
         bool keep = false;
+        int given = amount;
         auto look = [&] {
             if (!IsPlayersHandle(At<Object*>(inventory, 8))) return;
-            Object* kept = g_findItem(inventory, item);
-            for (uint32_t table : kThrowables) keep |= kept && At<uint8_t*>(kept, 0) == g_game.base + table;
+            Object* found = g_findItem(inventory, item);
+            if (found && std::find(std::begin(kThrown), std::end(kThrown), reason) != std::end(kThrown)) {
+                uint8_t* table = At<uint8_t*>(found, 8);  // the class says its type through its second table
+                for (uint32_t thrown : kThrowables) keep |= amount == 1 && table == g_game.base + thrown;
+                int pieces = table == g_game.base + kAmmoItem ? At<int>(found, kPieces) : 0;
+                if (pieces > 0 && (reason == kThrownAway || IsHeldThrown(inventory, item) || IsPouch(At<Object*>(inventory, kItemTree + 0x10), item))) {
+                    keep = true;
+                    given = std::min(amount, pieces);  // an almost empty pouch gives what it has
+                }
+            }
+            LogTaken(inventory, found, item, amount, reason, keep);
         };
-        if (Guarded(look) && keep) {
-            static volatile LONG logged;
-            if (!InterlockedExchange(&logged, 1)) Log("Cheats: kept a thrown item, reason %d", reason);
-            return amount;
-        }
+        if (Guarded(look) && keep) return given;
     }
     return g_removeItem(inventory, item, amount, reason);
 }

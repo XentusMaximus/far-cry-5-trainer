@@ -54,10 +54,21 @@ constexpr Method kFlame = {0x443d2a0, 0x1e21880};
 constexpr int kFlameIndex = 7;           // CWeaponFireFlameStrategy: burns fuel while it is on
 constexpr Method kRemoveItem = {0x447d7e8, 0x1f5bcf0};
 constexpr int kRemoveItemIndex = 46;     // CInventoryComponent: takes items away, for a reason
+constexpr int kThrownAway = 15;          // that reason when a piece is taken from the pouch of something thrown, seen in the game
 constexpr int kUsedByWeapon = 14;        // that reason when a weapon is loaded or shot without a clip
-constexpr int kThrown[] = {0, 7, kUsedByWeapon};  // reasons when something is thrown or placed
+constexpr int kThrown[] = {0, 7, kUsedByWeapon, kThrownAway};  // reasons when something is thrown or placed
 constexpr Function kFindItem = {0x1f19250, {0xe9, 0xfb, 0x50, 0x22, 0x0c, 0xcc, 0xcc, 0xcc}};
 constexpr uint32_t kThrowables[] = {0x447d050, 0x447ce90};  // tables of CInventoryItemThrown and CInventoryItemGadget
+// What is thrown is counted in a pouch: an item for ammo (number of pieces at kPieces). The game takes
+// one out as soon as a throw begins.
+constexpr uint32_t kAmmoItem = 0x447c8c0;             // table of CInventoryItemAmmo, also the second one
+constexpr int kPieces = 0x4C;
+constexpr int kItemTree = 0x198;                      // in the inventory: items sorted by number, first entry at +0x10
+constexpr int kTreeItem = 0x20, kTreeObject = 0x28;   // in an entry: lower at +0, higher at +8
+constexpr int kUseIndex = 27;                         // CItemDescriptor: how a thrown item or gadget is used, or nullptr
+constexpr int kPouchOfUse = 0x38;                     // ammoitemAmmoPouchId
+constexpr uint32_t kThrowStrategyTable = 0x443df48;   // CWeaponThrowStrategy
+constexpr int kWeaponAmmoItem = 0x318;                // in a weapon's shared values
 constexpr Method kFireRates[] = {{0x44390e0, 0x1d96c60}, {0x44018e0, 0x1d96c60}};
 constexpr int kFireRateIndex = 46;       // CWeapon: shots per minute. The player's own code calls it without the table
 constexpr int kOwnRate = 0x110;          // in a weapon: a number that is used instead of the shared one, or -1
@@ -141,5 +152,14 @@ constexpr Function kSetLook = {0x1a76920, {0xe9, 0x1b, 0x86, 0x6d, 0x0a, 0xcc, 0
 // How a bullet falls: values of the strategy, each times one of the weapon.
 constexpr int kStrategyValues = 0xC0, kGravity = 0x518, kFallsFrom = 0x51C, kWeaponGravity = 0x7E0, kWeaponFallsFrom = 0x7E4;
 constexpr int kBulletVelocity = 0x34, kBulletFlown = 0x54;
+
+// The name of what somebody holds: an inventory has the number of the item in each hand, the item points to
+// its description, and that has the number of a text in the game's language.
+constexpr Function kInventoryClass = {0xf64790, {0xe9, 0xcb, 0xab, 0x51, 0x08, 0xcc, 0xcc, 0xcc}};
+constexpr uint32_t kInventoryTable = 0x447d7e8, kDescriptorTable = 0x447bc78;  // CInventoryComponent, CItemDescriptor
+constexpr int kHeldIndex = 89;  // its method that reads the number of the item in a hand, from this list:
+constexpr int kHeldItems = 0xA8, kItemDescriptor = 0x28, kDescriptorData = 0x48, kDisplayName = 0x28;
+constexpr Function kTranslate = {0x2fa1eb0, {0x40, 0x53, 0x48, 0x83, 0xec, 0x30, 0x48, 0x8b}};
+constexpr uint32_t kTexts = 0x4fafd08;  // a pointer that kTranslate reads
 
 }  // namespace entities

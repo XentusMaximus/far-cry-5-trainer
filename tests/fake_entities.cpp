@@ -74,6 +74,7 @@ void Snapshot(std::vector<Person>& out) {
         p.health = i == 0 ? 200.0f : i == 1 ? 100.0f : 40.0f;
         p.relation = i == 2 ? kNeutral : kHostile;
         p.distance = at[i][1];
+        strcpy(p.weapon, i == 0 ? "AR-C" : i == 1 ? "Schrotflinte M\xc3\xbcller" : "");
         out.push_back(p);
     }
     // The animal is a row of balls and the vehicle a box, the same as in dx11_app.

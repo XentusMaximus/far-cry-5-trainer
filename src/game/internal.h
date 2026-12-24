@@ -22,6 +22,11 @@ Object* Component(Object* entity, Object* wanted);
 double Seconds();
 bool IsPlayersHandle(Object* handle);
 
+// ---------------------------------------------------------------- names.cpp
+
+void InstallNames();
+void ReadWeapon(Object* self, Person& p);
+
 // ---------------------------------------------------------------- hidden.cpp
 
 void HookHiddenTest();

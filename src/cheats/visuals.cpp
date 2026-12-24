@@ -1,5 +1,6 @@
 #include "visuals.h"
 #include "aim.h"
+#include "labels.h"
 #include "tracers.h"
 #include "game/dxbc.h"
 #include "cheats.h"
@@ -28,6 +29,7 @@ constexpr UINT kRows = entities::kJoints + 3;  // per person: joints, position +
 constexpr UINT kMaxPeople = 256;
 constexpr UINT kMaxTrails = 8192;
 constexpr UINT kLines = 19;
+constexpr UINT kMaxQuads = 12288;
 
 // Layout of the game's CViewportShaderParameterProvider, checked with constants saved from the game.
 const char kShader[] = R"(
@@ -40,7 +42,7 @@ cbuffer Camera : register(b0) {
 cbuffer Look : register(b1) {
     float4 Screen;    // width, height, line width, tracer width
     float4 Visible[8], Hidden[8], Box[8], Bones[8];  // by group. The a of Bones is 0 without a skeleton
-    float4 Use[8];    // by group: chams, box style (1 full, 2 corners), health bar, chams through walls
+    float4 Use[8];    // by group: chams, box style (1 full, 2 corners), -, chams through walls
     float4 Mode[8];   // by group: x is the look of the chams, y the width of the lines of a wireframe
     float4 Fill[8];   // by group: between the lines of a wireframe. The a is 0 when that stays empty
     float4 More;      // whether the player's arms are shown, seconds, whether there is a layer, the vehicle that the player is in or -1
@@ -48,6 +50,7 @@ cbuffer Look : register(b1) {
     float4 Glow[8];   // by group: the outline. The a is 0 without one
     float4 Spread[8]; // by group: its thickness in pixels, its strength
     float4 Stage;     // 1 while the shapes for the outline are drawn instead of the chams, the largest thickness
+    float4 Fixed;     // for the preview: the rectangle around the figure, which does not change while it turns
     float4 Pose;      // for the preview in the menu: group, occluded, -, whether the texture is used. z: how strong a tracer is behind something
 };
 StructuredBuffer<float4> People : register(t0);
@@ -75,6 +78,7 @@ static const float kNear = 0.15;
 
 // The person's rectangle on the screen. x: some of it is in front of the camera, y: some is not.
 bool2 Rectangle(uint person, float pad, out float4 r) {
+    if (Fixed.z > 0) { r = Fixed; return bool2(true, false); }
     r = float4(1e6, 1e6, -1e6, -1e6);
     bool2 state = false;
     float perMeter = length(ViewProjection[1].xyz) * 0.5 * Screen.y;
@@ -556,46 +560,61 @@ float4 TrailPS(TrailIn i) : SV_Target {
     return float4(lerp(i.color.rgb, 1, core * 0.35), strength);
 }
 
-// ---- box and health bar
+// ---- box
 
-struct BoxIn { float4 at : SV_Position; nointerpolation float4 r : RECT; nointerpolation float2 health : HEALTH; nointerpolation uint group : GROUP; };
+struct BoxIn { float4 at : SV_Position; nointerpolation float4 r : RECT; nointerpolation uint group : GROUP; };
 
 BoxIn BoxVS(uint v : SV_VertexID, uint person : SV_InstanceID) {
     BoxIn o;
     bool2 state = Rectangle(person, 0.1, o.r);
     o.r = round(o.r);
-    o.health = Joint(person, kJoints + 1).xy;
     o.group = Group(person);
-    float margin = Screen.z * 6;
-    bool wanted = Use[o.group].y > 0 || (Use[o.group].z > 0 && o.health.y > 0);
-    o.at = wanted && all(state == bool2(true, false)) ? Position(lerp(o.r.xy - margin, o.r.zw + margin, Corner(v))) : kNowhere;
+    float margin = Screen.z * 2;
+    o.at = Use[o.group].y > 0 && all(state == bool2(true, false)) ? Position(lerp(o.r.xy - margin, o.r.zw + margin, Corner(v))) : kNowhere;
     return o;
 }
 
 float4 BoxPS(BoxIn i) : SV_Target {
     float2 p = i.at.xy;
     float w = max(1, round(Screen.z * 0.75));
-    if (Use[i.group].y > 0) {
-        bool full = Use[i.group].y < 1.5;
-        float2 inside = min(p - i.r.xy, i.r.zw - p);
-        float edge = min(inside.x, inside.y);
-        float2 size = i.r.zw - i.r.xy;
-        float arm = max(min(size.x, size.y) * 0.3, 3 * w);
-        float along = max(inside.x, inside.y);  // on a side, this is how far the nearest corner is
-        bool shown = full || along < arm, border = full || along < arm + 1;
-        if (shown && edge >= 0 && edge < w) return Box[i.group];
-        if (border && edge >= -1 && edge < w + 1) return float4(0, 0, 0, 0.7);
-    }
-    if (Use[i.group].z > 0 && i.health.y > 0) {
-        float right = i.r.x - 2 * w - 1, left = right - 2 * w;
-        if (p.x > left - 1 && p.x < right + 1 && p.y > i.r.y - 1 && p.y < i.r.w + 1) {
-            bool border = p.x < left || p.x > right || p.y < i.r.y || p.y > i.r.w;
-            if (border || (i.r.w - p.y) / (i.r.w - i.r.y) > i.health.x) return float4(0, 0, 0, 0.7);
-            return float4(saturate(2 - 2 * i.health.x), saturate(2 * i.health.x), 0.1, 1);
-        }
-    }
-    discard;
-    return 0;
+    bool full = Use[i.group].y < 1.5;
+    float2 inside = min(p - i.r.xy, i.r.zw - p);
+    float edge = min(inside.x, inside.y);
+    float2 size = i.r.zw - i.r.xy;
+    float arm = max(min(size.x, size.y) * 0.3, 3 * w);
+    float along = max(inside.x, inside.y);  // on a side, this is how far the nearest corner is
+    bool shown = full || along < arm, border = full || along < arm + 1;
+    if (shown && edge >= 0 && edge < w) return Box[i.group];
+    if (!border || edge < -1 || edge >= w + 1) discard;
+    return float4(0, 0, 0, 0.7);
+}
+
+// ---- what stands around the box: plain rectangles and letters. See labels.h
+
+StructuredBuffer<float4> Quads : register(t9);
+Texture2D<float2> Letters : register(t10);
+struct QuadIn { float4 at : SV_Position; noperspective float2 texel : TEXEL; nointerpolation float4 color : COLOR; nointerpolation bool plain : PLAIN; };
+
+QuadIn QuadVS(uint v : SV_VertexID, uint n : SV_InstanceID) {
+    QuadIn o;
+    float4 points = Quads[n * 5], pixels = Quads[n * 5 + 1], texels = Quads[n * 5 + 2], r;
+    bool2 state = Rectangle(uint(Quads[n * 5 + 4].x), 0.1, r);
+    r = round(r);
+    float2 corner = Corner(v);
+    float4 at = round(lerp(r.xyxy, r.zwzw, points)) + pixels;
+    o.at = all(state == bool2(true, false)) ? Position(lerp(at.xy, at.zw, corner)) : kNowhere;
+    o.texel = lerp(texels.xy, texels.zw, corner);
+    o.color = Quads[n * 5 + 3];
+    o.plain = texels.x < 0;
+    return o;
+}
+
+float4 QuadPS(QuadIn i) : SV_Target {
+    if (i.plain) return i.color;
+    float2 letter = Letters.Load(int3(i.texel, 0));
+    float a = max(letter.x, letter.y * 0.75);
+    if (a <= 0) discard;
+    return float4(i.color.rgb * letter.x / a, a * i.color.a);
 }
 )" R"(
 // ---- the preview in the menu: a made-up person, wolf or pickup truck, a floor, and a wall when it is occluded
@@ -714,13 +733,13 @@ float4 PreviewPS(float4 pos : SV_Position) : SV_Target {
     float3 middle = Joint(0, kJoints).xyz + float3(0, 0, Kind(0) == kAnimal ? 0.65 : 0.9);
     bool car = Kind(0) == kVehicle, hands = Pose.x > 5.5;
 
-    float3 color = lerp(float3(0.075, 0.11, 0.155), float3(0.035, 0.055, 0.08), length(uv - float2(0.5, 0.45)) * 1.3);
+    float3 color = lerp(float3(0.062, 0.078, 0.102), float3(0.022, 0.030, 0.043), saturate(length(uv - float2(0.5, 0.45)) * 1.7));
     if (dir.z < 0 && !hands) {
         float3 ground = CameraPosition.xyz - dir * (CameraPosition.z / dir.z);
         float away = length(Local(ground).xy * (car ? float2(0.75, 0.32) : float2(1.4, 1.4)));
         float far = exp(-0.06 * distance(ground, CameraPosition.xyz));
         float2 grid = abs(frac(ground.xy) - 0.5);
-        color = lerp(color, float3(0.10, 0.14, 0.19) + 0.03 * step(0.485, max(grid.x, grid.y)), far) * (0.35 + 0.65 * smoothstep(0.1, 1.1, away));
+        color = lerp(color, float3(0.052, 0.068, 0.090) + 0.02 * step(0.485, max(grid.x, grid.y)), far) * (0.35 + 0.65 * smoothstep(0.1, 1.1, away));
     }
 
     // Steps along the ray until it touches the figure, only close to where the figure is.
@@ -755,11 +774,11 @@ float4 PreviewPS(float4 pos : SV_Position) : SV_Target {
 
     bool covered = Pose.y > 0 && uv.x > 0.05 && uv.x < 0.95 && uv.y > 0.05;
     if (covered) {
-        float2 brick = pos.xy / Screen.y * float2(9, 20);
+        float2 brick = pos.xy / Screen.x * float2(7, 16);
         brick.x += 0.5 * (int(brick.y) & 1);
-        float2 gap = min(frac(brick), 1 - frac(brick)) * float2(1 / 9.0, 1 / 20.0);
+        float2 gap = min(frac(brick), 1 - frac(brick)) * float2(1 / 7.0, 1 / 16.0);
         float shade = frac(sin(dot(floor(brick), float2(12.98, 78.23))) * 43758.5);
-        color = min(gap.x, gap.y) < 0.0022 ? float3(0.12, 0.13, 0.14) : float3(0.27, 0.20, 0.17) * (0.8 + 0.3 * shade);
+        color = min(gap.x, gap.y) < 0.0025 ? float3(0.12, 0.13, 0.14) : float3(0.27, 0.20, 0.17) * (0.8 + 0.3 * shade);
     }
     uint group = hands ? (what >= 8 ? 7 : 6) : uint(Pose.x);  // the arms and the weapon are always shown together
     if (hit && Use[group].x > 0 && (!covered || Use[group].w > 0)) {
@@ -783,7 +802,7 @@ float4 PreviewPS(float4 pos : SV_Position) : SV_Target {
 )";
 
 struct Slots { int constants, depth; };
-struct Look { float screen[4], visible[kStyles][4], hidden[kStyles][4], box[kStyles][4], bones[kStyles][4], use[kStyles][4], mode[kStyles][4], fill[kStyles][4], more[4], scene[4], glow[kStyles][4], spread[kStyles][4], pass[4], sample[4]; };
+struct Look { float screen[4], visible[kStyles][4], hidden[kStyles][4], box[kStyles][4], bones[kStyles][4], use[kStyles][4], mode[kStyles][4], fill[kStyles][4], more[4], scene[4], glow[kStyles][4], spread[kStyles][4], pass[4], fixed[4], sample[4]; };
 
 // Our copies of what the game's lighting shader read. Deferred contexts can record two at once,
 // for the picture and for a reflection, so each size has its own.
@@ -843,6 +862,15 @@ struct Shapes {
 ID3D11PixelShader *g_rowPS, *g_glowPS;
 ID3D11Buffer* g_trails;
 ID3D11ShaderResourceView* g_trailsView;
+ID3D11VertexShader* g_quadVS;
+ID3D11PixelShader* g_quadPS;
+ID3D11Buffer* g_quads;
+ID3D11ShaderResourceView* g_quadsView;
+struct Letters {
+    labels::Font font;
+    ID3D11ShaderResourceView* view;
+    int failed;  // the size that could not be made
+} g_letters[2];  // for the picture of the game, and for the preview
 ID3D11BlendState* g_blend;
 ID3D11RasterizerState* g_raster;
 ID3D11DepthStencilState* g_noDepth;
@@ -851,7 +879,9 @@ ID3D11DepthStencilState* g_noDepth;
 struct Sample {
     bool wanted, occluded;
     UINT width, height;
+    float scale;
     int group;
+    PreviewPlaces places;
     ID3D11Texture2D* texture;
     ID3D11RenderTargetView* target;
     ID3D11ShaderResourceView* view;
@@ -895,16 +925,20 @@ bool Init(ID3D11Device* device) {
               MakeVS(device, "FullVS", &g_fullVS) && MakePS(device, "VehiclePS", &g_vehiclePS) && MakePS(device, "HandsPS", &g_handsPS) &&
               MakeVS(device, "LineVS", &g_lineVS) && MakePS(device, "LinePS", &g_linePS) &&
               MakeVS(device, "BoxVS", &g_boxVS) && MakePS(device, "BoxPS", &g_boxPS) &&
+              MakeVS(device, "QuadVS", &g_quadVS) && MakePS(device, "QuadPS", &g_quadPS) &&
               MakeVS(device, "TrailVS", &g_trailVS) && MakePS(device, "TrailPS", &g_trailPS) &&
               MakePS(device, "RowPS", &g_rowPS) && MakePS(device, "GlowPS", &g_glowPS);
     D3D11_BUFFER_DESC people = {kRows * kMaxPeople * 16, D3D11_USAGE_DYNAMIC, D3D11_BIND_SHADER_RESOURCE, D3D11_CPU_ACCESS_WRITE,
                                 D3D11_RESOURCE_MISC_BUFFER_STRUCTURED, 16};
     D3D11_BUFFER_DESC trails = people;
     trails.ByteWidth = 3 * kMaxTrails * 16;
+    D3D11_BUFFER_DESC quads = people;
+    quads.ByteWidth = kMaxQuads * sizeof(labels::Quad);
     D3D11_BUFFER_DESC look = {sizeof(Look), D3D11_USAGE_DYNAMIC, D3D11_BIND_CONSTANT_BUFFER, D3D11_CPU_ACCESS_WRITE, 0, 0};
     ok = ok && SUCCEEDED(device->CreateBuffer(&people, nullptr, &g_people)) && SUCCEEDED(device->CreateBuffer(&look, nullptr, &g_look)) &&
          SUCCEEDED(device->CreateShaderResourceView(g_people, nullptr, &g_peopleView)) &&
-         SUCCEEDED(device->CreateBuffer(&trails, nullptr, &g_trails)) && SUCCEEDED(device->CreateShaderResourceView(g_trails, nullptr, &g_trailsView));
+         SUCCEEDED(device->CreateBuffer(&trails, nullptr, &g_trails)) && SUCCEEDED(device->CreateShaderResourceView(g_trails, nullptr, &g_trailsView)) &&
+         SUCCEEDED(device->CreateBuffer(&quads, nullptr, &g_quads)) && SUCCEEDED(device->CreateShaderResourceView(g_quads, nullptr, &g_quadsView));
     D3D11_BLEND_DESC blend = {};
     blend.RenderTarget[0] = {TRUE, D3D11_BLEND_SRC_ALPHA, D3D11_BLEND_INV_SRC_ALPHA, D3D11_BLEND_OP_ADD, D3D11_BLEND_ONE, D3D11_BLEND_ZERO,
                              D3D11_BLEND_OP_ADD, D3D11_COLOR_WRITE_ENABLE_RED | D3D11_COLOR_WRITE_ENABLE_GREEN | D3D11_COLOR_WRITE_ENABLE_BLUE};
@@ -919,6 +953,26 @@ bool Init(ID3D11Device* device) {
          SUCCEEDED(device->CreateDepthStencilState(&depth, &g_noDepth));
     Log(ok ? "Visuals: ready to draw" : "Visuals: could not set up drawing");
     return ok;
+}
+
+// The letters in a size, or null when they can't be made.
+const Letters* LettersFor(int which, int size) {
+    Letters& l = g_letters[which];
+    if (l.view && l.font.size == size) return &l;
+    if (l.failed == size) return nullptr;
+    Drop(l.view);
+    ID3D11Texture2D* texture = nullptr;
+    bool ok = labels::MakeFont(size, which ? 2 : size > 20 ? 2 : 1, l.font);
+    if (ok) {
+        D3D11_TEXTURE2D_DESC td = {l.font.width, l.font.height, 1, 1, DXGI_FORMAT_R8G8_UNORM, {1, 0}, D3D11_USAGE_IMMUTABLE, D3D11_BIND_SHADER_RESOURCE, 0, 0};
+        D3D11_SUBRESOURCE_DATA data = {l.font.pixels.data(), l.font.width * 2, 0};
+        ok = SUCCEEDED(g_device->CreateTexture2D(&td, &data, &texture)) && SUCCEEDED(g_device->CreateShaderResourceView(texture, nullptr, &l.view));
+        Drop(texture);
+    }
+    std::vector<unsigned char>().swap(l.font.pixels);
+    Log("Visuals: %s letters of %d pixels", ok ? "made" : "could not make", size);
+    if (!ok) { Drop(l.view); l.failed = size; return nullptr; }
+    return &l;
 }
 
 void DropShapes() {
@@ -1127,7 +1181,7 @@ Look MakeLook(float width, float height, float line) {
         color(look.box[g], s.groups[g].box, 1);
         const Style& style = s.groups[g];
         color(look.bones[g], style.bones, style.skeleton);
-        const float use[4] = {float(style.chams), float(style.boxStyle), float(style.health), float(style.throughWalls)};
+        const float use[4] = {float(style.chams), float(style.boxStyle), 0, float(style.throughWalls)};
         memcpy(look.use[g], use, sizeof(use));
         look.mode[g][0] = float(style.mode);
         look.mode[g][1] = std::min(s.wireWidth * std::max(height / 1080, 1.0f), 7.0f);
@@ -1165,6 +1219,14 @@ bool Begin(ID3D11RenderTargetView* target, ID3D11Buffer* camera, const std::vect
     c->VSSetShaderResources(0, 1, &g_peopleView);
     c->PSSetShaderResources(0, 1, &g_peopleView);
     return true;
+}
+// After Begin, whose viewport and target it uses.
+void DrawLabels(const Letters& letters, const std::vector<labels::Quad>& quads) {
+    size_t count = std::min(quads.size(), size_t(kMaxQuads));
+    if (!count || !Fill(g_deferred, g_quads, quads.data(), count)) return;
+    g_deferred->VSSetShaderResources(9, 1, &g_quadsView);
+    g_deferred->PSSetShaderResources(10, 1, &letters.view);
+    Pass(g_quadVS, g_quadPS, UINT(count));
 }
 void End(ID3D11DeviceContext* context) {
     ID3D11CommandList* list = nullptr;
@@ -1246,10 +1308,11 @@ void Draw(IDXGISwapChain* chain, ID3D11DeviceContext* context, const View& view,
         c->VSSetShaderResources(1, 5, resources);
         c->PSSetShaderResources(1, 5, resources);
         // The shaders leave out the groups that do not have it switched on.
-        bool skeleton = false, boxes = false;
+        bool skeleton = false, boxes = false, around = false;
         for (const Style& g : s.groups) {
             skeleton = skeleton || g.skeleton;
-            boxes = boxes || g.boxStyle || g.health;
+            boxes = boxes || g.boxStyle;
+            around = around || g.Around();
         }
         // The models of the groups that have something on: their chams, or their shapes for the outline.
         auto models = [&](bool Style::*on) {
@@ -1281,6 +1344,13 @@ void Draw(IDXGISwapChain* chain, ID3D11DeviceContext* context, const View& view,
         models(&Style::chams);
         if (skeleton) Pass(g_lineVS, g_linePS, count * kLines);
         if (boxes) Pass(g_boxVS, g_boxPS, count);
+        const Letters* letters = around ? LettersFor(0, std::max(11, int(td.Height * 13 / 1080.0f + 0.5f))) : nullptr;
+        if (letters) {
+            static std::vector<labels::Quad> quads;
+            quads.clear();
+            for (UINT i = 0; i < count && quads.size() < kMaxQuads; i++) labels::Add(s.groups[GroupOf(people[i])], people[i], int(i), letters->font, look.screen[2], quads, nullptr);
+            DrawLabels(*letters, quads);
+        }
         if (!trails.empty() && Fill(c, g_trails, trails.data(), trails.size())) {
             c->VSSetShaderResources(6, 1, &g_trailsView);
             Pass(g_trailVS, g_trailPS, UINT(trails.size() / 12));
@@ -1300,8 +1370,8 @@ void DropSample() {
     Drop(g_sample.camera);
 }
 
-// The figure for the preview, slowly turning at 0, 0, 0.
-entities::Person Model(int group) {
+// The figure for the preview at 0, 0, 0. It turns to and fro: swing goes from -1 to 1.
+entities::Person Model(int group, float swing) {
     using namespace entities;
     static const float kPose[kJoints][3] = {  // to its left, ahead, up
         {0, 0, 1.0f}, {0, 0, 1.12f}, {0, .01f, 1.26f}, {0, .01f, 1.4f}, {0, 0, 1.53f}, {0, .02f, 1.6f},
@@ -1318,8 +1388,9 @@ entities::Person Model(int group) {
     p.skeleton = true;
     p.health = 70;
     p.maxHealth = 100;
-    float turn = car || wolf ? 0.9f + 0.5f * std::sin(float(GetTickCount64() % 1000000) / 2600) : 0.65f * std::sin(float(GetTickCount64() % 1000000) / 1600);
-    if (group > kSelf) turn = 2.3f + 0.35f * std::sin(float(GetTickCount64() % 1000000) / 1900);
+    if (p.kind == kHuman) snprintf(p.weapon, sizeof(p.weapon), "AR-C");
+    p.distance = 35;
+    float turn = car || wolf ? 0.9f + 0.5f * swing : group > kSelf ? 2.3f + 0.35f * swing : 0.65f * swing;
     float left[2] = {std::cos(turn), std::sin(turn)}, ahead[2] = {left[1], -left[0]};
     for (int j = 0; j < (car ? 8 : wolf ? 14 : int(kJoints)); j++) {
         float at[3] = {j & 2 ? 0.98f : -0.98f, j & 1 ? 2.4f : -2.4f, j & 4 ? 1.72f : 0.0f};
@@ -1330,6 +1401,30 @@ entities::Person Model(int group) {
         p.joints[j][3] = 1;
     }
     return p;
+}
+
+// The rectangle around the figure in all its turns, in pixels. The same sums as Rectangle in the shader.
+void BoxOf(int group, const float (&clip)[4][4], float width, float height, float (&out)[4]) {
+    out[0] = out[1] = 1e6f;
+    out[2] = out[3] = -1e6f;
+    for (int turn = -4; turn <= 4; turn++) {
+        entities::Person p = Model(group, float(turn) / 4);
+        for (int j = 0; j <= entities::kJoints; j++) {
+            bool top = j == entities::kJoints;
+            if (top && p.kind != entities::kHuman) break;
+            const float* at = p.joints[top ? int(entities::kHead) : j];
+            if (at[3] == 0) continue;
+            float v[4] = {at[0], at[1], at[2] + (top ? 0.15f : 0), 1}, c[4] = {};
+            for (int row = 0; row < 4; row++) for (int k = 0; k < 4; k++) c[row] += clip[row][k] * v[k];
+            float pad = (p.kind == entities::kVehicle ? 0 : p.kind == entities::kAnimal ? 0.18f : 0.1f) * clip[1][2] * 0.5f * height / c[3];
+            float x = (c[0] / c[3] * 0.5f + 0.5f) * width, y = (c[1] / c[3] * -0.5f + 0.5f) * height;
+            out[0] = std::min(out[0], x - pad);
+            out[1] = std::min(out[1], y - pad);
+            out[2] = std::max(out[2], x + pad);
+            out[3] = std::max(out[3], y + pad);
+        }
+    }
+    for (float& v : out) v = std::round(v);
 }
 
 void DrawSample(ID3D11Device* device, ID3D11DeviceContext* context) {
@@ -1356,9 +1451,10 @@ void DrawSample(ID3D11Device* device, ID3D11DeviceContext* context) {
     }
     // The same numbers that the game gives for its own camera, here looking along Y from this far away.
     bool car = g_sample.group == kVehicles, wolf = g_sample.group == kAnimals;
-    float away = car ? 9.0f : 4.5f, up = car ? 1.4f : wolf ? 0.8f : g_sample.group > kSelf ? 0.88f : 1.0f, aspect = float(width) / float(height), nearest = 0.1f;
+    float away = car ? 9.0f : 4.5f, up = car ? 0.95f : wolf ? 0.65f : g_sample.group > kSelf ? 0.88f : 0.9f, aspect = float(width) / float(height), nearest = 0.1f;
     bool hands = g_sample.group > kSelf;
-    float fx = car ? 2 * away / 5.9f : hands ? 2 * away / 1.1f : 2 * away / 2.25f / aspect, fy = fx * aspect;
+    float across = car ? 7.6f : hands ? 1.1f : wolf ? 3.1f : std::max(1.9f, 2.75f * aspect);  // how many meters fit into the picture
+    float fx = 2 * away / across, fy = fx * aspect;
     float camera[44][4] = {{1 / fx}, {0, 1 / fy}, {0, 0, 0, 1}, {0, 0, 1 / nearest, 0}, {1, 0, 0, 0}, {0, 0, 1, -away}, {0, 1, 0, up}, {0, 0, 0, 1}};
     const float clip[4][4] = {{fx, 0, 0, 0}, {0, 0, fy, -fy * up}, {0, 0, 0, nearest}, {0, 1, 0, away}}, eye[4] = {0, -away, up, 0};
     memcpy(camera[16], clip, sizeof(clip));
@@ -1370,22 +1466,44 @@ void DrawSample(ID3D11Device* device, ID3D11DeviceContext* context) {
     memcpy(look.sample, sample, sizeof(sample));
     for (auto& m : look.mode) m[1] = s.wireWidth * 2;
     for (int g = 0; g < kStyles; g++) look.spread[g][0] = s.groups[g].thickness * 2;
+    if (!hands) BoxOf(g_sample.group, clip, float(width), float(height), look.fixed);
+    float swing = std::sin(float(GetTickCount64() % 1000000) / (car || wolf ? 2600 : hands ? 1900 : 1600));
+    entities::Person figure = Model(g_sample.group, swing);
+    // The texts, and where all of it is for the menu.
+    PreviewPlaces& places = g_sample.places;
+    places = {};
+    const Letters* letters = g_sample.group < kGroups ? LettersFor(1, int(26 * g_sample.scale + 0.5f)) : nullptr;
+    std::vector<labels::Quad> quads;
+    std::vector<labels::Room> rooms;
+    if (letters) labels::Add(s.groups[g_sample.group], figure, 0, letters->font, look.screen[2], quads, &rooms);
+    const float whole[4] = {float(width), float(height), float(width), float(height)};
+    for (int i = 0; i < 4; i++) places.box[i] = look.fixed[i] / whole[i];
+    for (const labels::Room& r : rooms) {
+        places.shown[r.element] = true;
+        for (int i = 0; i < 4; i++) {
+            float from = look.fixed[i & 1], to = look.fixed[2 + (i & 1)];
+            places.elements[r.element][i] = (from + (to - from) * r.points[i] + r.pixels[i]) / whole[i];
+        }
+    }
     const float black[4] = {0, 0, 0, 1};
     g_deferred->ClearRenderTargetView(g_sample.target, black);
-    if (Fill(g_deferred, g_sample.camera, camera, 44) && Begin(g_sample.target, g_sample.camera, Rows({Model(g_sample.group)}), look)) {
+    if (Fill(g_deferred, g_sample.camera, camera, 44) && Begin(g_sample.target, g_sample.camera, Rows({figure}), look)) {
         Pass(g_fullVS, g_previewPS, 1);
         if (!hands) Pass(g_lineVS, g_linePS, kLines);
         if (!hands) Pass(g_boxVS, g_boxPS, 1);
+        if (letters) DrawLabels(*letters, quads);
     }
     End(context);
 }
 
 }  // namespace
 
-void WantPreview(UINT width, UINT height, int group, bool occluded) {
+const PreviewPlaces& PlacesInPreview() { return g_sample.places; }
+void WantPreview(UINT width, UINT height, float scale, int group, bool occluded) {
     g_sample.wanted = width > 0 && height > 0 && width < 2000 && height < 2000;
     g_sample.width = width;
     g_sample.height = height;
+    g_sample.scale = scale;
     g_sample.group = group;
     g_sample.occluded = occluded;
 }
@@ -1394,6 +1512,7 @@ ID3D11ShaderResourceView* Preview() { return g_sample.view; }
 // ---------------------------------------------------------------- settings
 
 static const char* const kGroupKeys[kStyles] = {"hostile", "friendly", "neutral", "animal", "vehicle", "self", "arms", "weapon"};  // before the dot in the names of its settings
+static const char* const kSpotKeys[kElements] = {"bar", "number", "held", "distance"};  // the same, after the dot
 
 void Load(HMODULE self) {
     for (int g = 0; g < kStyles; g++) {
@@ -1405,6 +1524,7 @@ void Load(HMODULE self) {
         add("bones", c.bones);
         add("fill", c.fill);
         add("glow", c.glow);
+        add("text", c.text);
         memcpy(settings.groups[g].glow, c.visible, sizeof(c.glow));
     }
     fade::Add("tracers.mine", settings.tracers.mineColor);
@@ -1458,7 +1578,7 @@ void Load(HMODULE self) {
         else if (is("walls", 1)) all.throughWalls = v[0] != 0;
         else if (is("boxes", 1)) boxes = v[0] != 0;
         else if (is("skeleton", 1)) all.skeleton = v[0] != 0;
-        else if (is("health", 1)) all.health = v[0] != 0;
+        else if (is("health", 1)) all.spots[kHealthBar].on = v[0] != 0;
         else if (is("mode", 1)) all.mode = mode(v[0]);
         else if (is("corners", 1)) corners = v[0] != 0;
         else if (is("animals", 1)) animals = v[0] != 0;
@@ -1480,15 +1600,17 @@ void Load(HMODULE self) {
                 c.throughWalls = v[2] != 0;
                 c.boxStyle = std::min(std::max(int(v[3]), 0), int(kCorners));
                 c.skeleton = v[4] != 0;
-                c.health = v[5] != 0;
+                c.spots[kHealthBar].on = v[5] != 0;
             }
+            for (int e = 0; e < kElements; e++)
+                if (count == 3 && !strcmp(name, kSpotKeys[e])) c.spots[e] = {v[0] != 0, std::min(std::max(int(v[1]), 0), kSides - 1), std::min(std::max(int(v[2]), 0), 100)};
             if (count == 1 && !strcmp(name, "filled")) c.filled = v[0] != 0;
             if (count == 3 && !strcmp(name, "outline")) {
                 c.outline = v[0] != 0;
                 c.thickness = v[1] >= 1 ? std::min(v[1], 30.0f) : 1;
                 c.strength = v[2] >= 0.1f ? std::min(v[2], 5.0f) : 0.1f;
             }
-            float* color = !strcmp(name, "glow") ? c.glow : !strcmp(name, "fill") ? c.fill : !strcmp(name, "visible") ? c.visible : !strcmp(name, "hidden") ? c.hidden : !strcmp(name, "box") ? c.box : !strcmp(name, "bones") ? c.bones : nullptr;
+            float* color = !strcmp(name, "text") ? c.text : !strcmp(name, "glow") ? c.glow : !strcmp(name, "fill") ? c.fill : !strcmp(name, "visible") ? c.visible : !strcmp(name, "hidden") ? c.hidden : !strcmp(name, "box") ? c.box : !strcmp(name, "bones") ? c.bones : nullptr;
             if (count == 3 && color) memcpy(color, v, 12);
         }
     }
@@ -1502,7 +1624,7 @@ void Load(HMODULE self) {
         c.chams = show[g] && all.chams;
         c.boxStyle = !show[g] || !boxes ? kNoBox : corners ? kCorners : kFullBox;
         c.skeleton = show[g] && all.skeleton;
-        c.health = show[g] && all.health;
+        c.spots[kHealthBar].on = show[g] && all.spots[kHealthBar].on;
     }
 }
 
@@ -1523,13 +1645,16 @@ void Save() {
         const Style& c = s.groups[g];
         auto color = [&](const char* key, const float (&v)[3]) { fprintf(f, "%s.%s %f %f %f\n", kGroupKeys[g], key, v[0], v[1], v[2]); };
         // chams, their mode, through walls, box style, skeleton, health bar
-        fprintf(f, "%s.use %d %d %d %d %d %d\n", kGroupKeys[g], c.chams, c.mode, c.throughWalls, c.boxStyle, c.skeleton, c.health);
+        fprintf(f, "%s.use %d %d %d %d %d %d\n", kGroupKeys[g], c.chams, c.mode, c.throughWalls, c.boxStyle, c.skeleton, c.spots[kHealthBar].on);
         color("visible", c.visible);
         color("hidden", c.hidden);
         color("box", c.box);
         color("bones", c.bones);
         color("fill", c.fill);
         color("glow", c.glow);
+        color("text", c.text);
+        // on, side of the box, place in the order on that side
+        for (int e = 0; g < kGroups && e < kElements; e++) fprintf(f, "%s.%s %d %d %d\n", kGroupKeys[g], kSpotKeys[e], c.spots[e].on, c.spots[e].side, c.spots[e].order);
         fprintf(f, "%s.outline %d %f %f\n", kGroupKeys[g], c.outline, c.thickness, c.strength);
         fprintf(f, "%s.filled %d\n", kGroupKeys[g], c.filled);
     }
@@ -1786,6 +1911,8 @@ void Reset() {
     Drop(g_fullVS); Drop(g_vehiclePS); Drop(g_handsPS); Drop(g_previewPS); Drop(g_modelVS); Drop(g_modelPS);
     Drop(g_chamsVS); Drop(g_lineVS); Drop(g_boxVS); Drop(g_chamsPS); Drop(g_linePS); Drop(g_boxPS);
     Drop(g_people); Drop(g_look); Drop(g_peopleView); Drop(g_trailVS); Drop(g_trailPS); Drop(g_trails); Drop(g_trailsView);
+    Drop(g_quadVS); Drop(g_quadPS); Drop(g_quads); Drop(g_quadsView);
+    for (Letters& l : g_letters) { Drop(l.view); l = {}; }
     Drop(g_blend); Drop(g_raster); Drop(g_noDepth);
     Drop(g_deferred); Drop(g_device);
     g_failed = false;

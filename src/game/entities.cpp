@@ -212,6 +212,7 @@ void AfterAi(Object* self, Kind kind) {
     bool alive = false;
     auto read = [&] { alive = ReadPerson(self, kind, player, p); };
     if (!Guarded(read)) return Stop();
+    if (alive && kind == kHuman) ReadWeapon(self, p);
     // Our own reference in g_player outlives this one, or the handle is simply left behind. It is tiny.
     if (player) InterlockedDecrement(reinterpret_cast<volatile LONG*>(player + 8));
 
@@ -419,7 +420,9 @@ void Poll() {
     uint8_t* base = reinterpret_cast<uint8_t*>(GetModuleHandleW(L"FC_m64.dll"));
     if (!base) { InterlockedExchange(&g_state, LONG(State::kWaiting)); return; }
     StartGuard();
-    bool ok = Bind(base) && Install();
+    bool ok = Bind(base);
+    if (ok) InstallNames();
+    ok = ok && Install();
     InterlockedExchange(&g_state, LONG(ok ? State::kRunning : State::kWrongVersion));
     if (ok) Log("Visuals: reading people");
 }

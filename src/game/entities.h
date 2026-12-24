@@ -28,6 +28,7 @@ struct Person {
     bool skeleton;               // whether any joint is there
     float health, maxHealth;     // maxHealth is 0 when it is not known
     int relation;
+    char weapon[40];             // the name of what a person holds, UTF-8, or empty
     float distance;              // to the player, or 0 when that is not known
     bool self;                   // the player, who is only there while the game shows their whole body
 };

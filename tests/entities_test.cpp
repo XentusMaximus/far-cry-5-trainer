@@ -5,6 +5,7 @@
 #include "../src/game/memory.cpp"
 #include "../src/game/entities.cpp"
 #include "../src/game/hidden.cpp"
+#include "../src/game/names.cpp"
 #include "../src/cheats/aim.cpp"
 #include "../src/cheats/bob.cpp"
 #include "../src/cheats/spin.cpp"
@@ -113,7 +114,7 @@ static void TestCheats(uint8_t* base, Fake& player, Fake& enemy) {
     CHECK(g_weaponsWork);
     CHECK(Is({0x44390e0, 0}, kShootIndex) == false && At<void*>(base + 0x44390e0, kShootIndex * 8) == reinterpret_cast<void*>(kShootDetours[0]));
     g_base = base; g_shoot[0] = &TestShoot; g_flame = &TestFlame; g_removeItem = &TestRemove;
-    uint8_t *weapon = New(0x1000), *resource = New(0x3000), *strategy = New(0x1000), *nobody = New(64), *inventory = New(64);
+    uint8_t *weapon = New(0x1000), *resource = New(0x3000), *strategy = New(0x1000), *nobody = New(64), *inventory = New(0x500);
     g_values = resource + 0x18; g_fire = New(0x1000);
     Put(weapon, 0x108, resource); Put(weapon, 0x1E0, strategy); Put(weapon, 0x70, nobody); Put(weapon, 0x408, 3.0f);
     Put(strategy, 0, base + kBulletStrategyTable); Put(strategy, 0xC0, g_fire); Put(strategy, 0x50, weapon);
@@ -152,12 +153,39 @@ static void TestCheats(uint8_t* base, Fake& player, Fake& enemy) {
     SetCheats(c);
     g_removed = 0;
     static uint8_t *s_grenade = New(64), *s_medkit = New(64);
-    Put(s_grenade, 0, base + kThrowables[0]); Put(s_medkit, 0, base + 0x447ca98);
+    Put(s_grenade, 8, base + kThrowables[0]); Put(s_medkit, 8, base + 0x447ca98);
     CHECK(g_findItem == reinterpret_cast<FindItemFn>(base + kFindItem.at));
     g_findItem = [](uint8_t*, uint64_t item) -> uint8_t* { return item == 7 ? s_grenade : item == 9 ? s_medkit : nullptr; };
     CHECK(RemoveItem(inventory, 7, 1, 0) == 1 && RemoveItem(inventory, 7, 1, 7) == 1 && g_removed == 0);
     CHECK(RemoveItem(inventory, 9, 1, 0) == 1 && RemoveItem(inventory, 8, 1, 0) == 1 && g_removed == 2);
     CHECK(RemoveItem(inventory, 7, 3, 0) == 3 && RemoveItem(inventory, 7, 1, 12) == 1 && g_removed == 6);  // not thrown
+    // The pouch that grenades are counted in (20), found with the game's own code for a thrown item, and bullets (21).
+    static uint8_t *s_pouch = New(256), *s_bullets = New(256);
+    for (uint8_t* a : {s_pouch, s_bullets}) { Put(a, 8, base + kAmmoItem); Put(a, kPieces, 3); }
+    uint8_t *thrown = New(256), *descriptor = New(256), *data = New(256), *use = New(256), *entries[3] = {New(64), New(64), New(64)};
+    Put(thrown, 8, base + kThrowables[0]); Put(thrown, kItemDescriptor, descriptor);
+    Put(descriptor, 0, base + kDescriptorTable); Put(descriptor, kDescriptorData, data); Put(descriptor, 0x30, 7);
+    Put(data, 0, base + 0x447ba90); Put(data, 0x78, use); Put(use, kPouchOfUse, uint64_t(20));
+    Put(entries[0], 0, entries[1]); Put(entries[0], 8, entries[2]);
+    Put(entries[0], kTreeObject, s_bullets); Put(entries[1], kTreeObject, s_pouch); Put(entries[2], kTreeObject, thrown);
+    Put(inventory, kItemTree + 0x10, entries[0]);
+    g_findItem = [](uint8_t*, uint64_t item) -> uint8_t* { return item == 20 ? s_pouch : item == 21 ? s_bullets : nullptr; };
+    static uint8_t* s_held;
+    auto realHeld = g_heldWeapon;
+    g_heldWeapon = [](uint8_t**, int) -> uint8_t* { return s_held; };
+    g_removed = 0;
+    CHECK(RemoveItem(inventory, 20, 1, 0) == 1 && RemoveItem(inventory, 20, 2, 14) == 2 && g_removed == 0);
+    CHECK(RemoveItem(inventory, 21, 1, 0) == 1 && g_removed == 1);
+    CHECK(RemoveItem(inventory, 21, 1, kThrownAway) == 1 && g_removed == 1);  // what the game does for dynamite and knives
+    SetCheats({}); CHECK(RemoveItem(inventory, 21, 1, kThrownAway) == 1 && g_removed == 2); g_removed = 1; SetCheats(c);
+    CHECK(RemoveItem(inventory, 20, 5, 0) == 3 && g_removed == 1);  // only three are there
+    CHECK(RemoveItem(inventory, 20, 1, 18) == 1 && g_removed == 2);  // sold
+    s_held = weapon; Put(g_values, kWeaponAmmoItem, uint64_t(21));
+    CHECK(RemoveItem(inventory, 21, 1, 0) == 1 && g_removed == 3);  // a gun
+    Put(strategy, 0, base + kThrowStrategyTable);
+    CHECK(RemoveItem(inventory, 21, 1, 0) == 1 && g_removed == 3);
+    Put(strategy, 0, base + kBulletStrategyTable); Put(g_values, kWeaponAmmoItem, uint64_t(0));
+    g_heldWeapon = realHeld;
     // Rapid fire: the game's own function, called directly as the player's state does, gives the new rate.
     auto rate = [&] { return reinterpret_cast<float (*)(uint8_t*)>(base + 0x1d96c60)(weapon); };
     Put(weapon, 0, base + kFireRates[0].table); Put(weapon, kOwnRate, 600.0f);
@@ -1280,6 +1308,40 @@ static void TestSpin(uint8_t* base, Fake& player) {
     SetSpin({});
 }
 
+// A rifle in somebody's hands, found with the game's own code for inventories. Only the translation is made up.
+static int g_translated;
+static GameText* Translated(GameText* out, int id) {
+    static uint8_t* text = New(128);
+    g_translated++;
+    strcpy(reinterpret_cast<char*>(text + kTextStart), id == 77 ? "AR-C" : "A very long name with an \xc3\xa4 at 39 \xc3\xa4\xc3\xa4\xc3\xa4");
+    out->text = text;
+    return out;
+}
+static void TestNames(uint8_t* base, Fake& enemy) {
+    InstallNames();
+    CHECK(g_namesWork && g_translate == reinterpret_cast<TranslateFn>(base + kTranslate.at));
+    g_translate = &Translated;
+    if (!At<void*>(base, kTexts)) Put(base, kTexts, base);
+    uint8_t *inventory = New(0x600), *node = New(64), *item = New(256), *descriptor = New(256), *data = New(256);
+    auto name = [&] { Person p = {}; ReadWeapon(enemy.pawn, p); return std::string(p.weapon); };
+    CHECK(name().empty() && g_namesWork);  // no inventory
+    Put(inventory, 0, base + kInventoryTable); Put(inventory, 8, enemy.handle); Put(inventory, 0x4b0, uint8_t(1));
+    Put(enemy.entity + 0, 0xB4, 6u); Put(At<uint8_t*>(enemy.entity, 0xA8), 5 * 8, inventory);
+    CHECK(name().empty() && g_namesWork);  // nothing in the hands
+    Put(inventory, kHeldItems, uint64_t(5));
+    CHECK(name().empty() && g_namesWork);  // not in the inventory
+    Put(inventory, 0x198 + 0x10, node); Put(node, 0x20, uint64_t(5)); Put(node, 0x28, item);
+    Put(item, 8, base + 0x447d2d0); Put(item, 0x18, 2);  // a CInventoryItemWeapon that is used twice
+    Put(item, kItemDescriptor, descriptor); Put(descriptor, 0, base + kDescriptorTable); Put(descriptor, kDescriptorData, data); Put(data, kDisplayName, 77);
+    CHECK(name() == "AR-C" && name() == "AR-C" && g_translated == 1);
+    Put(data, kDisplayName, 78);
+    std::string name78 = name();
+    CHECK(name78.size() == 38 && name78 == name() && At<int>(item, 0x18) == 2);  // cut without half a letter
+    Put(descriptor, kDescriptorData, uint64_t(16));
+    CHECK(name().empty() && !g_namesWork && g_state == LONG(State::kRunning));  // a bad address only ends the names
+    g_namesWork = 0;
+}
+
 int main(int argc, char** argv) {
     setvbuf(stdout, nullptr, _IONBF, 0);
     uint8_t* base = argc > 1 ? reinterpret_cast<uint8_t*>(LoadLibraryExA(argv[1], nullptr, DONT_RESOLVE_DLL_REFERENCES)) : nullptr;
@@ -1343,6 +1405,7 @@ int main(int argc, char** argv) {
     CHECK(people.size() == 1 && std::fabs(people[0].joints[kHead][0] - 13) < .001f && std::fabs(people[0].joints[kHead][1] - 20.5f) < .001f &&
           std::fabs(people[0].joints[kHead][2] - 30.5f) < .001f);
 
+    TestNames(base, enemy);
     TestHidden(base);
     TestAnimalAndVehicle(base, player, poses);
     TestCheats(base, player, enemy);

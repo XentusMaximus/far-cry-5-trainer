@@ -30,7 +30,7 @@ Each pick is saved in `pick1`, `pick2` and so on, with the draws and lighting va
 
 ## See people, animals and vehicles
 
-The **Chams** and **ESP** pages have chams (one color for what is in sight and one for what is behind something), boxes, a skeleton and a health bar. The settings are saved in `visuals.ini`.
+The **Chams** and **ESP** pages have chams (one color for what is in sight and one for what is behind something), boxes, a skeleton, and around the box a health bar, the health as a number, the weapon's name and the distance. The settings are saved in `visuals.ini`.
 
 Choose a group at the top: hostiles, friendlies, neutral, animals or vehicles. Everything in the first card then only counts for that group, so hostiles can have a box and chams while friendlies have nothing. A dot marks the groups that have something on. **Use these switches for all groups** copies the switches, but not the colors.
 
@@ -39,9 +39,9 @@ Choose a group at the top: hostiles, friendlies, neutral, animals or vehicles. E
 - **Fill**: only for Wireframe. It paints the areas between the lines with **Fill color**. Without it you see through them. **Wireframe lines** sets the thickness for all groups. Models have many small triangles, so far away the lines run together.
 - **Glowing outline**: a glow around the models, with its own color, thickness and glow strength for each group. It also works without the chams, and it follows **Show through walls**.
 - **Shape**: Game model draws the character's real model a second time into a layer of the trainer. Simple body follows the bones, and is also used when the game did not draw a person's model.
-- **Preview**: a made-up person, wolf or pickup truck with your current settings. **Occluded** puts a wall in front of it. The switch only changes the preview.
-- **Animals** have chams, a box and a health bar, but no skeleton lines. They only work with the game model.
-- **Vehicles** have chams, a box, and a health bar if the game keeps one for them. The one that you are in is left out. A parked vehicle may get chams but no box.
+- **Interactive ESP preview**: a window beside the menu with a made-up person, wolf or pickup truck and your current settings. Drag the health bar and the texts to any side of the box, or past each other to change their order. Drag one out of the picture to remove it. The buttons below switch them on and off, and can be dragged onto the figure. Each group has its own places. **Occluded** puts a wall in front of it. The switch only changes the preview.
+- **Animals** have chams, a box, a health bar, the health and the distance, but no skeleton lines. They only work with the game model.
+- **Vehicles** have chams, a box, the distance, and the health if the game keeps it for them. The one that you are in is left out. A parked vehicle may get chams but no box.
 
 The game normally skips people who are fully behind something. With "Show through walls" and the game model on, it draws the shown people anyway, which can cost some frames per second.
 
@@ -118,7 +118,7 @@ It works in first person. Other cameras, such as in cutscenes, are left alone.
 The **Player** page has god mode, infinite ammo, no spread, no recoil, no camera bob, no overheat, infinite throwables and rapid fire. They only change things for you. The settings are saved in `cheats.ini`.
 
 - **God mode** uses the game's own switch. It covers damage, falls and dying. Switch it off if a story scene that needs you to go down does not continue.
-- **Infinite ammo**: a shot takes nothing from the clip, and thrown items are not used up. Reloading a clip that is already part empty still takes ammo from your bag.
+- **Infinite ammo**: a shot takes nothing from the clip. Reloading a clip that is already part empty still takes ammo from your bag.
 - **No spread** sends every bullet to the middle of the crosshair, also all pellets of a shotgun. The crosshair itself still opens.
 - **No recoil** stops the aim from climbing. The weapon still moves in your hands.
 - **No camera bob** holds the view still while you walk and run. Your weapon and hands still move. Recoil and other large movements of the camera stay.

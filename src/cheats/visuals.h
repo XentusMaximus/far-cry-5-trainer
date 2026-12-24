@@ -1,7 +1,7 @@
 #pragma once
 #include <d3d11.h>
 
-// Chams, boxes, skeletons and health bars, drawn over the finished picture.
+// Chams, boxes, skeletons, health bars and texts, drawn over the finished picture.
 namespace visuals {
 
 // Everybody belongs to one of these, and each has its own switches and colors.
@@ -10,16 +10,27 @@ enum Group { kHostiles, kFriendlies, kNeutrals, kAnimals, kVehicles, kGroups, kS
 enum Mode { kTextured, kFlat, kMetallic, kPrisma, kWireframe };
 enum BoxStyle { kNoBox, kFullBox, kCorners };
 
+// What can stand around the box of somebody, each on one of its sides.
+enum Element { kHealthBar, kHealthNumber, kWeaponName, kDistance, kElements };
+enum Side { kLeft, kRight, kTop, kBottom, kSides };
+struct Spot {
+    bool on;
+    int side, order;  // the smallest order is closest to the box
+};
+
 struct Style {
     float visible[3], hidden[3], box[3], bones[3];  // colors
-    bool chams = false, throughWalls = true, skeleton = false, health = false;
+    bool chams = false, throughWalls = true, skeleton = false;
     int mode = kTextured, boxStyle = kNoBox;
     float fill[3] = {0.05f, 0.15f, 0.35f};  // between the lines of a wireframe
     bool filled = false;                    // without it, one sees through between the lines
     float glow[3] = {1, 1, 1};              // the outline, set to the color of the chams at first
     bool outline = false;
     float thickness = 8, strength = 1;      // of the outline: pixels at a height of 1080, and how bright it is
-    bool Any() const { return Model() || skeleton || health || boxStyle; }
+    float text[3] = {1, 1, 1};
+    Spot spots[kElements] = {{false, kLeft, 0}, {false, kLeft, 1}, {false, kBottom, 0}, {false, kBottom, 1}};
+    bool Around() const { for (const Spot& s : spots) if (s.on) return true; return false; }
+    bool Any() const { return Model() || skeleton || boxStyle || Around(); }
     bool Model() const { return chams || outline; }  // whether something is done with the model
     bool Wires() const { return chams && mode == kWireframe; }
 };
@@ -104,7 +115,11 @@ Stats LastFrame();
 
 // A picture for the menu of a person, an animal or a car, with the current settings of its group.
 // It is drawn in the next Frame, so ask for it again as long as it is shown.
-void WantPreview(UINT width, UINT height, int group, bool occluded);
+// scale: how large the menu is drawn.
+void WantPreview(UINT width, UINT height, float scale, int group, bool occluded);
 ID3D11ShaderResourceView* Preview();  // null until it has been drawn
+// Where things are in that picture, from 0 to 1: left, top, right, bottom.
+struct PreviewPlaces { float box[4]; bool shown[kElements]; float elements[kElements][4]; };
+const PreviewPlaces& PlacesInPreview();
 
 }  // namespace visuals

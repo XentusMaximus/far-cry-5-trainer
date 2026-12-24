@@ -174,6 +174,10 @@ int main(int argc, char** argv) {
 
     // Recenter the mouse like a shooter, through a path that a SetCursorPos hook does not see.
     auto recenter = (BOOL(WINAPI*)(int, int))(void*)GetProcAddress(LoadLibraryW(L"win32u.dll"), "NtUserSetCursorPos");
+    if (argc > 2 && !strcmp(argv[1], "size")) {  // a larger window, for menus that need the room: size 1280x720
+        int width = 0, height = 0;
+        if (sscanf(argv[2], "%dx%d", &width, &height) == 2) SetWindowPos(h, 0, 0, 0, width, height, SWP_NOZORDER | SWP_NOMOVE);
+    }
     printf("scene ready, recenter %d\n", recenter != nullptr);
     for (MSG m;;) {
         while (PeekMessageW(&m, 0, 0, 0, PM_REMOVE)) { if (m.message == WM_QUIT) return 0; TranslateMessage(&m); DispatchMessageW(&m); }

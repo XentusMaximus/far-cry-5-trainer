@@ -113,7 +113,7 @@ The trainer swaps these pointers instead of patching code. Address of a slot = t
 | CWeapon | `0x44390e0` | 40 | `0x1e37000` | one shot: recoil, spread, ammo (weapon, pawn) |
 | CFCXWeapon | `0x44018e0` | 40 | `0x1e37000` | the same function for this class |
 | CWeaponFireFlameStrategy | `0x443d2a0` | 7 | `0x1e21880` | burns fuel while the flamethrower is on |
-| CInventoryComponent | `0x447d7e8` | 46 | `0x1f5bcf0` | RemoveItem(inventory, item, amount, reason); reason 14 = loaded or shot by a weapon, 0 and 7 = thrown or placed |
+| CInventoryComponent | `0x447d7e8` | 46 | `0x1f5bcf0` | RemoveItem(inventory, item, amount, reason); reason 14 = loaded or shot by a weapon, 15 = thrown (taken from its pouch), 0 and 7 = other uses |
 | CWeapon | `0x44390e0`, `0x44018e0` | 46 | `0x1d96c60` | float FireRate(weapon), shots per minute; weapon `+0x110` unless -1, else values `+0x74`. **Swapping this slot does nothing for the player**, see section 9 |
 | CWeaponFireBulletStrategy | `0x4439fa0` | 7 | `0x1e21830` | update of the bullets in the air (strategy, seconds, phase) |
 | CWeaponFireProjectileStrategy | `0x443b7b0` | 7 | `0x1e222e0` | the same for projectiles |
@@ -228,7 +228,13 @@ The rig has its bones at `+0x00`, count at `+0x0C`, 0x30 bytes each with the nam
 
 **Heat.** In the weapon at `+0x1F0`: float heat 0 to 1, int state `+0x1F8`, byte too hot `+0x1FC`. Pointer to its numbers at `+0x3A8`, where byte `+8` is UseOverheat. `0x1DB4D50(heat, amount)` adds heat, `0x1D76E00(heat)` resets everything.
 
-**Throwables.** `0x1F19250(inventory, item)` finds an item in an inventory. Thrown things are CInventoryItemThrown (`0x447d050`), gadgets CInventoryItemGadget (`0x447ce90`).
+**Throwables.** `0x1F19250(inventory, item)` finds an item in an inventory. Thrown things are CInventoryItemThrown (`0x447d050`), gadgets CInventoryItemGadget (`0x447ce90`). These tables are at `+8` of the item.
+
+The number of pieces is not in those items but in a pouch, an item of class CInventoryItemAmmo (table `0x447c8c0` at `+8`, count at `+0x4C`). At the start of a throw the game calls RemoveItem on the pouch with amount 1 and **reason 15** (seen in the running game with dynamite and knives). When that call is answered with the amount but not passed on, the throw still happens and the count stays (confirmed in the running game). Where reason 15 is passed from was not found: no direct call has it as a fixed number.
+
+To find the pouch of a thrown item or gadget: method 27 of its descriptor (item `+0x28`) gives how it is used, with `ammoitemAmmoPouchId` at `+0x38` and `bUnlimitedUses` at `+0x48`. The items of an inventory are a tree at `+0x198` (first entry at `+0x10`; an entry has lower at `+0`, higher at `+8`, number at `+0x20`, item at `+0x28`). This way of finding the pouch gave the right answer for both things thrown in the running game.
+
+Only read from the code: `0x1DC47E0` (CWeapon method 57) can load the weapon in the hand from its pouch with reason 0, with the pouch's number in the weapon's values at `+0x318`. This was not seen for thrown things.
 
 **Sway and bob.** `0x1ABE330(sway, pawn, weapon, seconds, shift, turn)` adds up the sway of the weapon. All of it is multiplied with six floats in the weapon at `+0x5EC` to `+0x603`; with 0 there is none, and the place for aiming stays. `0x1DC09F0` works out the sway of the aim into `+0x4DC`, `+0x4E0`. The hands and weapon hang on the bone `Attachment` (`3602DA6B`), and the shift of method 51 of the pawn goes there. The camera takes its place from the pawn and not from a bone, only its turn comes from one. `0x7E0DA0(skeleton, bone, quaternion*)` reads a bone's turn. In the game the hands swing by about 7 to 56 mm on average (seen).
 
@@ -243,6 +249,21 @@ The rig has its bones at `+0x00`, count at `+0x0C`, 0x30 bytes each with the nam
 To change the rate, write shots per minute to the weapon at `+0x110`. -1 there means that the shared value counts, and `0x1DCC360` sets it back to -1. If the weapon's values `+0x78` are 0, the next shot waits only for the animation. The weapon's fire mode is at `+0x648`.
 
 Rates seen in the game: 600, 350, 165, 20, and 60000 for one weapon, which looks like "no limit". That the changed value is written is seen in the log; how much faster each kind of weapon really fires is not measured.
+
+### Names of weapons
+
+From somebody to the name of what they hold, in the game's language:
+
+1. The entity's inventory: component of class CInventoryComponentExt (getter `0xF64790`), usually a CInventoryComponent (`0x447D7E8`).
+2. `+0xA8 + 8 * hand`: the number of the item in a hand (u64, 12 of them). 0 and all bits set mean nothing. Method 89 (`0x1F40EA0`) reads it.
+3. `0x1F19250(inventory, item)` returns the item (CInventoryItemWeapon, ...). The map is at inventory `+0x198`: root at `+0x10`, in each node left `+0`, right `+8`, number `+0x20`, item `+0x28`.
+4. Item `+0x28`: its CItemDescriptor (table `0x447BC78`, number of the item at `+0x20`).
+5. Descriptor `+0x48`: CItemDescriptorData (CWeaponDescriptorData for weapons). `+0x28` is locidDisplayName, the number of the text. Method 17 of the descriptor returns it too.
+6. `0x2FA1EB0(out, number)` translates it, from the texts at `[0x4FAFD08]`. `out` is an ndString: allocator byte, `+8` pointer to {length, -, uses at `+8`, UTF-8 characters from `+0xC`}.
+
+Confirmed in the running game, with names such as "AR-C", "1911", "COMPOUND BOW" and "M133". Everybody met so far had this kind of inventory.
+
+Items have several tables. The one listed in `classes.csv` is at `+8` of the object, because the class says its type through its second base. At `+0` is another one (`0x447D168` for CInventoryItemWeapon).
 
 ## 10. Script functions
 

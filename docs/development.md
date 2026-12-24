@@ -24,6 +24,7 @@ Without the script: `cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release`, t
 `src/game`: what knows the game and the process it runs in
 
 - `entities`: reads people, animals and vehicles, their bones, health and hostility, and starts the parts that are switched on
+- `names.cpp`: the names of weapons, in the game's language
 - `hidden.cpp`: keeps people behind walls drawn
 - `addresses.h`: every address and offset in the game
 - `memory`: reads the game's memory safely, finds its functions and swaps its methods
@@ -45,12 +46,14 @@ Without the script: `cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release`, t
 - `spin`: the spinbot
 - `tracers`: follows bullets for tracers and hitmarkers
 - `visuals`: draws chams, boxes, skeletons, health bars, tracers and the preview
+- `labels`: the letters, and where the health bar and the texts around a box go
 - `cheats`: the settings of the Aim, Player, Fun and View pages
 - `internal.h`: what the cheats share with each other
 
 `src/menu`: the window
 
 - `menu`: the pages
+- `preview`: the window with the preview, and its drag and drop
 - `widgets`: the look of the menu and its controls
 - `input`: keeps the mouse and keyboard away from the game while the menu is open
 

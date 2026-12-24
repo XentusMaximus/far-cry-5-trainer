@@ -11,6 +11,7 @@
 #include "imgui.h"
 #include "game/shaders.h"
 #include "cheats/visuals.h"
+#include "preview.h"
 #include "widgets.h"
 
 #include <algorithm>
@@ -263,19 +264,12 @@ static void AllGroupsCard(bool chams) {
     ui::EndCard();
 }
 
-static void PreviewCard(int group, bool walls = true) {
-    static bool occluded = false;
-    ui::BeginCard("PREVIEW");
-    ImVec2 size(ImGui::GetContentRegionAvail().x, ui::Px(236));
-    visuals::WantPreview(UINT(size.x), UINT(size.y), group, walls && occluded);
-    ImVec2 at = ImGui::GetCursorScreenPos(), end(at.x + size.x, at.y + size.y);
-    ImDrawList* d = ImGui::GetWindowDrawList();
-    if (ID3D11ShaderResourceView* picture = visuals::Preview())
-        d->AddImageRounded(ImTextureRef(ImTextureID(reinterpret_cast<uintptr_t>(picture))), at, end, ImVec2(0, 0), ImVec2(1, 1), IM_COL32_WHITE, ui::Px(6));
-    d->AddRect(at, end, ImGui::GetColorU32(ImGuiCol_Border), ui::Px(6));
-    ImGui::Dummy(size);
-    if (walls) ui::Switch("Occluded", &occluded);
-    ui::EndCard();
+// The window with the preview is drawn after the menu, for the page that has asked for it.
+static int g_previewGroup = -1;
+static bool g_previewWalls;
+static void ShowPreview(int group, bool walls = true) {
+    g_previewGroup = group;
+    g_previewWalls = walls;
 }
 
 static const char* const kModes[] = {"Textured", "Flat", "Metallic", "Prisma", "Wireframe"};
@@ -330,6 +324,7 @@ static void LocalPage() {
     }
     ui::EndCard();
     OutlineCard(g);
+    ui::NextColumn();
     ui::BeginCard("ALL CHAMS");
     g_visualsDirty |= ui::Slider("Strength", &s.strength, 0.1f, 1, "%.2f");
     WidthRow();
@@ -338,8 +333,7 @@ static void LocalPage() {
         if (ui::Button("Use the game model")) s.model = g_visualsDirty = true;
     }
     ui::EndCard();
-    ui::NextColumn();
-    PreviewCard(kWhich[part], body);
+    ShowPreview(kWhich[part], body);
     StatusCard();
     ui::EndCards();
 }
@@ -365,9 +359,9 @@ static void ChamsPage() {
     FillRows(g);
     ui::EndCard();
     OutlineCard(g);
-    AllGroupsCard(true);
     ui::NextColumn();
-    PreviewCard(g_group);
+    AllGroupsCard(true);
+    ShowPreview(g_group);
     StatusCard();
     ui::EndCards();
 }
@@ -621,10 +615,10 @@ static void PlayerPage() {
 
 static void EspPage() {
     static const char* const kStyles[] = {"Off", "Full", "Corners"};
-    GroupTabs([](const visuals::Style& g) { return g.boxStyle || g.skeleton || g.health; }, [](visuals::Style& to, const visuals::Style& from) {
+    GroupTabs([](const visuals::Style& g) { return g.boxStyle || g.skeleton || g.Around(); }, [](visuals::Style& to, const visuals::Style& from) {
         to.boxStyle = from.boxStyle;
         to.skeleton = from.skeleton;
-        to.health = from.health;
+        std::copy(std::begin(from.spots), std::end(from.spots), std::begin(to.spots));
     });
     visuals::Style& g = visuals::settings.groups[g_group];
     bool people = g_group < visuals::kAnimals;
@@ -632,13 +626,20 @@ static void EspPage() {
     ui::BeginCard("ESP");
     g_visualsDirty |= ui::Choice("Box", &g.boxStyle, kStyles, 3);
     if (people) g_visualsDirty |= ui::Switch("Skeleton", &g.skeleton);
-    g_visualsDirty |= ui::Switch("Health bar", &g.health);
     g_visualsDirty |= ui::Color("Box color", g.box);
     if (people) g_visualsDirty |= ui::Color("Skeleton color", g.bones);
     ui::EndCard();
-    AllGroupsCard(false);
+    ui::BeginCard("AROUND THE BOX");
+    g_visualsDirty |= ui::Switch("Health bar", &g.spots[visuals::kHealthBar].on);
+    g_visualsDirty |= ui::Switch("Health", &g.spots[visuals::kHealthNumber].on);
+    if (people) g_visualsDirty |= ui::Switch("Weapon name", &g.spots[visuals::kWeaponName].on);
+    g_visualsDirty |= ui::Switch("Distance", &g.spots[visuals::kDistance].on);
+    g_visualsDirty |= ui::Color("Text color", g.text);
+    ui::Hint("Drag them to their places in the preview.");
+    ui::EndCard();
     ui::NextColumn();
-    PreviewCard(g_group);
+    AllGroupsCard(false);
+    ShowPreview(g_group);
     StatusCard();
     ui::EndCards();
 }
@@ -729,6 +730,8 @@ void DrawMenu() {
     };
     static int current = 0;
     using ui::Px;
+    ImVec2 menuAt, menuSize;
+    g_previewGroup = -1;
 
     ImVec2 screen = ImGui::GetIO().DisplaySize;
     ImVec2 window(std::min(Px(780), screen.x), std::min(Px(690), screen.y));
@@ -737,6 +740,8 @@ void DrawMenu() {
     if (ImGui::Begin("IceWare", nullptr, ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse)) {
         float side = Px(172);
         ImVec2 at = ImGui::GetWindowPos(), size = ImGui::GetWindowSize();
+        menuAt = at;
+        menuSize = size;
         ImDrawList* d = ImGui::GetWindowDrawList();
         d->AddRectFilled(at, ImVec2(at.x + side, at.y + size.y), IM_COL32(10, 17, 27, 255), Px(10), ImDrawFlags_RoundCornersLeft);
         d->AddLine(ImVec2(at.x + side, at.y), ImVec2(at.x + side, at.y + size.y), ImGui::GetColorU32(ImGuiCol_Border));
@@ -772,6 +777,7 @@ void DrawMenu() {
         ui::DraggedColor();
     }
     ImGui::End();
+    if (g_previewGroup >= 0) g_visualsDirty |= preview::Draw(g_previewGroup, g_previewWalls, menuAt, menuSize);
     SaveWhenDone(g_lightingDirty, shaders::Save);
     SaveWhenDone(g_visualsDirty, visuals::Save);
     SaveWhenDone(g_cheatsDirty, cheats::Save);
