@@ -7,6 +7,7 @@
 #include "cheats/view.h"
 #include "cheats/weapons.h"
 #include "game/entities.h"
+#include "game/fade.h"
 #include "imgui.h"
 #include "game/shaders.h"
 #include "cheats/visuals.h"
@@ -737,4 +738,5 @@ void DrawMenu() {
     SaveWhenDone(g_lightingDirty, shaders::Save);
     SaveWhenDone(g_visualsDirty, visuals::Save);
     SaveWhenDone(g_cheatsDirty, cheats::Save);
+    SaveWhenDone(ui::fadesChanged, fade::Save);
 }

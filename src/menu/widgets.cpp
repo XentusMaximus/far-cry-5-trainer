@@ -1,6 +1,7 @@
 #define IMGUI_DEFINE_MATH_OPERATORS
 #include "widgets.h"
 #include "imgui_internal.h"
+#include "game/fade.h"
 
 #include <windows.h>
 #include <cmath>
@@ -359,7 +360,16 @@ bool Slider(const char* name, float* value, float low, float high, const char* f
     return changed;
 }
 
+bool fadesChanged;
+static const float* g_dragged;  // the color that was dragged last
+
+static ImU32 Shown(const float* rgb) {
+    const float* now = fade::Now(rgb);
+    return ImGui::ColorConvertFloat4ToU32(ImVec4(now[0], now[1], now[2], 1));
+}
+
 bool Color(const char* name, float* rgb) {
+    fade::Fade* fades = fade::Of(rgb);
     Row row(name);
     ImGui::PushID(name);
     float w = Px(32), h = Px(18);
@@ -373,6 +383,7 @@ bool Color(const char* name, float* rgb) {
     if (ImGui::BeginDragDropSource(ImGuiDragDropFlags_SourceNoPreviewTooltip)) {
         ImGui::SetDragDropPayload(IMGUI_PAYLOAD_TYPE_COLOR_3F, rgb, 3 * sizeof(float), ImGuiCond_Once);
         dragged = id;
+        g_dragged = rgb;
         ImGui::EndDragDropSource();
     }
     if (dragged == id) clicked = false;  // let go on itself
@@ -382,22 +393,34 @@ bool Color(const char* name, float* rgb) {
             target = true;
             if (p->IsDelivery()) {
                 memcpy(rgb, p->Data, 3 * sizeof(float));
+                const fade::Fade* from = fade::Of(g_dragged);
+                if (fades && from) {
+                    *fades = *from;
+                    fadesChanged = true;
+                }
                 changed = true;
             }
         }
         ImGui::EndDragDropTarget();
     }
     ImDrawList* d = ImGui::GetWindowDrawList();
-    d->AddRectFilled(at, at + ImVec2(w, h), ImGui::ColorConvertFloat4ToU32(ImVec4(rgb[0], rgb[1], rgb[2], 1)), Px(5));
+    d->AddRectFilled(at, at + ImVec2(w, h), Shown(rgb), Px(5));
     d->AddRect(at, at + ImVec2(w, h), ImGui::IsItemHovered() ? kAccent : IM_COL32(255, 255, 255, 40), Px(5));
     if (target) d->AddRect(at - ImVec2(Px(3), Px(3)), at + ImVec2(w + Px(3), h + Px(3)), kText, Px(7), 0, Px(1.5f));
     if (clicked) ImGui::OpenPopup("picker");
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(Px(10), Px(10)));
     ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(Px(8), Px(6)));
     if (ImGui::BeginPopup("picker")) {
+        bool rainbow = fades && fades->on;
+        ImGui::BeginDisabled(rainbow);  // the rainbow is shown instead of the chosen color
         ImGui::SetNextItemWidth(Px(210));
         changed = ImGui::ColorPicker3("##color", rgb, ImGuiColorEditFlags_NoSidePreview | ImGuiColorEditFlags_NoLabel | ImGuiColorEditFlags_DisplayRGB |
                                                           ImGuiColorEditFlags_DisplayHex);
+        ImGui::EndDisabled();
+        if (fades) {
+            fadesChanged |= Switch("Rainbow fade", &fades->on);
+            fadesChanged |= Slider("One round", &fades->seconds, 1, 60, "%.1f s", true);
+        }
         ImGui::EndPopup();
     }
     ImGui::PopStyleVar(2);
@@ -407,11 +430,10 @@ bool Color(const char* name, float* rgb) {
 
 void DraggedColor() {
     const ImGuiPayload* p = ImGui::GetDragDropPayload();
-    if (!p || !p->IsDataType(IMGUI_PAYLOAD_TYPE_COLOR_3F)) return;
-    const float* rgb = static_cast<const float*>(p->Data);
+    if (!p || !g_dragged || !p->IsDataType(IMGUI_PAYLOAD_TYPE_COLOR_3F)) return;
     ImVec2 at = ImGui::GetIO().MousePos + ImVec2(Px(12), Px(10)), size(Px(32), Px(18));
     ImDrawList* d = ImGui::GetForegroundDrawList();
-    d->AddRectFilled(at, at + size, ImGui::ColorConvertFloat4ToU32(ImVec4(rgb[0], rgb[1], rgb[2], 1)), Px(5));
+    d->AddRectFilled(at, at + size, Shown(g_dragged), Px(5));
     d->AddRect(at, at + size, IM_COL32_WHITE, Px(5), 0, Px(1.5f));
 }
 

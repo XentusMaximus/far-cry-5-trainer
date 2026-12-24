@@ -24,7 +24,8 @@ void EndCard();
 
 bool Switch(const char* name, bool* on);
 bool Slider(const char* name, float* value, float low, float high, const char* format, bool logarithmic = false);
-bool Color(const char* name, float* rgb);
+bool Color(const char* name, float* rgb);  // with a rainbow fade if the color was added to fade.h
+extern bool fadesChanged;  // a fade was changed, so they have to be saved
 void DraggedColor();  // once per frame, after everything: the color that is being dragged, at the mouse
 bool Choice(const char* name, int* value, const char* const* names, int count);
 bool Tabs(const char* const* names, const bool* marked, int count, int* value);  // the full width, a dot on the marked ones

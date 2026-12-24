@@ -4,6 +4,7 @@
 #include "game/dxbc.h"
 #include "cheats.h"
 #include "game/entities.h"
+#include "game/fade.h"
 #include "game/log.h"
 #include "game/shaders.h"
 
@@ -934,7 +935,7 @@ Look MakeLook(float width, float height, float line) {
     look.screen[0] = width;
     look.screen[1] = height;
     look.screen[2] = line;
-    auto color = [](float (&out)[4], const float (&c)[3], float a) { memcpy(out, c, sizeof(c)); out[3] = a; };
+    auto color = [](float (&out)[4], const float (&c)[3], float a) { memcpy(out, fade::Now(c), sizeof(c)); out[3] = a; };
     for (int g = 0; g < kStyles; g++) {
         color(look.visible[g], s.groups[g].visible, s.strength);
         color(look.hidden[g], s.groups[g].hidden, s.strength);
@@ -988,7 +989,7 @@ std::vector<float> TrailRows() {
     const Tracers& t = settings.tracers;
     std::vector<float> rows;
     if (AimCircle()) {
-        const float* c = entities::HasTarget() ? settings.circle.found : settings.circle.color;
+        const float* c = fade::Now(entities::HasTarget() ? settings.circle.found : settings.circle.color);
         float size = std::tan(cheats::settings.aimDegrees / 57.29578f);
         constexpr int kPieces = 72;
         for (int i = 0; i < kPieces; i++) {
@@ -1001,13 +1002,13 @@ std::vector<float> TrailRows() {
     for (const entities::Shot& s : shots) {
         float strength = 1 - (s.ended - t.show) / std::max(t.fade, 0.01f);
         if (strength <= 0) continue;
-        const float* c = s.mine ? t.mineColor : t.othersColor;
+        const float* c = fade::Now(s.mine ? t.mineColor : t.othersColor);
         for (int i = 0; i + 1 < s.count; i++) {
             for (int k = 0; k < 2; k++) rows.insert(rows.end(), {s.points[i + k][0], s.points[i + k][1], s.points[i + k][2], 1});
             rows.insert(rows.end(), {c[0], c[1], c[2], std::min(strength, 1.0f)});
         }
         if (!t.marks || !s.struck) continue;
-        const float *m = t.markColor, end = t.markSize * 0.7071f, start = end * 0.4f;
+        const float *m = fade::Now(t.markColor), end = t.markSize * 0.7071f, start = end * 0.4f;
         for (int i = 0; i < 4; i++) {
             float x = i & 1 ? 1.0f : -1.0f, y = i & 2 ? 1.0f : -1.0f;
             rows.insert(rows.end(), {s.mark[0], s.mark[1], s.mark[2], 2, x * start, y * start, x * end, y * end, m[0], m[1], m[2], std::min(strength, 1.0f)});
@@ -1178,6 +1179,19 @@ ID3D11ShaderResourceView* Preview() { return g_sample.view; }
 static const char* const kGroupKeys[kStyles] = {"hostile", "friendly", "neutral", "animal", "vehicle", "self", "arms", "weapon"};  // before the dot in the names of its settings
 
 void Load(HMODULE self) {
+    for (int g = 0; g < kStyles; g++) {
+        const Style& c = settings.groups[g];
+        auto add = [&](const char* key, const float* rgb) { fade::Add((std::string(kGroupKeys[g]) + "." + key).c_str(), rgb); };
+        add("visible", c.visible);
+        add("hidden", c.hidden);
+        add("box", c.box);
+        add("bones", c.bones);
+    }
+    fade::Add("tracers.mine", settings.tracers.mineColor);
+    fade::Add("tracers.others", settings.tracers.othersColor);
+    fade::Add("tracers.marks", settings.tracers.markColor);
+    fade::Add("aim.color", settings.circle.color);
+    fade::Add("aim.found", settings.circle.found);
     wchar_t path[MAX_PATH];
     DWORD n = GetModuleFileNameW(self, path, MAX_PATH);
     if (!n || n >= MAX_PATH) return;

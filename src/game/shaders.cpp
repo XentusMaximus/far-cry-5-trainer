@@ -1,4 +1,5 @@
 #include "shaders.h"
+#include "fade.h"
 #include "log.h"
 
 #include <cmath>
@@ -108,8 +109,9 @@ void LookOf(int look, float (*rows)[4]) {
     const Group& g = groups[look == kSunDisc ? int(kSunItself) : look];
     if (!g.enabled) return;
     const float scale = look == kSunDisc ? kDiscScale : 1;
+    const float* color = fade::Now(g.color);
     for (int i = 0; i < 3; i++) {
-        rows[0][i] = std::pow(g.color[i], 2.2f) * g.strength * g.brightness * scale;  // the scene is lit in linear color
+        rows[0][i] = std::pow(color[i], 2.2f) * g.strength * g.brightness * scale;  // the scene is lit in linear color
         rows[1][i] = (1 - g.strength) * g.brightness - 1;
     }
 }
@@ -144,6 +146,7 @@ void SaveLabels() {
 // ---------------------------------------------------------------- settings file
 
 void Load(HMODULE self) {
+    for (const Group& g : groups) fade::Add((std::string("light.") + g.key).c_str(), g.color);
     wchar_t path[MAX_PATH];
     DWORD n = GetModuleFileNameW(self, path, MAX_PATH);
     if (!n || n >= MAX_PATH) return;

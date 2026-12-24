@@ -10,7 +10,7 @@ An internal trainer for the single-player campaign of Far Cry 5. It runs inside 
 
 | Page | What it does |
 |---|---|
-| **Lighting**, **Things** | Recolors the sun, sunlight, sky, lamps, clouds, fire and smoke |
+| **Lighting**, **Things** | Recolors the sun, sunlight, sky, lamps, clouds, fire and smoke. Any color can also fade through the rainbow |
 | **Picker** | Click anything in the game to find what draws it, then give it a color |
 | **Chams**, **ESP** | Colored models, boxes, skeletons and health bars, set separately for hostiles, friendlies, neutral people, animals and vehicles |
 | **Local** | Chams for your own arms, weapon and body |

@@ -91,9 +91,13 @@ The **Fun** page turns your drawn body. You see it in third person, which you ca
 
 The settings are saved in `cheats.ini`.
 
+## Rainbow fade
+
+Click any color field and switch on **Rainbow fade** below the picker. The color then runs through the whole rainbow by itself, and **One round** sets how many seconds that takes, from 1 to 60. Colors with the same time always match. Switch it off to get your chosen color back. The settings are saved in `fades.ini`.
+
 ## Copying colors
 
-Drag any color field onto another one to copy its color. To reach another page or tab, hold the color over its name for a moment until it opens.
+Drag any color field onto another one to copy its color. A rainbow fade is copied too. To reach another page or tab, hold the color over its name for a moment until it opens.
 
 ## Field of view and viewmodel
 

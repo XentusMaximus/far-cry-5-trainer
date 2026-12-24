@@ -6,6 +6,7 @@
 
 #include "MinHook.h"
 #include "game/capture.h"
+#include "game/fade.h"
 #include "cheats/aim.h"
 #include "cheats/cheats.h"
 #include "game/entities.h"
@@ -573,6 +574,7 @@ DWORD WINAPI Main(LPVOID) {
     shaders::Load(g_self);
     capture::Load(g_self);
     visuals::Load(g_self);
+    fade::Load(g_self);
     cheats::Load(g_self);
     if (!Install()) return 0;
     if (!input::Start()) Log("The input thread did not start");

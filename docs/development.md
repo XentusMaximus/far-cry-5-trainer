@@ -30,6 +30,7 @@ Without the script: `cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release`, t
 - `vector.h`, `internal.h`: what these files and the cheats share
 - `shaders`: shader tracking and saved colors
 - `dxbc`: finds the light values in a compiled shader and adds the recoloring
+- `fade`: the rainbow fade. A new color field needs `fade::Add` where it is loaded and `fade::Now` where it is drawn
 - `capture`: finds the draws behind a clicked point
 - `log`: the log file
 - `loader.cpp`: loads the DLL into the game
