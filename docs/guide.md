@@ -37,7 +37,7 @@ Choose a group at the top: hostiles, friendlies, neutral, animals or vehicles. E
 
 - **Box**: off, the full box or only its corners.
 - **Mode**: Textured keeps the pattern of the clothes, Flat is one plain color, Metallic looks like polished metal, Prisma is a moving rainbow, Wireframe draws the lines of the model's triangles and Dark matter is slowly moving violet and blue smoke with a few red spots, in its own colors and always at full strength. On your own weapon and arms the pattern moves with the gun.
-- **Cherry Fizz**, the last mode, is the animated camo from Call of Duty: Black Ops 3. The trainer reads its three images from the files of that game on your PC, so it has to be installed. Nothing in that game is changed, and it does not have to run. The trainer looks in your Steam folders. If the game is somewhere else, make a text file `blackops3.txt` beside `FarCry5Trainer.dll` with the folder in its first line, such as `D:\Games\Call of Duty Black Ops III`. Without the game this mode is not in the list.
+- **BO3 camo**, the last mode, puts animated camos from Call of Duty: Black Ops 3 on the model: Cherry Fizz and the camos of its Pack-a-Punch machine, by the names they have in that game. The few without one are named after their map and color. **Camo** picks one and **Brightness** changes how much it glows. The trainer reads the images from the files of that game on your PC, so it has to be installed. Nothing in that game is changed, and it does not have to run. The game is looked for in the folders of Steam. If it is somewhere else, write its folder into a text file named `blackops3.txt` next to the trainer's DLL. Without the game the mode is not in the list, and a camo whose images are missing is not either. `FarCry5Trainer.log` names the missing ones.
 - **Fill**: only for Wireframe. It paints the areas between the lines with **Fill color**. Without it you see through them. **Wireframe lines** sets the thickness for all groups. Models have many small triangles, so far away the lines run together.
 - **Glowing outline**: a glow around the models, with its own color, thickness and glow strength for each group. It also works without the chams, and it follows **Show through walls**.
 - **Shape**: Game model draws the character's real model a second time into a layer of the trainer. Simple body follows the bones, and is also used when the game did not draw a person's model.
@@ -62,7 +62,7 @@ The **Tracers** page draws a line along the way of each bullet, from the muzzle 
 
 - **Stay for** is how long a line stays after the hit, and **Fade out over** is how long it then takes to disappear.
 - **Show through walls** draws the parts behind something faintly. Without it they are left out.
-- **Hitmarker** puts a cross where a tracer hits a person, an animal or anything else with health. It fades with its line.
+- **Hitmarker** puts a cross where a tracer hits a person, an animal or anything else with health. It fades with its line. The mark over the crosshair is on a page of its own, see below.
 - **Throw prediction** draws the way of dynamite, a grenade or a knife while you aim it, up to the first solid thing it hits, with a ring where it lands. Leaves do not stop it. The line changes its color when somebody is in the way. What happens after the first hit, such as bouncing or rolling, is not predicted.
 - **Throw tracers** draw the way that a thrown thing really took, with all its bounces, until it is gone or lies still. Yours and everybody else's have their own switch and color. The times, the thickness and showing through walls are the same as for bullets.
 - Arrows, rockets and other projectiles use the colors and switches of the bullets. They have no hitmarker. Flames have no tracers. The settings are saved in `visuals.ini`.
@@ -110,14 +110,18 @@ Drag any color field onto another one to copy its color. A rainbow fade is copie
 
 ## Your own crosshair
 
-The **Crosshair** page puts your own crosshair where the game's is, and hides that one meanwhile: a cross, a T, a ring, a dot or your own drawing. **F8** shows and hides it while the menu is closed, and the **Hotkey** button changes that key.
+The **Crosshair** page puts your own crosshair where the game's is, and hides that one meanwhile unless you choose otherwise: a cross, a T, a ring, a dot or your own drawing. **F8** shows and hides it while the menu is closed, and the **Hotkey** button changes that key.
 
 - **Your drawing** opens a field of 31 x 31 squares. Draw with the left mouse button and erase with the right one. The yellow square is the middle. **Undo / redo** takes back the last stroke or **Clear**, and brings it back when you click again. The drawing stays when you choose another shape.
 - **Color** can fade through the rainbow like every other color.
 - **Rotation** turns the cross, the T or the drawing. Numbers below 0 turn it the other way.
 - **Position** moves it away from the place of the game's crosshair, which is not the middle of the screen.
 
-It does not follow the spread of the weapon. **Hide while aiming** takes it away while you look down the sights. In third person it stays, as no sights are on the screen there. The settings are saved in `crosshair.ini`.
+It does not follow the spread of the weapon. **Hide while aiming** takes it away while you look down the sights. In third person it stays, as no sights are on the screen there. **Game's own** decides about the game's crosshair: **Automatic** hides it while yours is on, **Show** always leaves it there, and **Hide** always takes it away, also without one of your own. The settings are saved in `crosshair.ini`.
+
+## Hitmarker
+
+The **Hitmarker** page flashes a mark over the crosshair when you hurt somebody, or anything else with health: with bullets, arrows, explosions or your fists. It is an X at first. Draw your own on the field at the right: the left button draws, the right one erases, and **X** brings the first one back. **Stay for** and **Fade out over** set how long it is seen. The settings are saved in `hitmarker.ini`.
 
 ## Field of view and viewmodel
 

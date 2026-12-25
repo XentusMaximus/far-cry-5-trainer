@@ -458,7 +458,12 @@ static void TestReticle(uint8_t* base) {
 }
 
 static void TestDamage(uint8_t* base, Fake& player, Fake& enemy) {
-    InstallDamage();
+    const LONG state = g_state, wanted = g_wanted;
+    g_state = LONG(State::kRunning); g_wanted = 0;
+    SetOneHit(false); WatchHits(true);
+    Poll();  // the hitmarker alone has to be enough to install it
+    WatchHits(false);
+    g_state = state; g_wanted = wanted;
     CHECK(OneHitWorks() && At<void*>(base + kDamage.table, kDamageIndex * 8) == reinterpret_cast<void*>(&Damage));
     CHECK(reinterpret_cast<uint8_t*>(g_damage) == base + kDamage.function);
     g_damage = [](uint8_t*, uint8_t*, uint8_t** victim, const float*, uint8_t**, float) { *victim = nullptr; return g_change; };  // takes the reference
@@ -469,6 +474,12 @@ static void TestDamage(uint8_t* base, Fake& player, Fake& enemy) {
     g_people[p.id] = {}; Person& known = g_people[p.id].person; known = p;
     g_change = -12;
     SetOneHit(false); CHECK(by(player.handle, enemy.handle) == -12);
+    CHECK(SinceHit() > 1e8f);
+    WatchHits(true);  // alone, without one hit kill
+    CHECK(by(enemy.handle, player.handle) == -12 && by(enemy.handle, enemy.handle) == -12 && by(player.handle, player.handle) == -12 && SinceHit() > 1e8f);
+    g_change = 0; by(player.handle, enemy.handle); CHECK(SinceHit() > 1e8f); g_change = -12;
+    CHECK(by(player.handle, enemy.handle) == -12 && SinceHit() < 1);
+    WatchHits(false); g_lastHit = 0; CHECK(by(player.handle, enemy.handle) == -12 && SinceHit() > 1e8f);
     SetOneHit(true); CHECK(by(player.handle, enemy.handle) == kDeadly);
     CHECK(by(enemy.handle, player.handle) == -12 && by(enemy.handle, enemy.handle) == -12 && by(player.handle, player.handle) == -12);
     CHECK(by(nullptr, enemy.handle) == -12 && by(player.handle, nullptr) == -12);

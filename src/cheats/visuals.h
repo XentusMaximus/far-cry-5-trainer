@@ -7,7 +7,7 @@ namespace visuals {
 // Everybody belongs to one of these, and each has its own switches and colors.
 // The player's own body, arms and weapon come after them and only have chams.
 enum Group { kHostiles, kFriendlies, kNeutrals, kAnimals, kVehicles, kGroups, kSelf = kGroups, kArms, kWeapon, kStyles };
-enum Mode { kTextured, kFlat, kMetallic, kPrisma, kWireframe, kDarkMatter, kCherryFizz };
+enum Mode { kTextured, kFlat, kMetallic, kPrisma, kWireframe, kDarkMatter, kCamo };
 enum BoxStyle { kNoBox, kFullBox, kCorners };
 
 // What can stand around the box of somebody, each on one of its sides.
@@ -22,6 +22,8 @@ struct Style {
     float visible[3], hidden[3], box[3], bones[3];  // colors
     bool chams = false, throughWalls = true, skeleton = false;
     int mode = kTextured, boxStyle = kNoBox;
+    int camo = 0;                           // which one from Black Ops 3, see camo.h
+    float camoBright = 1;
     float fill[3] = {0.05f, 0.15f, 0.35f};  // between the lines of a wireframe
     bool filled = false;                    // without it, one sees through between the lines
     float glow[3] = {1, 1, 1};              // the outline, set to the color of the chams at first

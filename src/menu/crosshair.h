@@ -1,7 +1,7 @@
 #pragma once
 #include <windows.h>
 
-#include <string>
+#include "drawing.h"
 
 // A crosshair of one's own in the place of the game's: a few shapes, or a drawing. Made after the crosshair editor
 // that the owner of this project wrote for BioShock Infinite.
@@ -9,11 +9,12 @@ namespace crosshair {
 
 enum Shape { kCross, kTee, kRing, kDot, kDrawing, kShapes };
 
-constexpr int kSide = 31;  // squares of the drawing in a row
+enum GamesOwn { kAuto, kKeep, kHide, kGamesOwn };  // the game's crosshair. kAuto hides it while this one is on
 
 // Sizes are in pixels of the screen.
 struct Settings {
     bool on = false;
+    int gamesOwn = kAuto;
     int shape = kCross;
     float length = 8, gap = 5, thickness = 2, outline = 1;
     bool dot = true;
@@ -24,7 +25,7 @@ struct Settings {
     bool turns = false;
     float speed = 90;           // degrees per second, clockwise
     float square = 2;           // of the drawing
-    std::string drawing = std::string(kSide * kSide, '0');
+    Drawing drawing;
 };
 extern Settings settings;
 
@@ -32,14 +33,12 @@ void Load(HMODULE self);  // before fade::Load
 void Save();
 void SetSuspended(bool suspended);
 bool Shown();
+bool HidesGamesOwn();
 void Toggle();  // for the key
 
 void Draw();     // in the picture of the game, behind the menu. Once per frame, also when it only shows in the menu
 void Preview();  // the same in the menu
 bool Canvas();   // to draw on: the left button draws, the right one erases. True when something was changed
-bool CanUndo();
-void Undo();     // takes the last change of the drawing back, and brings it back the next time
-void Clear();
 void Reset();    // the look, but not the drawing
 
 }  // namespace crosshair

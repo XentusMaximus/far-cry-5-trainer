@@ -17,11 +17,13 @@
 #include "imgui.h"
 #include "imgui_internal.h"
 #include "menu/crosshair.h"
+#include "menu/hitmarker.h"
 #include "menu/input.h"
 #include "game/log.h"
 #include "menu/menu.h"
 #include "game/shaders.h"
 #include "cheats/visuals.h"
+#include "cheats/damage.h"
 #include "cheats/reticle.h"
 #include "cheats/view.h"
 #include "menu/widgets.h"
@@ -179,6 +181,7 @@ void PollInput() {
         visuals::SetSuspended(false);
         cheats::SetSuspended(false);
         crosshair::SetSuspended(false);
+        hitmarker::SetSuspended(false);
         SetOpen(!g_open);
     }
     static bool thirdWas = false;
@@ -194,7 +197,8 @@ void PollInput() {
     int aimKey = int(cheats::settings.aimKey);
     entities::AllowJumps(!g_open, down(VK_SPACE));
     entities::WatchSights(crosshair::Shown());
-    entities::SetReticle(crosshair::Shown(), crosshair::Shown());
+    entities::SetReticle(crosshair::Shown() || hitmarker::Wanted(), crosshair::HidesGamesOwn());
+    entities::WatchHits(hitmarker::Wanted());
     entities::AllowShooting(focused && !g_open);
     entities::HoldAim(focused && !g_open && (aimKey <= 0 || down(aimKey)));
     if (off && !offWas && !typing) {
@@ -205,6 +209,7 @@ void PollInput() {
         visuals::SetSuspended(true);
         cheats::SetSuspended(true);
         crosshair::SetSuspended(true);
+        hitmarker::SetSuspended(true);
         Log("Switched off with End");
     }
     waited = waits;
@@ -304,7 +309,7 @@ void Render(IDXGISwapChain* chain) {
     capture::Frame(g_device, g_context);
     visuals::Frame(chain, g_device, g_context);
     bool watermark = cheats::ShowsWatermark();
-    if (!g_open && !watermark && !crosshair::Shown()) return;
+    if (!g_open && !watermark && !crosshair::Shown() && !hitmarker::Wanted()) return;
 
     // Made per frame, so we never hold the back buffer when the game resizes it.
     ID3D11Texture2D* buffer = nullptr;
@@ -319,6 +324,7 @@ void Render(IDXGISwapChain* chain) {
     if (g_open && input::Working()) input::Feed();
     ImGui::NewFrame();
     crosshair::Draw();
+    hitmarker::Draw();
     if (watermark) DrawWatermark();
     if (g_open) DrawMenu();
     ImGui::Render();
@@ -599,6 +605,7 @@ DWORD WINAPI Main(LPVOID) {
     camo::Load(g_self);
     visuals::Load(g_self);
     crosshair::Load(g_self);
+    hitmarker::Load(g_self);
     fade::Load(g_self);
     cheats::Load(g_self);
     if (!Install()) return 0;

@@ -1,10 +1,14 @@
 // One hit kill.
 #include "internal.h"
 
+#include <atomic>
+
 namespace entities {
 
 volatile LONG g_oneHit;
 volatile LONG g_oneHitFailed;
+volatile LONG g_watchHits;
+std::atomic<ULONGLONG> g_lastHit;
 
 // Takes the reference in the victim's handle, so the handle has to be read before the call.
 using DamageFn = float (*)(Object* service, Object* hit, Object** victim, const float* where, Object** other, float most);
@@ -31,16 +35,22 @@ bool KillsAtOnce(Object* from, Object* victim) {
 }
 
 float Damage(Object* service, Object* hit, Object** victim, const float* where, Object** other, float most) {
-    bool kills = false;
-    if (g_oneHit && !g_oneHitFailed) {
-        auto look = [&] { kills = KillsAtOnce(At<Object*>(hit, kDamageFrom), *victim); };
+    bool kills = false, ours = false;
+    if ((g_oneHit || g_watchHits) && !g_oneHitFailed) {
+        auto look = [&] {
+            Object* from = At<Object*>(hit, kDamageFrom);
+            ours = *victim && IsPlayersHandle(from) && !IsPlayersHandle(*victim);
+            kills = g_oneHit && KillsAtOnce(from, *victim);
+        };
         if (!Guarded(look)) {
-            kills = false;
-            if (!InterlockedExchange(&g_oneHitFailed, 1)) Log("Damage: a hit is not built as expected, so one hit kill is off until the next start");
+            kills = ours = false;
+            if (!InterlockedExchange(&g_oneHitFailed, 1)) Log("Damage: a hit is not built as expected, so one hit kill and the hitmarker are off until the next start");
         }
     }
     float change = g_damage(service, hit, victim, where, other, most);
-    if (!kills || !(change < 0)) return change;  // no damage, or it heals
+    if (!(change < 0)) return change;  // no damage, or it heals
+    if (ours && !g_lastHit.exchange(GetTickCount64())) Log("Damage: the player's first hit, for %.1f", -change);
+    if (!kills) return change;
     static volatile LONG logged;
     if (InterlockedIncrement(&logged) <= 5) Log("Damage: a hit of the player for %.1f kills at once", -change);
     return kDeadly;
@@ -49,10 +59,15 @@ float Damage(Object* service, Object* hit, Object** victim, const float* where, 
 void InstallDamage() {
     if (Is(kDamage, kDamageIndex) && Swap(kDamage, kDamageIndex, &Damage, g_damage)) return;
     InterlockedExchange(&g_oneHitFailed, 1);
-    Log("Damage: what works out the damage was not found, so one hit kill does nothing");
+    Log("Damage: what works out the damage was not found, so one hit kill and the hitmarker do nothing");
 }
 
 void SetOneHit(bool on) { InterlockedExchange(&g_oneHit, on); }
+void WatchHits(bool wanted) { InterlockedExchange(&g_watchHits, wanted); }
+float SinceHit() {
+    const ULONGLONG last = g_lastHit;
+    return last ? float(GetTickCount64() - last) / 1000 : 1e9f;
+}
 bool OneHitWorks() { return !g_oneHitFailed; }
 
 }  // namespace entities

@@ -211,7 +211,7 @@ void InstallReticle();
 
 // ---------------------------------------------------------------- damage.cpp
 
-extern volatile LONG g_oneHit;
+extern volatile LONG g_oneHit, g_watchHits;
 void InstallDamage();
 
 // ---------------------------------------------------------------- weapons.cpp

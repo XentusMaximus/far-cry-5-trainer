@@ -403,7 +403,8 @@ void Poll() {
         installed = true;
     }
     PollClassics();
-    if (g_oneHit && Status() == State::kRunning) {
+    bool hits = g_oneHit || g_watchHits;
+    if (hits && Status() == State::kRunning) {
         static bool installed;
         if (!installed) InstallDamage();
         installed = true;
@@ -453,7 +454,7 @@ void Poll() {
         if (!installed) InstallThrows();
         installed = true;
     }
-    if (!(g_wanted || cheats || view || tracers || throws || reticle) || (Status() != State::kOff && Status() != State::kWaiting)) return;
+    if (!(g_wanted || cheats || view || tracers || throws || reticle || hits) || (Status() != State::kOff && Status() != State::kWaiting)) return;
     uint8_t* base = reinterpret_cast<uint8_t*>(GetModuleHandleW(L"FC_m64.dll"));
     if (!base) { InterlockedExchange(&g_state, LONG(State::kWaiting)); return; }
     StartGuard();

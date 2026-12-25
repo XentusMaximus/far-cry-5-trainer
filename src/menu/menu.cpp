@@ -1,4 +1,5 @@
 #include "crosshair.h"
+#include "hitmarker.h"
 #include "input.h"
 #include "menu.h"
 #include "game/capture.h"
@@ -134,7 +135,7 @@ static void SaveWhenDone(bool& dirty, Save save) {
 // ---------------------------------------------------------------- pages
 
 static bool g_lightingDirty, g_visualsDirty, g_cheatsDirty;
-static bool g_crosshairDirty;
+static bool g_crosshairDirty, g_hitmarkerDirty;
 
 static bool ShadersMissing() {
     shaders::Stats stats = shaders::LastFrame();
@@ -282,13 +283,27 @@ static void ShowPreview(int group, bool walls = true) {
     g_previewWalls = walls;
 }
 
-static const char* const kModes[] = {"Textured", "Flat", "Metallic", "Prisma", "Wireframe", "Dark matter", "Cherry Fizz"};
-// Cherry Fizz is the last one and only there with Black Ops 3.
+static const char* const kModes[] = {"Textured", "Flat", "Metallic", "Prisma", "Wireframe", "Dark matter", "BO3 camo"};
+// The camos are the last one and only there with Black Ops 3.
 static int ModeCount() { return IM_ARRAYSIZE(kModes) - !camo::Available(); }
 static bool HasOwnColors(const visuals::Style& g) { return g.mode >= visuals::kDarkMatter; }
-static void OwnColorsHint(const visuals::Style& g) {
-    ui::Hint(g.mode == visuals::kDarkMatter ? "Moving violet and blue smoke. It has its own colors."
-                                                  : "The camo from Black Ops 3, read from the game on this PC. It has its own colors.");
+// For the modes that have their own colors. Which of the camos, for the last one: those whose images were found.
+static void OwnColorsRows(visuals::Style& g) {
+    if (g.mode == visuals::kDarkMatter) return ui::Hint("Moving violet and blue smoke. It has its own colors.");
+    const char* names[camo::kCamos];
+    int which[camo::kCamos], count = 0, at = 0;
+    for (int c = 0; c < camo::kCamos; c++) {
+        if (!camo::Has(c)) continue;
+        if (c == g.camo) at = count;
+        which[count] = c;
+        names[count++] = camo::Name(c);
+    }
+    if (count && ui::Choice("Camo", &at, names, count)) {
+        g.camo = which[at];
+        g_visualsDirty = true;
+    }
+    g_visualsDirty |= ui::Slider("Brightness", &g.camoBright, 0.1f, 5, "%.1f", true);
+    ui::Hint("From Black Ops 3, read from the game on this PC. All but Cherry Fizz are Pack-a-Punch camos.");
 }
 
 // What only a wireframe has: something between its lines.
@@ -332,7 +347,7 @@ static void LocalPage() {
     g_visualsDirty |= ui::Choice("Mode", &g.mode, kModes, ModeCount());
     if (body) g_visualsDirty |= ui::Switch("Show through walls", &g.throughWalls);
     const bool own = HasOwnColors(g);
-    if (own) OwnColorsHint(g);
+    if (own) OwnColorsRows(g);
     if (!own) g_visualsDirty |= ui::Color(body ? "In sight" : "Color", g.visible);
     if (body) {
         if (!own) g_visualsDirty |= ui::Color("Occluded", g.hidden);
@@ -361,6 +376,8 @@ static void ChamsPage() {
     GroupTabs([](const visuals::Style& g) { return g.Model(); }, [](visuals::Style& to, const visuals::Style& from) {
         to.chams = from.chams;
         to.mode = from.mode;
+        to.camo = from.camo;
+        to.camoBright = from.camoBright;
         to.filled = from.filled;
         to.outline = from.outline;
         to.thickness = from.thickness;
@@ -374,7 +391,7 @@ static void ChamsPage() {
     g_visualsDirty |= ui::Choice("Mode", &g.mode, kModes, ModeCount());
     g_visualsDirty |= ui::Switch("Show through walls", &g.throughWalls);
     if (HasOwnColors(g)) {
-        OwnColorsHint(g);
+        OwnColorsRows(g);
     } else {
         g_visualsDirty |= ui::Color("In sight", g.visible);
         g_visualsDirty |= ui::Color("Occluded", g.hidden);
@@ -434,6 +451,7 @@ static bool KeyRow(cheats::Settings& s, Hotkey which) {
 static void CrosshairPage() {
     crosshair::Settings& s = crosshair::settings;
     static const char* const kShapes[crosshair::kShapes] = {"Cross", "T-shape", "Ring", "Dot", "Your drawing"};
+    static const char* const kGamesOwn[crosshair::kGamesOwn] = {"Automatic", "Show", "Hide"};
     bool changed = false;
     ui::BeginCards();
     ui::BeginCard("CROSSHAIR");
@@ -444,7 +462,8 @@ static void CrosshairPage() {
     changed |= ui::Switch("Hide while aiming", &s.hides);
     if (s.hides && !entities::SightsWork()) ui::Hint("Not possible with this version of the game.");
     if (KeyRow(cheats::settings, kCrosshairKey)) g_cheatsDirty = true;
-    ui::Hint(entities::ReticleWorks() ? "Takes the place of the game's own crosshair." : "The game's own crosshair was not found, so it stays.");
+    changed |= ui::Choice("Game's own", &s.gamesOwn, kGamesOwn, crosshair::kGamesOwn);
+    ui::Hint(entities::ReticleWorks() ? "Automatic hides the game's own crosshair while yours is on." : "The game's own crosshair was not found, so it stays.");
     ui::EndCard();
     ui::BeginCard("SIZE");
     if (s.shape == crosshair::kDrawing) {
@@ -474,15 +493,15 @@ static void CrosshairPage() {
         ui::Hint("Left button: draw. Right button: erase.");
         changed |= crosshair::Canvas();
         ImGui::Dummy(ImVec2(0, ui::Px(4)));
-        ImGui::BeginDisabled(!crosshair::CanUndo());
+        ImGui::BeginDisabled(!s.drawing.CanUndo());
         if (ui::Button("Undo / redo")) {
-            crosshair::Undo();
+            s.drawing.Undo();
             changed = true;
         }
         ImGui::EndDisabled();
         ImGui::SameLine();
         if (ui::Button("Clear")) {
-            crosshair::Clear();
+            s.drawing.Clear();
             changed = true;
         }
         ui::EndCard();
@@ -502,6 +521,52 @@ static void CrosshairPage() {
     ui::EndCard();
     ui::EndCards();
     if (changed) g_crosshairDirty = true;
+}
+
+static void HitmarkerPage() {
+    hitmarker::Settings& s = hitmarker::settings;
+    bool changed = false;
+    ui::BeginCards();
+    ui::BeginCard("HITMARKER");
+    changed |= ui::Switch("Enabled", &s.on);
+    changed |= ui::Color("Color", s.color);
+    changed |= ui::Slider("Opacity", &s.opacity, 0.1f, 1, "%.2f");
+    changed |= ui::Slider("Size of a square", &s.square, 1, 4, "%.0f px");
+    changed |= ui::Slider("Black outline", &s.outline, 0, 4, "%.0f px");
+    ui::Hint(entities::OneHitWorks() ? "Flashes over the crosshair when you hurt somebody, or anything else with health." : "Not possible with this version of the game.");
+    ui::EndCard();
+    ui::BeginCard("TIME");
+    changed |= ui::Slider("Stay for", &s.show, 0, 2, "%.2f s");
+    changed |= ui::Slider("Fade out over", &s.fade, 0, 2, "%.2f s");
+    ui::EndCard();
+    ui::BeginCard("PREVIEW");
+    ImGui::Dummy(ImVec2(0, ui::Px(4)));
+    hitmarker::Preview();
+    ui::EndCard();
+    ui::NextColumn();
+    ui::BeginCard("DRAW");
+    ui::Hint("Left button: draw. Right button: erase.");
+    changed |= hitmarker::Canvas();
+    ImGui::Dummy(ImVec2(0, ui::Px(4)));
+    ImGui::BeginDisabled(!s.drawing.CanUndo());
+    if (ui::Button("Undo / redo")) {
+        s.drawing.Undo();
+        changed = true;
+    }
+    ImGui::EndDisabled();
+    ImGui::SameLine();
+    if (ui::Button("Clear")) {
+        s.drawing.Clear();
+        changed = true;
+    }
+    ImGui::SameLine();
+    if (ui::Button("X")) {
+        hitmarker::DrawCross();
+        changed = true;
+    }
+    ui::EndCard();
+    ui::EndCards();
+    if (changed) g_hitmarkerDirty = true;
 }
 
 static void ViewPage() {
@@ -935,6 +1000,7 @@ void DrawMenu() {
         {nullptr, "Local", ui::kHand, LocalPage},
         {nullptr, "Tracers", ui::kBullet, TracersPage},
         {nullptr, "Crosshair", ui::kPlus, CrosshairPage},
+        {nullptr, "Hitmarker", ui::kStrokes, HitmarkerPage},
         {nullptr, "View", ui::kEye, ViewPage},
         {"Cheats", "Aim", ui::kCross, AimPage},
         {nullptr, "Player", ui::kShield, PlayerPage},
@@ -997,5 +1063,6 @@ void DrawMenu() {
     SaveWhenDone(g_visualsDirty, visuals::Save);
     SaveWhenDone(g_cheatsDirty, cheats::Save);
     SaveWhenDone(g_crosshairDirty, crosshair::Save);
+    SaveWhenDone(g_hitmarkerDirty, hitmarker::Save);
     SaveWhenDone(ui::fadesChanged, fade::Save);
 }

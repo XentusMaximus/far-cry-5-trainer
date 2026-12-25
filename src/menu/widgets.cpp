@@ -90,6 +90,12 @@ void DrawIcon(ImDrawList* d, Icon icon, ImVec2 c, ImU32 color) {
         }
         d->AddCircleFilled(c, 1.2f * u, color);
         break;
+    case kStrokes:  // a hitmarker
+        for (int i = 0; i < 4; i++) {
+            ImVec2 way(i & 1 ? 0.71f : -0.71f, i & 2 ? 0.71f : -0.71f);
+            d->AddLine(c + way * (3 * u), c + way * (8 * u), color, line);
+        }
+        break;
     case kPerson:
         d->AddCircle(c - ImVec2(0, 3.5f * u), 3 * u, color, 0, line);
         d->PathArcTo(c + ImVec2(0, 7 * u), 6 * u, -IM_PI, 0);

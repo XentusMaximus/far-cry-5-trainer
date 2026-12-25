@@ -29,6 +29,9 @@ void AddTime(int) {}
 void SetMoves(bool, bool) {}
 void AllowJumps(bool, bool) {}
 void SetOneHit(bool) {}
+static bool g_watchHits;
+void WatchHits(bool wanted) { g_watchHits = wanted; }
+float SinceHit() { return g_watchHits ? float(GetTickCount64() % 2000) / 1000 : 1e9f; }
 bool OneHitWorks() { return true; }
 void SetHitscan(bool) {}
 bool HitscanWorks() { return true; }

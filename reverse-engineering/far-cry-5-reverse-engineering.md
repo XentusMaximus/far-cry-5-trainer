@@ -321,12 +321,13 @@ Items have several tables. The one listed in `classes.csv` is at `+8` of the obj
 
 ## 9a. Damage
 
-Used by the trainer for one hit kill. The addresses are from the code, and the result was confirmed in the running game.
+Used by the trainer for one hit kill and the hitmarker. The addresses are from the code, and the result was confirmed in the running game.
 
 - **One place for all damage:** method 24 of `CFCXCountersService`, `float 0x148B4E0(service, CDamageData*, handle** victim, const float* place, handle** other, float most)`. It returns the change of health before armor, factors and immunity; below 0 is damage. The victim's handle is passed by value, and the function gives it back.
 - **Who calls it:** people `0x1118FC0` (from the handlers `0x1165610` and `0x114D050`), `0x1119C70`, the player `0x114B6A0`, animals `0x9AF1120` and `0x1113D00`, and also `0x9C50990` and `0x114E230`.
 - **CDamageData:** `+0x40` source or weapon, `+0x50` who did it, `+0x58` crc32 of the type, `+0x5C` type, `+0xA0` and `+0xA4` amount.
 - **Health counter:** table `0x42BE9C8`, method 6 (`0x108E340`) sets the value. `+0x08` owner, `+0x18` value, `+0x1C` most.
+- **Hitmarker:** the same method tells when the player hurts somebody: `+0x50` of the `CDamageData` is the player's handle, the victim is not the player, and the result is below 0. The victim's handle has to be read before the game's function is called, because that gives it back. Confirmed in the running game.
 - **Do not write 0 into the counter to kill.** The game decides about death from its own copy of the result and then calls method 111 of the component, so the person would stay standing with no health. Returning a very large damage from method 24 goes the normal way.
 - **Story characters:** byte `+0x230` of the victim's component keeps the health at 0.1 or more, so they cannot die.
 
@@ -485,6 +486,34 @@ How the camo was found in the files of Call of Duty: Black Ops 3, so that others
 - **`.xpak`**: number of entries at `+0x30`, their place at `+0x38`, start of the data at `+0x20`. An entry is key, place and size. The data comes in groups: 128 bytes of head (how many pieces, a place, 30 pieces with 24 bits size and 8 bits kind), then the pieces. Kind 0 is plain, 3 is LZ4, `0xCF` only fills up. The images of Cherry Fizz are in `base_patch_tu23.xpak`, as BC3 and BC7.
 - **On the gun** there are no texture coordinates, so the images are laid onto it from the side, from above and from ahead, with 1 image size = 0.35 m. The lowest layer has a seam, so it is mirrored there.
 - The result was compared with the camo's own menu icon and matches it closely. It is confirmed in the real game.
+
+### The Pack-a-Punch camos from Black Ops 3
+
+Nineteen more camos, added the same way. All 20 were found on a real PC, and the person who uses the trainer confirmed them in the running game. `src/cheats/camo.cpp` holds the numbers of each.
+
+- **Materials** (in `core_common` after its update, `mc/` in front): `mtl_t7_camo_zod_pap`, `mtl_wpn_t7_camo_zm_dlc2_pap01` to `06`, `mtl_wpn_t7_camo_dlc3_pap_base` and `01` to `04`, `mtl_t7_camo_pap_dlc4_01` to `05`, `mtl_wpn_t7_camo_pap_island`, `mtl_t7_camo_zmbhd_bo1_pap`.
+- **The block of numbers** starts 32 bytes after the first 8 bytes of `FF` that follow the material's name. 544 bytes is the shader of Cherry Fizz. 560 is the same with 16 more bytes at `0xB0`, so everything after that is moved. (In Cherry Fizz it is at the name `+430`.)
+- **The hash of an image slot** is made from its name in lower case: start with 0, then for each letter `h = h * 33 ^ letter`, 32 bits. `emissiveMap1` gives the bytes `16AC89C0`. This tells which image is the color, which one glows and in which layer.
+- **How a layer is placed**, from the game's shader: start at the texture coordinate minus 0.5, plus the slant of the view times the depth, plus the offset, all times the scale. Turn it by `rotate.x * (1 + rotate.y * time)` degrees. Add scroll * scale * time. Divide by the zoom, which moves between its two values with `0.5 - 0.5 * sin(zoomRate * time)`. Add 0.5. With `uvMotionToggle` at 1 the coordinate is used as it is.
+- **Color of a layer**: image * tint * alpha * `hdrScale`, laid over the one below by its alpha. The game looks the flickering up in an image. The trainer uses smooth noise instead, so it does not flicker in the same rhythm.
+- **An image's description** in memory: the DXGI format is 24 bytes before the name, and the keys of its sizes, small to large, are at -256, -216, -176 and -136, with width and height (16 bits each) 4 bytes before each key. Only the lowest 60 bits of a key are the same in the `.xpak`.
+- **Which packs**: most images are in `base*.xpak`. Those of `mtl_t7_camo_zod_pap` are not, but they were found once `*initial.xpak` (`initial`, `mp_initial`, `zm_initial`) was searched too. Those hold what the game loads at its start.
+- **Guesses:** `mtl_wpn_t7_camo_pap_island` uses another shader. Its colors and movement are its own, the rest was chosen by eye. `mtl_t7_camo_zmbhd_bo1_pap` has no moving layers.
+
+**Their names.** `gamedata/weapons/common/weaponoptions.csv` in `core_patch.ff` ties a text key to each camo and its menu icon, and `en_core_patch.ff` holds the texts. A text that is used twice is stored once, so its key may only have a pointer to it.
+
+| Material | Key | Name |
+|---|---|---|
+| `zod_pap` | `MPUI_CAMO_ZOD_PAP` | Ritual |
+| `zm_dlc2_pap01` to `05` | `MPUI_CAMO_DLC5_REWARD_1` to `_5` | Topaz, Garnet, Sapphire, Emerald, Amethyst |
+| `dlc3_pap_base` | `MPUI_CAMO_ZMHD_EVENT_01` | Dragon Fire |
+| `dlc3_pap_02` | `MPUI_CAMO_PROMO_02` | Atomic Fire |
+| `dlc3_pap_04` | `MPUI_CAMO_PROMO_03` | Arcane Fire |
+| `pap_dlc4_02` | `MPUI_CAMO_ZMHD_EVENT_02` | Cosmic |
+| `pap_dlc4_04` | `MPUI_CAMO_ZMHD_LE_01` | Into the Void |
+| `pap_island` | `MPUI_CAMO_ZMHD_PAP_01` | Overgrowth |
+
+No name was found for `zm_dlc2_pap06`, `dlc3_pap_01`, `dlc3_pap_03`, `pap_dlc4_01`, `03`, `05` and `zmbhd_bo1_pap`. The trainer calls them by color and map.
 
 ## 12. Open questions and guesses
 

@@ -19,7 +19,7 @@ set(MINHOOK third_party/minhook)
 set(TRAINER
   src/dllmain.cpp
   src/game/capture.cpp src/game/dxbc.cpp src/game/fade.cpp src/game/log.cpp src/game/shaders.cpp
-  src/menu/crosshair.cpp src/menu/input.cpp src/menu/menu.cpp src/menu/preview.cpp src/menu/widgets.cpp
+  src/menu/crosshair.cpp src/menu/drawing.cpp src/menu/hitmarker.cpp src/menu/input.cpp src/menu/menu.cpp src/menu/preview.cpp src/menu/widgets.cpp
   src/cheats/camo.cpp src/cheats/cheats.cpp src/cheats/labels.cpp src/cheats/visuals.cpp
   ${IMGUI}/imgui.cpp ${IMGUI}/imgui_draw.cpp ${IMGUI}/imgui_tables.cpp ${IMGUI}/imgui_widgets.cpp
   ${IMGUI}/backends/imgui_impl_dx11.cpp ${IMGUI}/backends/imgui_impl_win32.cpp
