@@ -83,6 +83,13 @@ void DrawIcon(ImDrawList* d, Icon icon, ImVec2 c, ImU32 color) {
         for (int i = 0; i < 4; i++) d->PathArcTo(c, 6.5f * u, IM_PI * (0.5f * i + 0.1f), IM_PI * (0.5f * i + 0.4f)), d->PathStroke(color, 0, line);
         d->AddCircleFilled(c, 1.8f * u, color);
         break;
+    case kPlus:  // a crosshair with a gap
+        for (int i = 0; i < 4; i++) {
+            ImVec2 way(i == 0 ? 1.0f : i == 1 ? -1.0f : 0.0f, i == 2 ? 1.0f : i == 3 ? -1.0f : 0.0f);
+            d->AddLine(c + way * (3 * u), c + way * (7.5f * u), color, line);
+        }
+        d->AddCircleFilled(c, 1.2f * u, color);
+        break;
     case kPerson:
         d->AddCircle(c - ImVec2(0, 3.5f * u), 3 * u, color, 0, line);
         d->PathArcTo(c + ImVec2(0, 7 * u), 6 * u, -IM_PI, 0);

@@ -23,6 +23,7 @@ using HeldWeaponFn = Object* (*)(Object** handle, int hand);
 extern RenderCameraFn g_renderCamera;
 extern ClassFn g_animationClass;
 extern HeldWeaponFn g_heldWeapon;
+extern volatile LONG g_watchSights, g_sightsWork;
 extern volatile LONG g_viewWorks;
 
 View CurrentView();
@@ -201,6 +202,12 @@ void InstallSpin();
 
 extern volatile LONG g_gripOn, g_gripWorks;
 void FollowGrip(Object* camera);  // after the camera of each frame
+
+// ---------------------------------------------------------------- reticle.cpp
+
+extern volatile LONG g_followReticle, g_hideReticle;
+void KeepReticle(float right, float down, float further, bool sure);  // sure: from the crosshair itself
+void InstallReticle();
 
 // ---------------------------------------------------------------- damage.cpp
 

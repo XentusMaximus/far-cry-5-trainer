@@ -302,5 +302,15 @@ constexpr int kUsableIndex = 42, kTriggerAsks = 0x1bc523f;
 // CPawnLocomotionPlayer: whether the weapon has come up again after a sprint. Only the start of CStateShoot asks.
 constexpr Method kWeaponUp = {0x43f7a98, 0x1ad1ed0};
 constexpr int kWeaponUpIndex = 7, kSprintPose = 0x124;
+// The game's crosshair: CFCXUILogicReticle works it out and CFCXUIElementReticle draws it. Its place is where the middle
+// of the camera's lens is, which the game moves away from the middle of the screen (in the view at +0x428).
+constexpr Method kReticleUpdate = {0x450b2d8, 0x239e8d0}, kShowReticle = {0x44f0a28, 0x2350350};
+constexpr int kReticleUpdateIndex = 3, kShowReticleIndex = 9;
+constexpr int kReticleElement = 0x2D0, kReticleAt = 0x47C;  // in the first one. Right and down, 1 is the edge of the screen
+constexpr int kElementState = 0x10, kElementReady = 2, kElementShown = 0x20;
+constexpr int kReticleClip = 0x98;                          // ReticleMC, which holds the lines and the dot
+constexpr int kClipIsThere = 1, kClipShow = 23;             // methods of the clip
+constexpr int kReticleHolder = 0x48, kReticleExtra = 0x80, kReticleExtraPlace = 0x144;
+constexpr int kWeaponReticle = 0x4E4;                       // in a weapon: the same place, before it is drawn
 
 }  // namespace entities

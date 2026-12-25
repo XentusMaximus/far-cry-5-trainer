@@ -76,7 +76,7 @@ The **Aim** page, for the solo campaign only:
 - **Autoshoot** fires by itself as soon as a target can be hit. With snap it waits until your view is on the target. It works with guns, not with bows, launchers, flamethrowers or melee weapons, and not while the menu is open.
 - **Magic bullet** starts your bullets right in front of the target, so cover does not stop them. It works with every mode, also with the mode off.
 - **Targets**: enemies, friendlies and animals each have a switch. Neutral people are never targets. Animals are all of them, also tame ones.
-- A target has to be inside the circle around the middle of the screen. The one nearest to the middle is picked, and kept while it stays inside.
+- A target has to be inside the circle around the crosshair. The one nearest to its middle is picked, and kept while it stays inside.
 - Snap and silent aim ahead of moving targets and a little higher when the bullet falls.
 - Arrows and rockets are aimed by their own speed and fall, so bows, crossbows and launchers work with every mode. Arrows first fly straight and only then begin to fall, and both parts count. An arrow is aimed once, when it leaves the bow. A rocket keeps following its target. With snap this only corrects a few degrees, so your view has to be on the target.
 - Very slow projectiles have a limit: a target that is out of reach is aimed at directly.
@@ -107,6 +107,17 @@ Click any color field and switch on **Rainbow fade** below the picker. The color
 ## Copying colors
 
 Drag any color field onto another one to copy its color. A rainbow fade is copied too. To reach another page or tab, hold the color over its name for a moment until it opens.
+
+## Your own crosshair
+
+The **Crosshair** page puts your own crosshair where the game's is, and hides that one meanwhile: a cross, a T, a ring, a dot or your own drawing. **F8** shows and hides it while the menu is closed, and the **Hotkey** button changes that key.
+
+- **Your drawing** opens a field of 31 x 31 squares. Draw with the left mouse button and erase with the right one. The yellow square is the middle. **Undo / redo** takes back the last stroke or **Clear**, and brings it back when you click again. The drawing stays when you choose another shape.
+- **Color** can fade through the rainbow like every other color.
+- **Rotation** turns the cross, the T or the drawing. Numbers below 0 turn it the other way.
+- **Position** moves it away from the place of the game's crosshair, which is not the middle of the screen.
+
+It does not follow the spread of the weapon. **Hide while aiming** takes it away while you look down the sights. In third person it stays, as no sights are on the screen there. The settings are saved in `crosshair.ini`.
 
 ## Field of view and viewmodel
 

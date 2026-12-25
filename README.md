@@ -15,6 +15,7 @@ An internal trainer for the single-player campaign of Far Cry 5. It runs inside 
 | **Chams**, **ESP** | Colored models, wireframes, glowing outlines, boxes, skeletons, health, weapon names and distances that you place by drag and drop, set separately for hostiles, friendlies, neutral people, animals and vehicles |
 | **Local** | Chams for your own arms, weapon and body, including a moving dark matter camo |
 | **Tracers** | Lines that follow each bullet and each throw, hitmarkers, and where a throw will land |
+| **Crosshair** | Your own crosshair: a few shapes or one that you draw yourself, with color, outline and rotation |
 | **View** | Field of view, weapon position, third person and a watermark |
 | **Aim** | Aimbot (snap or silent) with autoshoot, and magic bullets, with a choice of targets |
 | **Player** | God mode, infinite ammo, throwables, stamina and oxygen, no spread, recoil, overheat or camera bob, rapid fire, shooting while sprinting, hitscan bullets, super speed, auto bunnyhop, one hit kill, stealth, jammed enemy weapons |

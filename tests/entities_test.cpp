@@ -10,6 +10,7 @@
 #include "../src/cheats/bob.cpp"
 #include "../src/cheats/classics.cpp"
 #include "../src/cheats/damage.cpp"
+#include "../src/cheats/reticle.cpp"
 #include "../src/cheats/grip.cpp"
 #include "../src/cheats/moves.cpp"
 #include "../src/cheats/projectiles.cpp"
@@ -375,6 +376,87 @@ static void TestMoves(uint8_t* base, Fake& player, uint8_t* enemyPawn) {
 }
 
 static float g_change;
+static int g_clipShown;
+static double g_clipAt[2];
+static bool ClipThere(uint8_t*) { return true; }
+static void ClipShow(uint8_t*, bool shown) { g_clipShown = shown; }
+static void ClipMove(uint8_t*, double x, double y) { g_clipAt[0] = x; g_clipAt[1] = y; }
+static void ClipNothing(uint8_t*, double) {}
+
+static void TestReticle(uint8_t* base) {
+    InstallReticle();
+    CHECK(ReticleWorks() && At<void*>(base + kReticleUpdate.table, kReticleUpdateIndex * 8) == reinterpret_cast<void*>(&ReticleUpdate) &&
+          At<void*>(base + kShowReticle.table, kShowReticleIndex * 8) == reinterpret_cast<void*>(&ShowReticle));
+    CHECK(reinterpret_cast<uint8_t*>(g_showReticle) == base + kShowReticle.function);
+    g_reticleUpdate = [](uint8_t*, float) {};
+    uint8_t *logic = New(0x1000), *element = New(0x1000), *clip = New(64), *other = New(64);
+    void** table = reinterpret_cast<void**>(New(1024));
+    table[kClipIsThere] = reinterpret_cast<void*>(&ClipThere);
+    table[kClipShow] = reinterpret_cast<void*>(&ClipShow);
+    table[6] = reinterpret_cast<void*>(&ClipMove);
+    table[21] = reinterpret_cast<void*>(&ClipNothing);
+    void** silent = reinterpret_cast<void**>(New(1024));
+    memcpy(silent, table, 1024);
+    silent[kClipShow] = silent[6] = reinterpret_cast<void*>(&ClipNothing);
+    Put(clip, 0, table); Put(other, 0, silent);
+    Put(element, kReticleClip, clip); Put(element, 0xB8, other); Put(element, 0xC0, other);
+    Put(element, 0xA0, 960.0f); Put(element, 0xA4, 540.0f);
+    Put(element, kElementState, 2); Put(element, kElementShown, uint8_t(1));
+    Put(logic, kReticleElement, element); Put(logic, kReticleAt, 0.02f); Put(logic, kReticleAt + 4, 0.125f);
+    void* game = At<void*>(base, kGamePointer);
+    Put(base, kGamePointer, uint64_t(0));
+
+    g_clipShown = 1;
+    SetReticle(true, true);
+    ReticleUpdate(logic, 0);
+    CHECK(g_clipShown == 0);
+    ShowReticle(element, true);  // the game's own method shows it, and then it is hidden again
+    CHECK(g_clipShown == 0);
+    SetReticle(false, false);
+    ReticleUpdate(logic, 0);
+    CHECK(g_clipShown == 1);
+    ShowReticle(element, false);
+    CHECK(g_clipShown == 0);
+    ShowReticle(element, true);
+    CHECK(g_clipShown == 1);
+    Put(element, kElementShown, uint8_t(0));  // the game hides it itself, so it must not come back
+    ShowReticle(element, false);
+    SetReticle(true, true);
+    ReticleUpdate(logic, 0);
+    SetReticle(true, false);
+    ReticleUpdate(logic, 0);
+    CHECK(g_clipShown == 0);
+
+    // The same place as the game's own code works out, on screens of all shapes.
+    auto place = reinterpret_cast<void (*)(uint8_t*, const float*, const float*)>(base + 0x2465f70);
+    uint8_t *made = New(0x100), *holder = New(0x100), *extra = New(0x200);
+    Put(made, kReticleHolder, holder); Put(holder, kReticleExtra, extra);
+    Put(base, 0x4f73c70, 1);  // the size of the screen is known
+    for (int with = 0; with < 2; with++) {
+        const float further[2] = {0.0f, with ? 0.75f : 0.0f};
+        Put(extra, kReticleExtraPlace, further[0]); Put(extra, kReticleExtraPlace + 4, further[1]);
+        Put(base, kGamePointer, made);
+        ReticleUpdate(logic, 0);
+        for (auto size : {std::pair<int, int>{1920, 1080}, {2560, 1440}, {3440, 1440}, {1920, 1200}, {1280, 1024}}) {
+            Put(base, 0x4f73c68, size.first); Put(base, 0x4f73c6c, size.second);
+            const float at[2] = {0.02f, 0.125f};
+            place(element, at, further);
+            float scale = std::fmin(size.first / 1920.0f, size.second / 1080.0f);
+            ReticlePlace ours = PlaceOfReticle(float(size.first), float(size.second));
+            CHECK(std::fabs(ours.right - (g_clipAt[0] - 960) * scale) < 0.05f && std::fabs(ours.down - (g_clipAt[1] - 540) * scale) < 0.05f && ours.down > 30);
+        }
+    }
+    KeepReticle(0, 0, 0, false);  // the crosshair itself is right, and not the weapon
+    CHECK(PlaceOfReticle(1920, 1080).down > 60);
+    KeepReticle(NAN, 5, 0, true);
+    CHECK(PlaceOfReticle(1920, 1080).down > 60);
+    Put(logic, kReticleElement, uint64_t(0x1234));
+    ReticleUpdate(logic, 0);
+    CHECK(!ReticleWorks());
+    Put(base, kGamePointer, game);
+    SetReticle(false, false);
+}
+
 static void TestDamage(uint8_t* base, Fake& player, Fake& enemy) {
     InstallDamage();
     CHECK(OneHitWorks() && At<void*>(base + kDamage.table, kDamageIndex * 8) == reinterpret_cast<void*>(&Damage));
@@ -1063,6 +1145,37 @@ static void TestView(uint8_t* base, Fake& player) {
     Put(g_held, kAimed, 1.0f);
     Hold(player.pawn, 0, 0, 0);
     CHECK(near_(shift(0, 0) * 100, 11) && near_(shift(1, 0) * 100, 6) && near_(shift(2, 0) * 100, 1) && At<LONG>(player.handle, 8) == references);
+
+    // Whether the player looks through the sights.
+    CHECK(Sights() == 0);  // not watched
+    WatchSights(true);
+    SetView({});
+    Hold(player.pawn, 0, 0, 0);
+    CHECK(Sights() == 1 && At<LONG>(player.handle, 8) == references);
+    Put(g_held, kWeaponReticle + 4, 0.1f);
+    SetReticle(true, false);
+    Hold(player.pawn, 0, 0, 0);
+    CHECK(std::fabs(PlaceOfReticle(1920, 1080).down - 54) < 0.01f);  // the weapon knows it too
+    SetReticle(false, false);
+    uint8_t *before = At<uint8_t*>(player.pawn, kPawnState), *pose = New(0x1000);
+    Put(player.pawn, kPawnState, pose);
+    Hold(player.pawn, 0, 0, 0);
+    CHECK(Sights() == 0);  // third person
+    Put(pose, kArmsShown, uint8_t(1));
+    Put(g_held, kAimed, 0.25f);
+    Hold(player.pawn, 0, 0, 0);
+    CHECK(Sights() == 0.25f);
+    Sleep(300);
+    CHECK(Sights() == 0);  // no longer updated, as in a vehicle
+    uint8_t* held = g_held;
+    g_held = reinterpret_cast<uint8_t*>(0x1234);
+    Hold(player.pawn, 0, 0, 0);
+    CHECK(!SightsWork() && g_viewWorks && Sights() == 0);
+    g_held = held;
+    Put(player.pawn, kPawnState, before);
+    WatchSights(false);
+    SetView({false, 90, true, 70, {0.1f, 0.2f, -0.1f}});
+    Put(g_holdList, 0xC, uint32_t(3));
     g_works = false;
     Hold(player.pawn, 0, 0, 0);
     CHECK(near_(shift(2, 0) * 100, 1) && g_viewWorks);  // empty hands
@@ -2252,6 +2365,7 @@ int main(int argc, char** argv) {
     TestSpin(base, player);
     TestThrows(base, player);
     TestDamage(base, player, enemy);
+    TestReticle(base);
     TestClassics(base, player, enemy);
     TestMoves(base, player, enemy.pawn);
     printf(g_bad ? "%d FAILED\n" : "all ok\n", g_bad);

@@ -33,7 +33,7 @@ static const struct { const char* key; float Settings::*value; } kNumbers[] = {
     {"rapidfire.speed", &Settings::rapidSpeed}, {"speed.times", &Settings::fastSpeed}, {"slowmotion.times", &Settings::slowSpeed},
     {"fov.degrees", &Settings::degrees}, {"viewmodel.degrees", &Settings::handsDegrees},
     {"viewmodel.right", &Settings::right}, {"viewmodel.forward", &Settings::forward}, {"viewmodel.up", &Settings::up},
-    {"third.back", &Settings::thirdBack}, {"third.right", &Settings::thirdRight}, {"third.up", &Settings::thirdUp}, {"third.key", &Settings::thirdKey}, {"menu.key", &Settings::menuKey},
+    {"third.back", &Settings::thirdBack}, {"third.right", &Settings::thirdRight}, {"third.up", &Settings::thirdUp}, {"third.key", &Settings::thirdKey}, {"menu.key", &Settings::menuKey}, {"crosshair.key", &Settings::crosshairKey},
     {"aim.mode", &Settings::aimMode}, {"aim.part", &Settings::aimPart}, {"aim.degrees", &Settings::aimDegrees}, {"aim.distance", &Settings::aimDistance},
     {"aim.smooth", &Settings::aimSmooth}, {"aim.key", &Settings::aimKey},
     {"yaw.mode", &Settings::yawMode}, {"yaw.angle", &Settings::yawAngle}, {"yaw.speed", &Settings::yawSpeed}, {"yaw.width", &Settings::yawWidth},

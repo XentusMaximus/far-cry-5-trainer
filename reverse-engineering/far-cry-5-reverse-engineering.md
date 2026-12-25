@@ -384,6 +384,17 @@ All of this is used by the trainer and confirmed in the running game: bunnyhop, 
 - **Reloading in a sprint** is numbered stat 31 (`0x1D74990(weapon)` asks the weapon and its pawn). It is asked for by reloading and by staying in the sprint, not by the shot.
 - **Where the stats are:** `[pawn + 0x48]`: `+8` list of 16 bit places, -1 = none, `+0x28` values of 0x28 bytes: list of sources, then `+0x10` and `+0x18` amounts to add, `+0x14` and `+0x1C` factors, `+0x20` the most. The largest float means not set. A stat that is a yes or no counts as yes above 1, starting from 1. `0x1414270(stats, stat, &source)` adds a source, `0x144FD10` removes it, `0x1419530(stats, stat)` works the values out again and passes over sources it does not know.
 
+## 10c. The game's crosshair (reticle)
+
+- **It is not in the middle of the screen, on purpose.** The game moves the middle of the camera's lens: the view (`0xE673E0(views, 0)`, 0x450 bytes each) has the shift at `+0x428` (two floats, 1 = half the screen), and `0x3A4A80` puts it into the projection. Where the player looks is therefore beside the middle of the screen, and the crosshair is drawn there. Down is positive.
+- **From the view to the screen:** the weapon copies it to `+0x4E4` and adds its sway (`0x1DC09F0`). `CFCXUILogicReticle` (table `0x450B2D8`, method 3 `0x239E8D0`, each frame) keeps it at `+0x47C`, `+0x480` and hands it to its `CFCXUIElementReticle` at `+0x2D0` (`0x2371B10`, then `0x2465F70`).
+- `0x2465F70` works in 1920 x 1080: 960 + 960 x right, 540 + 540 x down, corrected for screens that are not 16:9. If the object at `[[game +0x48] +0x80] +0x144` holds something other than 0, 0, it adds `(1 - y) * 540 * down` for places below the middle. What that object is, is not known.
+- **CFCXUIElementReticle** (table `0x44F0A28`): `+0x10` = 2 when it is loaded, byte `+0x20` = shown. Method 9 (`0x2350350`) shows or hides it. Its clips: `+0x98` ReticleMC (all lines and the dot), `+0xA8` ReticleDotMC, `+0xC8` to `+0xE0` left, right, up, down, `+0xB8` TargetLinesMC and `+0xC0` ReticleRocketCircle (locking on). Methods of a clip: 1 is it there, 6 move (two doubles), 21 alpha, 23 show.
+- The kind of crosshair is set in `0x237F640`: -1 none, 0 without the upper line, 1 all four lines, 2 not looked at, 3 locking on.
+- **Straight ahead on the screen:** the fourth row of the view-projection is the way the player looks. Put through the other rows it gives the place of the crosshair, also without the game's objects. The circle for aiming uses that.
+- **Aiming down the sights:** weapon `+0x550` goes from 0 to 1. IceWare's crosshair fades with it, but not in third person, where the arms are not shown (`+0x671` of the pawn's state).
+- Confirmed in the game on 2026-12-25: the place, hiding the game's crosshair, hiding ours with the sights up, and the circle.
+
 ## 11. Rendering
 
 - Direct3D 11 with deferred contexts, so hooks must cover those too.

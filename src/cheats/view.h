@@ -20,4 +20,10 @@ GameView GamesView();  // what the game would use, or zeros when it is not known
 bool ViewWorks();
 bool ThirdWorks();
 
+// How far the player looks through the sights of the weapon, from 0 (from the hip) to 1. It is 0 in third person,
+// where no sights are on the screen. Only known while it is watched.
+void WatchSights(bool wanted);
+float Sights();
+bool SightsWork();
+
 }  // namespace entities

@@ -1,3 +1,4 @@
+#include "crosshair.h"
 #include "input.h"
 #include "menu.h"
 #include "game/capture.h"
@@ -11,6 +12,7 @@
 #include "cheats/spin.h"
 #include "cheats/throws.h"
 #include "cheats/tracers.h"
+#include "cheats/reticle.h"
 #include "cheats/view.h"
 #include "cheats/weapons.h"
 #include "game/entities.h"
@@ -132,6 +134,7 @@ static void SaveWhenDone(bool& dirty, Save save) {
 // ---------------------------------------------------------------- pages
 
 static bool g_lightingDirty, g_visualsDirty, g_cheatsDirty;
+static bool g_crosshairDirty;
 
 static bool ShadersMissing() {
     shaders::Stats stats = shaders::LastFrame();
@@ -387,42 +390,118 @@ static void ChamsPage() {
 }
 
 // A button that waits for the next key. Escape or a click leaves the key as it is. Only one waits at a time.
-static bool KeyRow(cheats::Settings& s, bool third) {
-    static bool waitsThird;       // which of the two buttons waits
-    static char problems[2][96];
-    char* problem = problems[third];
-    const int now = third ? int(s.thirdKey) : cheats::MenuKey();
+enum Hotkey { kMenuKey, kThirdKey, kCrosshairKey, kHotkeys };
+static bool KeyRow(cheats::Settings& s, Hotkey which) {
+    static float cheats::Settings::* const kKeys[kHotkeys] = {&cheats::Settings::menuKey, &cheats::Settings::thirdKey, &cheats::Settings::crosshairKey};
+    static const char* const kUsers[kHotkeys] = {"for the menu", "for third person", "for the crosshair"};
+    static Hotkey waiting;  // which of the buttons waits
+    static char problems[kHotkeys][96];
+    auto key = [&](int i) { return i == kMenuKey ? cheats::MenuKey() : int(s.*kKeys[i]); };
+    char* problem = problems[which];
     char name[32] = "None";
-    if (now > 0) input::KeyName(now, name, sizeof(name));
-    if (ui::KeyButton("Hotkey", name, input::WaitsForKey() && waitsThird == third)) {
-        problems[0][0] = problems[1][0] = 0;
-        waitsThird = third;
+    if (key(which) > 0) input::KeyName(key(which), name, sizeof(name));
+    if (ui::KeyButton("Hotkey", name, input::WaitsForKey() && waiting == which)) {
+        for (char* p : problems) p[0] = 0;
+        waiting = which;
         input::WaitForKey(true);
     }
-    const bool waits = input::WaitsForKey() && waitsThird == third;
+    const bool waits = input::WaitsForKey() && waiting == which;
     bool changed = false;
     if (int vk = waits ? input::TakeKey() : 0) {
         input::WaitForKey(false);
         input::KeyName(vk, name, sizeof(name));
-        const char* user = vk == input::kOffKey ? "for switching everything off" : !third && vk == int(s.thirdKey) ? "for third person" :
-                           third && vk == cheats::MenuKey() ? "for the menu" : vk == int(s.aimKey) ? "for the aimbot" : nullptr;
+        const char* user = vk == input::kOffKey ? "for switching everything off" : vk == int(s.aimKey) ? "for the aimbot" : nullptr;
+        for (int i = 0; i < kHotkeys; i++) if (i != which && vk == key(i)) user = kUsers[i];
         if (vk == VK_ESCAPE || vk == VK_LBUTTON || vk == VK_RBUTTON) {
-        } else if (third && vk == VK_BACK) {
-            s.thirdKey = 0;
+        } else if (which != kMenuKey && vk == VK_BACK) {
+            s.*kKeys[which] = 0;
             changed = true;
         } else if (user) {
             snprintf(problem, sizeof(problems[0]), "%s is already used %s.", name, user);
         } else if (!cheats::CanBeHotkey(vk)) {
             snprintf(problem, sizeof(problems[0]), "%s can't be used for this.", name);
         } else {
-            (third ? s.thirdKey : s.menuKey) = float(vk);
+            s.*kKeys[which] = float(vk);
             changed = true;
         }
     }
-    if (input::WaitsForKey() && waitsThird == third) ui::Hint(third ? "Escape or a click cancels. Backspace removes the key." : "Escape or a click cancels.");
+    if (input::WaitsForKey() && waiting == which) ui::Hint(which == kMenuKey ? "Escape or a click cancels." : "Escape or a click cancels. Backspace removes the key.");
     else if (problem[0]) ui::Hint("%s", problem);
-    else if (!third) ui::Hint("Shows and hides the menu. Pick a key that the game does not use.");
+    else if (which == kMenuKey) ui::Hint("Shows and hides the menu. Pick a key that the game does not use.");
     return changed;
+}
+
+static void CrosshairPage() {
+    crosshair::Settings& s = crosshair::settings;
+    static const char* const kShapes[crosshair::kShapes] = {"Cross", "T-shape", "Ring", "Dot", "Your drawing"};
+    bool changed = false;
+    ui::BeginCards();
+    ui::BeginCard("CROSSHAIR");
+    changed |= ui::Switch("Enabled", &s.on);
+    changed |= ui::Choice("Shape", &s.shape, kShapes, crosshair::kShapes);
+    changed |= ui::Color("Color", s.color);
+    changed |= ui::Slider("Opacity", &s.opacity, 0.1f, 1, "%.2f");
+    changed |= ui::Switch("Hide while aiming", &s.hides);
+    if (s.hides && !entities::SightsWork()) ui::Hint("Not possible with this version of the game.");
+    if (KeyRow(cheats::settings, kCrosshairKey)) g_cheatsDirty = true;
+    ui::Hint(entities::ReticleWorks() ? "Takes the place of the game's own crosshair." : "The game's own crosshair was not found, so it stays.");
+    ui::EndCard();
+    ui::BeginCard("SIZE");
+    if (s.shape == crosshair::kDrawing) {
+        changed |= ui::Slider("Size of a square", &s.square, 1, 4, "%.0f px");
+    } else if (s.shape != crosshair::kDot) {
+        if (s.shape != crosshair::kRing) changed |= ui::Slider("Length", &s.length, 1, 32, "%.0f px");
+        changed |= ui::Slider("Gap", &s.gap, 0, 24, "%.0f px");
+        changed |= ui::Slider("Thickness", &s.thickness, 1, 10, "%.0f px");
+        changed |= ui::Switch("Dot in the middle", &s.dot);
+    }
+    if (s.shape == crosshair::kDot || (s.shape != crosshair::kDrawing && s.dot)) changed |= ui::Slider("Radius of the dot", &s.dotRadius, 1, 12, "%.0f px");
+    changed |= ui::Slider("Black outline", &s.outline, 0, 4, "%.0f px");
+    ui::EndCard();
+    if (s.shape != crosshair::kRing && s.shape != crosshair::kDot) {
+        ui::BeginCard("ROTATION");
+        changed |= ui::Switch("Enabled##turns", &s.turns);
+        if (s.turns) changed |= ui::Slider("Degrees per second", &s.speed, -360, 360, "%.0f");
+        ui::EndCard();
+    }
+    ui::NextColumn();
+    ui::BeginCard("PREVIEW");
+    ImGui::Dummy(ImVec2(0, ui::Px(4)));
+    crosshair::Preview();
+    ui::EndCard();
+    if (s.shape == crosshair::kDrawing) {
+        ui::BeginCard("DRAW");
+        ui::Hint("Left button: draw. Right button: erase.");
+        changed |= crosshair::Canvas();
+        ImGui::Dummy(ImVec2(0, ui::Px(4)));
+        ImGui::BeginDisabled(!crosshair::CanUndo());
+        if (ui::Button("Undo / redo")) {
+            crosshair::Undo();
+            changed = true;
+        }
+        ImGui::EndDisabled();
+        ImGui::SameLine();
+        if (ui::Button("Clear")) {
+            crosshair::Clear();
+            changed = true;
+        }
+        ui::EndCard();
+    }
+    ui::BeginCard("POSITION");
+    changed |= ui::Slider("Left / right", &s.right, -200, 200, "%.0f px");
+    changed |= ui::Slider("Up / down", &s.down, -200, 200, "%.0f px");
+    if (ui::Button("Back to its place")) {
+        s.right = s.down = 0;
+        changed = true;
+    }
+    ImGui::SameLine();
+    if (ui::Button("Reset look")) {
+        crosshair::Reset();
+        changed = true;
+    }
+    ui::EndCard();
+    ui::EndCards();
+    if (changed) g_crosshairDirty = true;
 }
 
 static void ViewPage() {
@@ -441,7 +520,7 @@ static void ViewPage() {
     changed |= ui::Slider("Distance", &s.thirdBack, 1, 8, "%.1f m");
     changed |= ui::Slider("Left / right", &s.thirdRight, -1.5f, 1.5f, "%.2f m");
     changed |= ui::Slider("Down / up", &s.thirdUp, -1, 1.5f, "%.2f m");
-    changed |= KeyRow(s, true);
+    changed |= KeyRow(s, kThirdKey);
     ui::Hint("The camera stops at walls.");
     ui::EndCard();
     if (s.fov || s.hands || s.third) {
@@ -479,7 +558,7 @@ static void ViewPage() {
     ui::Hint("The name, frames per second and time at the top right. It stays when the menu is closed.");
     ui::EndCard();
     ui::BeginCard("MENU");
-    changed |= KeyRow(s, false);
+    changed |= KeyRow(s, kMenuKey);
     ui::EndCard();
     ui::EndCards();
     if (changed) {
@@ -855,6 +934,7 @@ void DrawMenu() {
         {nullptr, "ESP", ui::kBox, EspPage},
         {nullptr, "Local", ui::kHand, LocalPage},
         {nullptr, "Tracers", ui::kBullet, TracersPage},
+        {nullptr, "Crosshair", ui::kPlus, CrosshairPage},
         {nullptr, "View", ui::kEye, ViewPage},
         {"Cheats", "Aim", ui::kCross, AimPage},
         {nullptr, "Player", ui::kShield, PlayerPage},
@@ -867,7 +947,7 @@ void DrawMenu() {
     g_previewGroup = -1;
 
     ImVec2 screen = ImGui::GetIO().DisplaySize;
-    ImVec2 window(std::min(Px(780), screen.x), std::min(Px(732), screen.y));
+    ImVec2 window(std::min(Px(780), screen.x), std::min(Px(772), screen.y));
     ImGui::SetNextWindowPos(ImVec2(std::min(Px(60), (screen.x - window.x) / 2), std::min(Px(60), (screen.y - window.y) / 2)), ImGuiCond_FirstUseEver);
     ImGui::SetNextWindowSize(window);
     if (ImGui::Begin("IceWare", nullptr, ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse)) {
@@ -916,5 +996,6 @@ void DrawMenu() {
     SaveWhenDone(g_lightingDirty, shaders::Save);
     SaveWhenDone(g_visualsDirty, visuals::Save);
     SaveWhenDone(g_cheatsDirty, cheats::Save);
+    SaveWhenDone(g_crosshairDirty, crosshair::Save);
     SaveWhenDone(ui::fadesChanged, fade::Save);
 }

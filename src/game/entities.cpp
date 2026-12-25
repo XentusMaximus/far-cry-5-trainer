@@ -408,6 +408,12 @@ void Poll() {
         if (!installed) InstallDamage();
         installed = true;
     }
+    bool reticle = g_followReticle || g_hideReticle;
+    if (reticle && Status() == State::kRunning) {
+        static bool installed;
+        if (!installed) InstallReticle();
+        installed = true;
+    }
     if (g_anyMove && Status() == State::kRunning) {
         static bool installed;
         if (!installed) InstallMoves();
@@ -420,7 +426,7 @@ void Poll() {
         if (!installed) InstallTracers();
         installed = true;
     }
-    bool view = v.fov || v.hands || v.third || g_traceMine || g_gripOn || AimRuns() || g_noBob || g_noHeat || g_fireSpeed != 100;
+    bool view = v.fov || v.hands || v.third || g_watchSights || g_traceMine || g_gripOn || AimRuns() || g_noBob || g_noHeat || g_fireSpeed != 100;
     if (view && Status() == State::kRunning) {
         static bool installed;
         if (!installed) InstallView();
@@ -447,7 +453,7 @@ void Poll() {
         if (!installed) InstallThrows();
         installed = true;
     }
-    if (!(g_wanted || cheats || view || tracers || throws) || (Status() != State::kOff && Status() != State::kWaiting)) return;
+    if (!(g_wanted || cheats || view || tracers || throws || reticle) || (Status() != State::kOff && Status() != State::kWaiting)) return;
     uint8_t* base = reinterpret_cast<uint8_t*>(GetModuleHandleW(L"FC_m64.dll"));
     if (!base) { InterlockedExchange(&g_state, LONG(State::kWaiting)); return; }
     StartGuard();

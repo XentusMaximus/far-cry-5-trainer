@@ -16,11 +16,14 @@
 #include "backends/imgui_impl_win32.h"
 #include "imgui.h"
 #include "imgui_internal.h"
+#include "menu/crosshair.h"
 #include "menu/input.h"
 #include "game/log.h"
 #include "menu/menu.h"
 #include "game/shaders.h"
 #include "cheats/visuals.h"
+#include "cheats/reticle.h"
+#include "cheats/view.h"
 #include "menu/widgets.h"
 
 extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND, UINT, WPARAM, LPARAM);
@@ -175,6 +178,7 @@ void PollInput() {
         shaders::SetSuspended(false);
         visuals::SetSuspended(false);
         cheats::SetSuspended(false);
+        crosshair::SetSuspended(false);
         SetOpen(!g_open);
     }
     static bool thirdWas = false;
@@ -182,8 +186,15 @@ void PollInput() {
     bool third = thirdKey > 0 && down(thirdKey);
     if (third && !thirdWas && !typing && !waits && !waited && thirdKey != menuKey) cheats::ToggleThird();
     thirdWas = third;
+    static bool crossWas = false;
+    int crossKey = int(cheats::settings.crosshairKey);
+    bool cross = crossKey > 0 && down(crossKey);
+    if (cross && !crossWas && !typing && !waits && !waited && crossKey != menuKey) crosshair::Toggle();
+    crossWas = cross;
     int aimKey = int(cheats::settings.aimKey);
     entities::AllowJumps(!g_open, down(VK_SPACE));
+    entities::WatchSights(crosshair::Shown());
+    entities::SetReticle(crosshair::Shown(), crosshair::Shown());
     entities::AllowShooting(focused && !g_open);
     entities::HoldAim(focused && !g_open && (aimKey <= 0 || down(aimKey)));
     if (off && !offWas && !typing) {
@@ -193,6 +204,7 @@ void PollInput() {
         shaders::SetSuspended(true);
         visuals::SetSuspended(true);
         cheats::SetSuspended(true);
+        crosshair::SetSuspended(true);
         Log("Switched off with End");
     }
     waited = waits;
@@ -292,7 +304,7 @@ void Render(IDXGISwapChain* chain) {
     capture::Frame(g_device, g_context);
     visuals::Frame(chain, g_device, g_context);
     bool watermark = cheats::ShowsWatermark();
-    if (!g_open && !watermark) return;
+    if (!g_open && !watermark && !crosshair::Shown()) return;
 
     // Made per frame, so we never hold the back buffer when the game resizes it.
     ID3D11Texture2D* buffer = nullptr;
@@ -306,6 +318,7 @@ void Render(IDXGISwapChain* chain) {
     ImGui_ImplWin32_NewFrame();
     if (g_open && input::Working()) input::Feed();
     ImGui::NewFrame();
+    crosshair::Draw();
     if (watermark) DrawWatermark();
     if (g_open) DrawMenu();
     ImGui::Render();
@@ -585,6 +598,7 @@ DWORD WINAPI Main(LPVOID) {
     capture::Load(g_self);
     camo::Load(g_self);
     visuals::Load(g_self);
+    crosshair::Load(g_self);
     fade::Load(g_self);
     cheats::Load(g_self);
     if (!Install()) return 0;

@@ -19,7 +19,7 @@ struct Settings {
     // The camera behind the player, in meters, and the key that switches it as a Windows key code, or 0.
     bool third = false;
     float thirdBack = 2.5f, thirdRight = 0.5f, thirdUp = 0.2f, thirdKey = VK_F7;
-    float menuKey = VK_INSERT;
+    float menuKey = VK_INSERT, crosshairKey = VK_F8;
     // Aim assistance, see entities::Aim. The key is what has to be held to turn the view, or 0 for always.
     float aimMode = 0, aimPart = 0, aimDegrees = 10, aimDistance = 200, aimSmooth = 0, aimKey = VK_RBUTTON;
     bool aimMagic = false, aimVisible = true, aimEnemies = true, aimFriendlies = false, aimAnimals = false, aimShoot = false;

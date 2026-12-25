@@ -648,7 +648,7 @@ float4 LinePS(LineIn i) : SV_Target { return Bones[i.group]; }
 
 StructuredBuffer<float4> Trails : register(t6);  // for each piece: its start, its end, and a color with how strong it is. w of the first is 2 for
 // a stroke of a hitmarker: its middle on the screen, then where it starts and ends, in pixels of 1080.
-// It is 3 for a piece of the circle for aiming: from the middle of the screen, as the tangent of the angle
+// It is 3 for a piece of the circle for aiming: from where the player looks, as the tangent of the angle
 struct TrailIn {
     float4 at : SV_Position;
     noperspective float across : ACROSS;  // pixels from the middle
@@ -660,8 +660,10 @@ TrailIn MarkStroke(uint v, uint n) {
     TrailIn o;
     float4 p = Clip(Trails[n * 3].xyz), ends = Trails[n * 3 + 1] * Screen.y / 1080;
     if (Trails[n * 3].w == 3) {
-        p = float4(0, 0, 0, 1);
-        ends = Trails[n * 3 + 1] * length(ViewProjection[1].xyz) * 0.5 * Screen.y;
+        // Straight ahead is beside the middle of the screen, as the game moves the middle of its lens.
+        float3 ahead = normalize(ViewProjection[3].xyz), up = ViewProjection[1].xyz;
+        p = float4(dot(ViewProjection[0].xyz, ahead), dot(up, ahead), 0, length(ViewProjection[3].xyz));
+        ends = Trails[n * 3 + 1] * length(up - ahead * dot(up, ahead)) * 0.5 * Screen.y;
     }
     float2 along = normalize(ends.zw - ends.xy), corner = Corner(v);
     o.color = Trails[n * 3 + 2];

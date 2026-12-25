@@ -13,6 +13,9 @@ HeldWeaponFn g_heldWeapon;
 View g_view;  // guarded by g_lock, like the next one
 GameView g_gameView;
 volatile LONG g_viewWorks = 1;
+volatile LONG g_watchSights, g_sightsWork = 1;
+float g_sights;           // guarded by g_lock, like the next one
+ULONGLONG g_sightsTime;
 
 View CurrentView() {
     AcquireSRWLockShared(&g_lock);
@@ -206,6 +209,20 @@ Object* HeldWeapon(Object* pawn) {
     return g_heldWeapon(&handle, 0);
 }
 
+void FollowSights(Object* pawn) {
+    Object* state = At<Object*>(pawn, kPawnState);
+    Object* weapon = HeldWeapon(pawn);
+    if (weapon && g_followReticle) KeepReticle(At<float>(weapon, kWeaponReticle), At<float>(weapon, kWeaponReticle + 4), 0, false);
+    float aimed = weapon && (!state || At<uint8_t>(state, kArmsShown)) ? At<float>(weapon, kAimed) : 0;
+    aimed = aimed > 0 ? std::min(aimed, 1.0f) : 0;
+    AcquireSRWLockExclusive(&g_lock);
+    g_sights = aimed;
+    g_sightsTime = GetTickCount64();
+    ReleaseSRWLockExclusive(&g_lock);
+    static volatile LONG logged;
+    if (aimed == 1 && !InterlockedExchange(&logged, 1)) Log("View: the player looks through the sights");
+}
+
 void Hold(Object* pawn, float seconds, uint64_t phase, uint64_t unused) {
     if (g_spinReady) PutBackLeft();  // the new pose is worked out after this
     View view = CurrentView();
@@ -218,6 +235,11 @@ void Hold(Object* pawn, float seconds, uint64_t phase, uint64_t unused) {
     }
     g_hold(pawn, seconds, phase, unused);
     KeepFast(pawn);
+    auto sights = [&] { FollowSights(pawn); };
+    if (g_watchSights && g_sightsWork && g_state == LONG(State::kRunning) && !Guarded(sights)) {
+        InterlockedExchange(&g_sightsWork, 0);
+        Log("View: the weapon is not built as expected, so the crosshair stays while aiming");
+    }
     // After the trainer's own shift below, which is added to the last entry of the list.
     struct Bend {
         Object* pawn;
@@ -258,6 +280,15 @@ void SetView(const View& view) {
     AcquireSRWLockExclusive(&g_lock);
     g_view = view;
     ReleaseSRWLockExclusive(&g_lock);
+}
+
+void WatchSights(bool wanted) { InterlockedExchange(&g_watchSights, wanted); }
+bool SightsWork() { return g_viewWorks && g_sightsWork; }
+float Sights() {
+    AcquireSRWLockShared(&g_lock);
+    float aimed = g_watchSights && g_sightsWork && GetTickCount64() - g_sightsTime < 250 ? g_sights : 0;
+    ReleaseSRWLockShared(&g_lock);
+    return aimed;
 }
 
 bool ViewWorks() { return g_viewWorks != 0; }

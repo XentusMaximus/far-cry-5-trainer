@@ -6,6 +6,7 @@
 #include "cheats/grip.h"
 #include "cheats/moves.h"
 #include "cheats/projectiles.h"
+#include "cheats/reticle.h"
 #include "cheats/spin.h"
 #include "cheats/throws.h"
 #include "cheats/tracers.h"
@@ -38,6 +39,13 @@ void SetView(const View& v) { g_third = v.third; }
 bool ThirdWorks() { return true; }
 bool FirstPerson() { return !g_third; }
 GameView GamesView() { return {75, 55}; }
+void SetReticle(bool, bool) {}
+bool ReticleWorks() { return true; }
+ReticlePlace PlaceOfReticle(float, float height) { return {0, height * 0.05f}; }
+static bool g_watch;
+void WatchSights(bool wanted) { g_watch = wanted; }
+float Sights() { return g_watch && GetAsyncKeyState(VK_RBUTTON) < 0 ? 1.0f : 0.0f; }
+bool SightsWork() { return true; }
 bool ViewWorks() { return true; }
 bool WeaponsWork() { return true; }
 void SetAim(const Aim&) {}

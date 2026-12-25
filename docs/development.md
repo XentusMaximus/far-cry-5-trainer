@@ -42,6 +42,7 @@ Without the script: `cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release`, t
 - `aim`: aim assistance and magic bullets
 - `weapons`: god mode, ammo, spread, recoil, heat, throwables and rapid fire
 - `damage`: one hit kill
+- `reticle`: where the game's own crosshair is, and hiding it
 - `grip`: where the gun is, for the patterns that stay on it (Dark matter, Cherry Fizz)
 - `camo`: reads the images of Cherry Fizz from an installed Black Ops 3. They belong to its makers, so don't add them to this project
 - `view`: field of view, the weapon's place and third person
@@ -60,6 +61,7 @@ Without the script: `cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release`, t
 `src/menu`: the window
 
 - `menu`: the pages
+- `crosshair`: your own crosshair and the field to draw it on
 - `preview`: the window with the preview, and its drag and drop
 - `widgets`: the look of the menu and its controls
 - `input`: keeps the mouse and keyboard away from the game while the menu is open
