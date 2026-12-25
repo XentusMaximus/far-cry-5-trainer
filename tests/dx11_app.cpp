@@ -139,10 +139,10 @@ int main(int argc, char** argv) {
         "O main(uint i:SV_VertexID,uint k:SV_InstanceID){O o;uint q=i/6,c=i%6;float u=(q%24+(c==1||c==2||c==4))/24.*6.2832,v=(q/24+(c==2||c==4||c==5))/12.*3.1416;"
         "float3 n=float3(sin(v)*cos(u),sin(v)*sin(u),cos(v)),r=float3(.05,.3,.05);o.l=n;o.n=normalize(n/r);float4 w=float4(float3(k?1000.32:999.9,2000.55,51.28)+n*r+bone[3].w,1);"
         "o.p=float4(dot(camera[16],w),dot(camera[17],w),dot(camera[18],w),dot(camera[19],w));return o;}", "vs_5_0");
-    ID3DBlob* gv = Compile("cbuffer V:register(b1){float4 camera[124];};struct O{float4 p:SV_Position;float3 n:NORMAL;float3 l:LOCAL;};"
+    ID3DBlob* gv = Compile("cbuffer Swing:register(b0){float4 swing;};cbuffer V:register(b1){float4 camera[124];};struct O{float4 p:SV_Position;float3 n:NORMAL;float3 l:LOCAL;};"
         "O main(uint i:SV_VertexID){O o;uint f=i/6,c=i%6;float2 q=float2(c==1||c==2||c==4,c==2||c==4||c==5)*2-1;float s=f%2?1:-1;float3 n=0,p;"
         "if(f<2){n.x=s;p=float3(s,q);}else if(f<4){n.y=s;p=float3(q.x,s,q.y);}else{n.z=s;p=float3(q,s);}"
-        "o.l=p;o.n=n;float4 w=float4(p*float3(.03,.35,.05)+float3(1000.15,2000.85,51.33),1);o.p=float4(dot(camera[16],w),dot(camera[17],w),dot(camera[18],w),dot(camera[19],w));return o;}", "vs_5_0");
+        "o.l=p;o.n=n;float3 g=p*float3(.03,.35,.05);float a=swing.x;g=float3(g.x*cos(a)-g.y*sin(a),g.x*sin(a)+g.y*cos(a),g.z);o.n=float3(n.x*cos(a)-n.y*sin(a),n.x*sin(a)+n.y*cos(a),n.z);float4 w=float4(g+float3(1000.15-swing.y,2000.85,51.33+swing.z),1);o.p=float4(dot(camera[16],w),dot(camera[17],w),dot(camera[18],w),dot(camera[19],w));return o;}", "vs_5_0");
     ID3DBlob* gp = Compile("cbuffer Weapon_Metal:register(b1){float4 shade;};struct O{float4 p:SV_Position;float3 n:NORMAL;float3 l:LOCAL;};"
         "void main(O i,out float4 a:SV_Target0,out float4 b:SV_Target1,out float4 c:SV_Target2){a=float4(.4,.5,.5,0)+shade;b=float4(normalize(i.n)*.498+.498,1);c=0;}", "ps_5_0");
     ID3D11VertexShader *handsVs, *gunVs; ID3D11PixelShader* gunPs;
@@ -151,6 +151,7 @@ int main(int argc, char** argv) {
     dev->CreatePixelShader(gp->GetBufferPointer(), gp->GetBufferSize(), 0, &gunPs);
     const float bones[16] = {998, 2006, 50, 0, 1000, 2008, 50, 0, 999.4f, 2002.5f, 50, 0}, none[4] = {};
     ID3D11Buffer* modelBuffers[2] = {buffer(sizeof(bones), D3D11_BIND_CONSTANT_BUFFER, 0, bones), cameraBuffer};
+    ID3D11Buffer* swingBuffer = buffer(16, D3D11_BIND_CONSTANT_BUFFER, 0, none);
     ID3D11Buffer* shadeBuffer = buffer(16, D3D11_BIND_CONSTANT_BUFFER, 0, none);
     always.DepthFunc = D3D11_COMPARISON_GREATER_EQUAL;
     ID3D11DepthStencilState* nearState; dev->CreateDepthStencilState(&always, &nearState);
@@ -202,6 +203,10 @@ int main(int argc, char** argv) {
         dc->DrawInstanced(24 * 12 * 6, 15, 0, 0);  // the third is the player's own body
         dc->VSSetShader(animalVs, 0, 0); dc->DrawInstanced(24 * 12 * 6, 6, 0, 0);
         dc->VSSetShader(handsVs, 0, 0); dc->DrawInstanced(24 * 12 * 6, 2, 0, 0);
+        // Every three seconds the gun is held in another way, see CurrentGrip in fake_entities.cpp.
+        bool other = GetTickCount64() / 3000 % 2;
+        const float swing[4] = {other ? .5f : 0, other ? .1f : 0, other ? .08f : 0};
+        dc->UpdateSubresource(swingBuffer, 0, 0, swing, 0, 0); dc->VSSetConstantBuffers(0, 1, &swingBuffer);
         dc->VSSetShader(gunVs, 0, 0); dc->PSSetShader(gunPs, 0, 0); dc->Draw(36, 0);
         dc->VSSetShader(carVs, 0, 0); dc->PSSetShader(carPs, 0, 0); dc->Draw(36, 0);
         dc->OMSetDepthStencilState(0, 0); dc->RSSetState(0); dc->VSSetShader(vs, 0, 0);

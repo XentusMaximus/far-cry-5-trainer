@@ -179,6 +179,11 @@ void CameraUpdate(Object* camera, float seconds, uint64_t phase, uint64_t unused
         auto keep = [&] { KeepEye(camera); };
         if (!Guarded(keep)) ViewFailed("the camera");
     }
+    auto grip = [&] { FollowGrip(camera); };
+    if (g_gripOn && g_gripWorks && g_thirdWorks && !Guarded(grip)) {
+        InterlockedExchange(&g_gripWorks, 0);
+        Log("Grip: the gun is not built as expected, so patterns stay with the camera until the next start");
+    }
 }
 
 // The list of the animation that the shift of the hands is added to.

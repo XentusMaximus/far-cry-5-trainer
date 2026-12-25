@@ -30,7 +30,7 @@ Files next to this one, all made by scanning the DLL:
 - The protected code from 0x57CE000 on is laid out differently. So a function that is only a jump has another jump target. Compare the `E9` and the padding behind the jump, not the target.
 - Some of the section names differ. Do not look for sections by name.
 - 34 short ranges of the plain code differ in other ways, such as `0x9C7AE1` and `0xD3CAA0`. No address from these notes is in or near them.
-- The tests that run the game's own code pass with both files. The running Ubisoft+ game was not seen yet.
+- The tests that run the game's own code pass with both files. A friend tried the trainer in the running Ubisoft+ game, and one hit kill, bunnyhop and the dark matter pattern work there. No log of that was read.
 
 ## 2. Basic objects
 
@@ -132,6 +132,7 @@ The trainer swaps these pointers instead of patching code. Address of a slot = t
 | CWeaponFireBulletStrategy | `0x4439fa0` | 68 | `0x1da7b10` | matrix of the muzzle |
 | CCameraPawnComponent | `0x42965d0` | 38 | `0xf3e0d0` | update of the camera: field of view, eye |
 | CPawnPlayer | `0x44b2758` | 51 | `0x2124980` | how the player holds the weapon; adds to the bone-change list |
+| CFCXCountersService | `0x433d090` | 24 | `0x148b4e0` | works out every damage, see section 9a |
 | CGraphicComponent | `0x424c6c8` | 25 | `0xc4ec00` | copies the place from the entity when that has moved |
 | CGraphicComponent | `0x424c6c8` | 38 | `0xc46080` | returns the skeleton |
 
@@ -144,6 +145,8 @@ The test for hidden objects is called through the pointer at `0x4F71640`, which 
 | Address | Meaning |
 |---|---|
 | `0x5060728` | the game. `[[[0x5060728] + 0x40] + 0x90]` holds the rules: `+0x4C` god mode (1 = on, 2 also exists), `+0x54` the scripts' switch for unlimited ammo (from code, not used), `+0x60` the AI does not notice the player |
+| `0x4FD1558` | the counters service, which works out damage (section 9a) |
+| `0x4FB3110` | the players, for their inputs (section 10b) |
 | `0x4EB59F8` | the clock, see section 10a |
 | `0x4F7E828` | the physics world, for rays |
 | `0x4CB9E70` | the handle of nobody |
@@ -316,6 +319,17 @@ Confirmed in the running game, with names such as "AR-C", "1911", "COMPOUND BOW"
 
 Items have several tables. The one listed in `classes.csv` is at `+8` of the object, because the class says its type through its second base. At `+0` is another one (`0x447D168` for CInventoryItemWeapon).
 
+## 9a. Damage
+
+Used by the trainer for one hit kill. The addresses are from the code, and the result was confirmed in the running game.
+
+- **One place for all damage:** method 24 of `CFCXCountersService`, `float 0x148B4E0(service, CDamageData*, handle** victim, const float* place, handle** other, float most)`. It returns the change of health before armor, factors and immunity; below 0 is damage. The victim's handle is passed by value, and the function gives it back.
+- **Who calls it:** people `0x1118FC0` (from the handlers `0x1165610` and `0x114D050`), `0x1119C70`, the player `0x114B6A0`, animals `0x9AF1120` and `0x1113D00`, and also `0x9C50990` and `0x114E230`.
+- **CDamageData:** `+0x40` source or weapon, `+0x50` who did it, `+0x58` crc32 of the type, `+0x5C` type, `+0xA0` and `+0xA4` amount.
+- **Health counter:** table `0x42BE9C8`, method 6 (`0x108E340`) sets the value. `+0x08` owner, `+0x18` value, `+0x1C` most.
+- **Do not write 0 into the counter to kill.** The game decides about death from its own copy of the result and then calls method 111 of the component, so the person would stay standing with no health. Returning a very large damage from method 24 goes the normal way.
+- **Story characters:** byte `+0x230` of the victim's component keeps the health at 0.1 or more, so they cannot die.
+
 ## 10. Script functions
 
 The game's scripts are Lua. `0x3303D0` pushes a function and `0x308BC0` stores it under a name, which gave the list in `script-functions.csv`. Each takes the Lua state. **This is the quickest way to find something new**: look for a script function that does nearly what is wanted, and see what it calls. God mode (`EnableGodMode`) and the look angles (`SetPlayerLookAnglesFromAngles`) were found like this.
@@ -350,6 +364,12 @@ All of this is used by the trainer and confirmed in the running game: bunnyhop, 
 - **Input:** `0x1BAC780(pawn)` = pawn state `+0xBF0`, the part that reads the player's actions (`+0x240` = pawn). Actions are the crc32 of their names in lower case (`jump` = `0xA7B30616`).
 - **Wishes:** the input tells the pawn a wish, kept in a list at pawn `+0x88` (0x10 bytes each: number, `+8` seconds). `0xEECC90(pawn, wish, seconds)` tells one that ends by itself, `0xEECD50(pawn, wish)` one that stays, `0xEF2740(pawn, wish)` takes it back, `0xF01E70(pawn, wish)` asks for it.
 - **Jump:** if `0x1B96DE0(input)` allows it, wish `0x35` for 0.1 seconds. The states for walking then start the jump when the player is not in the air.
+- **Whether a jump button is held, on any device:** used by the trainer for bunnyhop, so that it works with a controller and changed keys.
+  - The inputs of a player are at `[[[[0x4FB3110] + 8]] + 8] + 0x248`, with the number of players at `+0x14` of the list's object.
+  - The bindings are a list at inputs `+0x1528`, 0x78 bytes each: `+0x00` type, `+0x04` level, `+0x28` list of buttons, `+0x60` list of actions (0x24 bytes each, the crc32 first), `+0x74` switched on.
+  - `0x2746A0()` gives the input devices, and `0x272B50(devices, level, button, raw)` the value of a button now. The trainer counts more than 0.3 as held.
+  - `0xD51BF0`, `0x2793C0` and `0x279440` look similar, but only say whether a button exists or is bound.
+  - The jump event itself arrives in `0x1B9DD90(listener, event)`, slot 3 of table `0x44078A0`, which compares the action with the global `0x4CD072C` and then calls `0x1BC4750(input)`.
 - **In the air:** method 87 of `[0xF48950(pawn, 0) + 0x4E0]`.
 - **States of the pawn:** pawn `+0x70`. `0xF01330(states, kind)` = is in a state of that kind: `0x5D` shooting (`CStateShoot`), `0x2C` reloading (`CStateReload`), `0x2F` `CStatePrepareWeapon`, `0x24` melee.
 - **What may be done meanwhile:** `0xEEFC60(states, action)` asks every state the pawn is in, with numbers of their own: `0x11` sprint, `0x43` shoot. Slot 1 of each state's last table answers 0 no, 1 yes, 2 no opinion. One no is enough to forbid it, and at least one yes is needed.
@@ -432,9 +452,13 @@ This is how the chams, the wireframe and the outline get the exact shape of a mo
 
 **Moving patterns (the Dark matter mode).** The repeated draw gives depth and normal, but no texture coordinates. So the pattern is a 3D noise that is read at the place of each pixel, which comes from the depth:
 
-- What the place is measured from decides if the pattern sticks to the model: the person's position for people, the world for vehicles, and the camera for the own arms and weapon.
-- The arms and weapon move against the camera when aiming or reloading, so their pattern can slide a little. To fix it to the weapon, the weapon's own matrix or the texture coordinates of its vertex shader would be needed. Neither was looked for yet.
-- It is painted on the finished picture, so the light of the world does not change it. The person tried it in the real game and kept it this way.
+- What the place is measured from decides if the pattern sticks to the model: the person's position for people, the world for vehicles, and the held gun for the own arms and weapon.
+- **The gun's place** is the matrix of its `CGraphicComponent` (`+0x2A0`; rows are right, ahead, up and place). When bit 1 of `+0x111` is set, the place is the entity's plus the shift at `+0x2E0`. `0x1AC35D0` gives the held weapon. Texture coordinates are not needed.
+- **The hands have their own field of view.** Before a pixel is turned into a place on the gun, divide how far it is right and up by `tan(world / 2) / tan(hands / 2)`.
+- **The picture is older than the game's numbers.** The trainer keeps the last 8 cameras with the gun's place, and the shader takes the one whose camera matches the picture.
+- **Which gun belongs to which camera** is measured, because the gun may be placed before or after the camera of a frame. The pair in which the gun moves less while the player looks around is the right one. The log line `Grip: the gun belongs to the camera of ...` tells the answer, which has not been read from a real log yet.
+- Limits: parts that move on the gun, such as the magazine, and hands that let go of it can still slide against the pattern.
+- It is painted on the finished picture, so the light of the world does not change it. The look and that it stays on the gun are confirmed in the real game.
 
 ## 12. Open questions and guesses
 

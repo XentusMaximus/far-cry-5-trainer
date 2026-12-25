@@ -182,7 +182,7 @@ void PollInput() {
     if (third && !thirdWas && !typing && !waits && !waited && thirdKey != menuKey) cheats::ToggleThird();
     thirdWas = third;
     int aimKey = int(cheats::settings.aimKey);
-    entities::HoldJump(!g_open && down(VK_SPACE));
+    entities::AllowJumps(!g_open, down(VK_SPACE));
     entities::AllowShooting(focused && !g_open);
     entities::HoldAim(focused && !g_open && (aimKey <= 0 || down(aimKey)));
     if (off && !offWas && !typing) {

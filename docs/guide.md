@@ -36,7 +36,7 @@ The **Chams** and **ESP** pages have chams (one color for what is in sight and o
 Choose a group at the top: hostiles, friendlies, neutral, animals or vehicles. Everything in the first card then only counts for that group, so hostiles can have a box and chams while friendlies have nothing. A dot marks the groups that have something on. **Use these switches for all groups** copies the switches, but not the colors.
 
 - **Box**: off, the full box or only its corners.
-- **Mode**: Textured keeps the pattern of the clothes, Flat is one plain color, Metallic looks like polished metal, Prisma is a moving rainbow, Wireframe draws the lines of the model's triangles and Dark matter is slowly moving violet and blue smoke with a few red spots, in its own colors and always at full strength.
+- **Mode**: Textured keeps the pattern of the clothes, Flat is one plain color, Metallic looks like polished metal, Prisma is a moving rainbow, Wireframe draws the lines of the model's triangles and Dark matter is slowly moving violet and blue smoke with a few red spots, in its own colors and always at full strength. On your own weapon and arms the pattern moves with the gun.
 - **Fill**: only for Wireframe. It paints the areas between the lines with **Fill color**. Without it you see through them. **Wireframe lines** sets the thickness for all groups. Models have many small triangles, so far away the lines run together.
 - **Glowing outline**: a glow around the models, with its own color, thickness and glow strength for each group. It also works without the chams, and it follows **Show through walls**.
 - **Shape**: Game model draws the character's real model a second time into a layer of the trainer. Simple body follows the bones, and is also used when the game did not draw a person's model.
@@ -135,10 +135,11 @@ The **Player** page has the cheats for your body, your weapons and your enemies,
 - **Rapid fire** makes the weapon in your hands fire 1.5 to 5 times as fast, at most 3000 shots a minute. Semi-automatic weapons still need a click for each shot, and weapons that wait for their animation, such as pump or bolt-action ones, keep their pace.
 - **Infinite stamina** and **infinite oxygen**: both stay full.
 - **Infinite buff duration**: a homeopathic keeps working at the time that was left when you switched this on. When you switch it off, the time it worked longer is taken back, and what should be over ends.
-- **Auto bunnyhop**: hold Space, and you jump again on every landing. The first jump is your own, so holding Space on a ladder or in a car does nothing extra.
+- **Auto bunnyhop**: hold the jump button, and you jump again on every landing. It follows the game's own jump action, so it works with a controller and with keys you changed in the game. The first jump is your own, so holding it on a ladder or in a car does nothing extra.
 - **Shoot while sprinting**: firing no longer ends your sprint. Reloading does not end it either. The shots go to the aimbot's target, or where you look when there is none.
 - **Hitscan bullets**: your bullets hit at once, at any range the weapon has, and do not fall. This also means the aimbot does not aim ahead. Arrows, rockets, flames and other people's bullets keep their speed.
 - **Super speed**: you walk and sprint 1.1 to 5 times as fast.
+- **One hit kill**: people, animals and vehicles that you hurt die at once, whatever the weapon. Friendlies, companions and the vehicle you sit in take normal damage. Story characters that the game does not let die stay alive.
 - **Stealth mode**: the senses of people and animals pass over you. Who already fights you can need a moment to forget you.
 - **Jam enemies' weapons**: hostile people aim at you, but no shot comes out. They can still throw things and hit you.
 - **Infinite money**: your purse is filled to 999,999 dollars, and again after you spend some. Silver bars are not touched.

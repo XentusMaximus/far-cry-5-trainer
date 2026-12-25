@@ -1,5 +1,6 @@
 #include "visuals.h"
 #include "aim.h"
+#include "grip.h"
 #include "labels.h"
 #include "throws.h"
 #include "tracers.h"
@@ -52,6 +53,7 @@ cbuffer Look : register(b1) {
     float4 Spread[8]; // by group: its thickness in pixels, its strength
     float4 Stage;     // 1 while the shapes for the outline are drawn instead of the chams, the largest thickness
     float4 Fixed;     // for the preview: the rectangle around the figure, which does not change while it turns
+    float4 Grips[40]; // where the gun was in the last 8 frames, 5 rows each. See Grip in grip.h
     float4 Pose;      // for the preview in the menu: group, occluded, -, whether the texture is used. z: how strong a tracer is behind something
 };
 StructuredBuffer<float4> People : register(t0);
@@ -431,8 +433,31 @@ float LinesAt(int2 at, float depth, float width) {
     return covered;
 }
 
+// Turns a place in front of the camera into one on the gun, so that a pattern stays on it while it moves. The picture
+// is a little older than what the trainer knows, so the frame with the same camera is taken.
+void HoldGun(inout float3 p, inout float3 way) {
+    float3 ahead;
+    float unused, best = 1e9;
+    Ray(0.5, ahead, unused);
+    uint frame = 0;
+    [loop] for (uint i = 0; i < 8; i++) {
+        if (Grips[i * 5].w == 0) break;
+        float off = distance(Grips[i * 5].xyz, CameraPosition.xyz) + distance(Grips[i * 5 + 1].xyz, ahead);
+        off += 1e-4 * abs(int(i) - 1);  // when nothing moves, the picture is most likely one frame old
+        if (off < best) { best = off; frame = i; }
+    }
+    if (best > 1) return;  // not the player's own camera
+    float4 a = Grips[frame * 5 + 2], b = Grips[frame * 5 + 3], c = Grips[frame * 5 + 4];
+    float side = InView(ahead).z < 0 ? -1 : 1;  // some cameras count backwards
+    p.z *= side;
+    way.z *= side;
+    float4 from = float4(p, 1);
+    p = float3(dot(a, from), dot(b, from), dot(c, from));
+    way = normalize(float3(dot(a.xyz, way), dot(b.xyz, way), dot(c.xyz, way)));
+}
+
 // Paints a pixel of the layer. unit is as in Ray, t the distance.
-// zero: a point that moves with the model, seen from the camera. The arms and the weapon move with the camera instead.
+// zero: a point that moves with the model, seen from the camera. The arms and the weapon hang on the gun instead.
 float4 PaintModel(float2 uv, int2 at, float3 dir, float unit, float t, uint group, float3 zero) {
     float depth = unit / t;
     float scene = unit / max(Depth.Load(int3(uv * Scene.xy, 0)).r, 1e-7);
@@ -452,6 +477,7 @@ float4 PaintModel(float2 uv, int2 at, float3 dir, float unit, float t, uint grou
     if (group > 5) {
         p = InView(p);
         inward = InView(dir);
+        HoldGun(p, inward);
     }
     return float4(Paint(group, look.rgb, n, dir, detail, p, inward), Opacity(group, look.a) * (0.4 + 0.6 * edge));
 }
@@ -854,7 +880,7 @@ float4 PreviewPS(float4 pos : SV_Position) : SV_Target {
 )";
 
 struct Slots { int constants, depth; };
-struct Look { float screen[4], visible[kStyles][4], hidden[kStyles][4], box[kStyles][4], bones[kStyles][4], use[kStyles][4], mode[kStyles][4], fill[kStyles][4], more[4], scene[4], glow[kStyles][4], spread[kStyles][4], pass[4], fixed[4], sample[4]; };
+struct Look { float screen[4], visible[kStyles][4], hidden[kStyles][4], box[kStyles][4], bones[kStyles][4], use[kStyles][4], mode[kStyles][4], fill[kStyles][4], more[4], scene[4], glow[kStyles][4], spread[kStyles][4], pass[4], fixed[4], grips[entities::Grip::kFrames * entities::Grip::kRows][4], sample[4]; };
 
 // Our copies of what the game's lighting shader read. Deferred contexts can record two at once,
 // for the picture and for a reflection, so each size has its own.
@@ -1374,6 +1400,8 @@ void Draw(IDXGISwapChain* chain, ID3D11DeviceContext* context, const View& view,
     look.scene[2] = s.distance;
     look.scene[3] = float(people.size());
     look.more[0] = entities::FirstPerson() ? 1.0f : 0.0f;
+    entities::Grip grip;
+    if (entities::CurrentGrip(grip)) memcpy(look.grips, grip.rows, sizeof(look.grips));
     float player[3];
     if (entities::PlayerPosition(player))
         for (size_t i = 0; i < people.size(); i++)
@@ -1935,6 +1963,8 @@ void Frame(IDXGISwapChain* chain, ID3D11Device* device, ID3D11DeviceContext* con
     const Tracers& tracers = settings.tracers;
     InterlockedExchange(&g_active, active);
     entities::SetWanted(usable && settings.Any());
+    auto holds = [](const Style& s) { return s.Model() && s.mode == kDarkMatter; };
+    entities::SetGrip(active && settings.model && (holds(settings.groups[kArms]) || holds(settings.groups[kWeapon])));
     entities::SetTracers(usable && tracers.mine, usable && tracers.others, tracers.show + tracers.fade);
     entities::SetThrows(usable && settings.throws.predict, usable && settings.throws.mine, usable && settings.throws.others, tracers.show + tracers.fade);
     g_stats = {};

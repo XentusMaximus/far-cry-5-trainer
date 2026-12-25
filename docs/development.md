@@ -41,6 +41,8 @@ Without the script: `cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release`, t
 
 - `aim`: aim assistance and magic bullets
 - `weapons`: god mode, ammo, spread, recoil, heat, throwables and rapid fire
+- `damage`: one hit kill
+- `grip`: where the gun is, for the dark matter pattern
 - `view`: field of view, the weapon's place and third person
 - `bob.cpp`, `steady.h`: no camera bob
 - `moves`: bunnyhop, and firing while sprinting

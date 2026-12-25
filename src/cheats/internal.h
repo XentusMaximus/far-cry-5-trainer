@@ -2,6 +2,7 @@
 #include "game/internal.h"
 #include "aim.h"
 #include "classics.h"
+#include "grip.h"
 #include "moves.h"
 #include "projectiles.h"
 #include "spin.h"
@@ -195,6 +196,16 @@ void PutBackLeft();
 void SpinBody(Object* camera, const View& view);
 void BendWhenTurned(Object* pawn);
 void InstallSpin();
+
+// ---------------------------------------------------------------- grip.cpp
+
+extern volatile LONG g_gripOn, g_gripWorks;
+void FollowGrip(Object* camera);  // after the camera of each frame
+
+// ---------------------------------------------------------------- damage.cpp
+
+extern volatile LONG g_oneHit;
+void InstallDamage();
 
 // ---------------------------------------------------------------- weapons.cpp
 

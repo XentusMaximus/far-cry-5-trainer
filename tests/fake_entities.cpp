@@ -2,6 +2,8 @@
 // test camera. The stand-in for the game (dx11_app) puts a wall in front of the second one.
 #include "cheats/aim.h"
 #include "cheats/classics.h"
+#include "cheats/damage.h"
+#include "cheats/grip.h"
 #include "cheats/moves.h"
 #include "cheats/projectiles.h"
 #include "cheats/spin.h"
@@ -11,6 +13,7 @@
 #include "cheats/weapons.h"
 #include "game/entities.h"
 #include <windows.h>
+#include <cmath>
 #include <cstring>
 
 namespace entities {
@@ -23,7 +26,9 @@ void SetCheats(const Cheats& c) { if (c.god || c.ammo || c.noSpread || c.noRecoi
 void SetClassics(const Classics& c) { if (c.stamina || c.money || c.time != 1 || c.speed != 1) g_wanted = true; }
 void AddTime(int) {}
 void SetMoves(bool, bool) {}
-void HoldJump(bool) {}
+void AllowJumps(bool, bool) {}
+void SetOneHit(bool) {}
+bool OneHitWorks() { return true; }
 void SetHitscan(bool) {}
 bool HitscanWorks() { return true; }
 bool MovesWork() { return true; }
@@ -63,6 +68,19 @@ static void Curve(float x, float y, float side, float ahead, float up, int count
         float t = i * 0.05f;
         out[i][0] = x + side * t; out[i][1] = y + ahead * t; out[i][2] = 51.4f + up * t - 4.9f * t * t;
     }
+}
+// The gun of dx11_app, which is held in two ways in turn.
+volatile LONG g_grip;
+void SetGrip(bool wanted) { g_grip = wanted; }
+bool CurrentGrip(Grip& out) {
+    out = {};
+    if (!g_grip) return false;
+    bool other = GetTickCount64() / 3000 % 2;
+    const float a = other ? .5f : 0, c = std::cos(a), s = std::sin(a);
+    const float from[3] = {-(.15f - (other ? .1f : 0)), -.85f, 51.5f - 51.33f - (other ? .08f : 0)};  // right, ahead, up
+    const float rows[5][4] = {{1000, 2000, 51.5f, 1}, {0, 1, 0, 0}, {c, 0, s, c * from[0] + s * from[1]}, {0, 1, 0, from[2]}, {-s, 0, c, -s * from[0] + c * from[1]}};
+    memcpy(out.rows[0], rows, sizeof(rows));
+    return true;
 }
 bool PredictThrow(ThrowPath& out) {
     if (!g_predict) return false;

@@ -3,12 +3,14 @@
 
 namespace entities {
 
-volatile LONG g_hop, g_sprintFire, g_jumpHeld;
+volatile LONG g_hop, g_sprintFire, g_jumpsAllowed, g_spaceHeld;
 volatile LONG g_hopFailed, g_sprintFireFailed, g_movesReady, g_anyMove;
 
 using CanJumpFn = bool (*)(Object* input);
 using PartOfPawnFn = Object* (*)(Object* pawn);
 using MotionOfFn = Object* (*)(Object* pawn, int unused);
+using DevicesFn = Object* (*)();
+using ButtonValueFn = float (*)(Object* devices, int level, uint32_t button, bool raw);
 using ChangeStatFn = void (*)(Object* stats, int stat, const uint32_t* source);
 
 CanJumpFn g_canJump;
@@ -16,6 +18,8 @@ WishFn g_wish;
 PartOfPawnFn g_inputOf;
 MotionOfFn g_motionOf;
 ChangeStatFn g_addStat, g_removeStat;
+DevicesFn g_inputDevices;
+ButtonValueFn g_buttonValue;
 
 // ---------------------------------------------------------------- bunnyhop
 
@@ -25,12 +29,53 @@ bool IsInAir(Object* pawn) {
     return body && At<bool (*)(Object*)>(At<Object*>(body, 0), kInAirIndex * 8)(body);
 }
 
-// The first jump is the game's own. As long as the key stays down, each landing then gives the same wish to jump that a new
-// press of the key gives. Without a jump before, holding the key does nothing, such as on a ladder or in a car.
+// Whether a button that the game has bound to jumping is down, on whatever device.
+bool JumpButton() {
+    Object* players = At<Object*>(g_game.base, kPlayers);
+    if (!players || !(At<uint32_t>(players, kPlayersCount) & 0x7fffffff)) return false;
+    Object* player = At<Object*>(At<Object*>(players, kPlayersList), 0);
+    Object* owner = player ? At<Object*>(player, 8) : nullptr;
+    Object* devices = g_inputDevices();
+    if (!owner || !devices) return false;
+    Object* inputs = owner + kPlayerInputs;
+    Object* binding = At<Object*>(inputs, kBindings);
+    uint32_t count = At<uint32_t>(inputs, kBindings + kListCount) & 0x7fffffff;
+    for (uint32_t i = 0; binding && i < count && i < 4096; i++, binding += kBindingSize) {
+        if (!binding[kBindingOn]) continue;
+        Object *actions = At<Object*>(binding, kBindingActions), *buttons = At<Object*>(binding, kBindingButtons);
+        uint32_t actionCount = At<uint32_t>(binding, kBindingActions + kListCount) & 0x7fffffff;
+        uint32_t buttonCount = At<uint32_t>(binding, kBindingButtons + kListCount) & 0x7fffffff;
+        bool jumps = false;
+        for (uint32_t n = 0; n < actionCount && n < 64; n++) jumps = jumps || At<uint32_t>(actions, n * kActionSize) == kJumpAction;
+        for (uint32_t n = 0; jumps && n < buttonCount && n < 16; n++) {
+            uint32_t button = At<uint32_t>(buttons, n * 4);
+            if (!(g_buttonValue(devices, At<int>(binding, kBindingLevel), button, false) > 0.3f)) continue;
+            static volatile LONG told;
+            if (InterlockedIncrement(&told) == 1) Log("Moves: the game says that a jump button is down (%u)", button);
+            return true;
+        }
+    }
+    return false;
+}
+
+bool JumpHeld() {
+    if (!g_jumpsAllowed) return false;
+    static volatile LONG failed;
+    bool held = false;
+    auto ask = [&] { held = JumpButton(); };
+    if (g_inputDevices && g_buttonValue && !failed && !Guarded(ask)) {
+        held = false;
+        if (!InterlockedExchange(&failed, 1)) Log("Moves: the game's buttons are not built as expected, so bunnyhop only knows Space");
+    }
+    return held || g_spaceHeld;
+}
+
+// The first jump is the game's own. As long as the button stays down, each landing then gives the same wish to jump that a new
+// press of the button gives. Without a jump before, holding it does nothing, such as on a ladder or in a car.
 void UpdateHop(Object* pawn) {
     static bool s_flew;
     static DWORD s_inAir;  // when that was the case for the last time
-    if (!g_hop || !g_jumpHeld || g_hopFailed) { s_flew = false; return; }
+    if (!g_hop || g_hopFailed || !JumpHeld()) { s_flew = false; return; }
     auto hop = [&] {
         DWORD now = GetTickCount();
         if (IsInAir(pawn)) {
@@ -44,7 +89,7 @@ void UpdateHop(Object* pawn) {
         if (!input || At<Object*>(input, kInputPawn) != pawn || !g_canJump(input)) return;
         g_wish(pawn, kWishToJump, kJumpWishTime);
         static volatile LONG logged;
-        if (InterlockedIncrement(&logged) <= 3) Log("Moves: landed with the jump key held, so the next jump follows");
+        if (InterlockedIncrement(&logged) <= 3) Log("Moves: landed with the jump button held, so the next jump follows");
     };
     if (!Guarded(hop) && !InterlockedExchange(&g_hopFailed, 1)) Log("Moves: jumping is not built as expected, so bunnyhop is left alone until the next start");
 }
@@ -186,6 +231,10 @@ void InstallMoves() {
         InterlockedExchange(&g_hopFailed, 1);
         Log("Moves: jumping was not found");
     }
+    if (!(Resolve(kInputDevices, g_inputDevices) && Resolve(kButtonValue, g_buttonValue))) {
+        g_inputDevices = nullptr;
+        Log("Moves: the game's buttons were not found, so bunnyhop only knows Space");
+    }
     if (!(Resolve(kAddStat, g_addStat) && Resolve(kRemoveStat, g_removeStat))) {
         InterlockedExchange(&g_sprintFireFailed, 1);
         Log("Moves: the player's stats were not found");
@@ -207,7 +256,10 @@ void SetMoves(bool hop, bool fireInSprint) {
     InterlockedExchange(&g_anyMove, hop || fireInSprint);
 }
 
-void HoldJump(bool held) { InterlockedExchange(&g_jumpHeld, held); }
+void AllowJumps(bool allowed, bool space) {
+    InterlockedExchange(&g_jumpsAllowed, allowed);
+    InterlockedExchange(&g_spaceHeld, space);
+}
 
 bool MovesWork() { return !g_hopFailed && !g_sprintFireFailed; }
 

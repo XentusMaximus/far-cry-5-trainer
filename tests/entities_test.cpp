@@ -9,6 +9,8 @@
 #include "../src/cheats/aim.cpp"
 #include "../src/cheats/bob.cpp"
 #include "../src/cheats/classics.cpp"
+#include "../src/cheats/damage.cpp"
+#include "../src/cheats/grip.cpp"
 #include "../src/cheats/moves.cpp"
 #include "../src/cheats/projectiles.cpp"
 #include "../src/cheats/spin.cpp"
@@ -331,18 +333,75 @@ static void TestMoves(uint8_t* base, Fake& player, uint8_t* enemyPawn) {
     uint8_t before[16]; memcpy(before, player.pawn + 0x88, 16);
     auto clear = [&] { Put(player.pawn, 0x88, wishes); Put(player.pawn, 0x90, 8u); Put(player.pawn, 0x94, 0u); };
     auto wants = [&] { bool w = reinterpret_cast<bool (*)(uint8_t*, int)>(base + 0xf01e70)(player.pawn, kWishToJump); clear(); return w; };
-    clear(); SetMoves(true, false); HoldJump(true);
+    clear(); SetMoves(true, false); AllowJumps(true, true);
     UpdateMoves(player.pawn); CHECK(!wants());                 // no jump yet
     s_air = true; UpdateMoves(player.pawn); CHECK(!wants());
     s_air = false; UpdateMoves(player.pawn); CHECK(At<int>(wishes, 0) == kWishToJump && At<float>(wishes, 8) == kJumpWishTime && wants());
     UpdateMoves(player.pawn); CHECK(wants());                  // until the game does it
     s_can = false; UpdateMoves(player.pawn); CHECK(!wants()); s_can = true;
-    HoldJump(false); UpdateMoves(player.pawn); CHECK(!wants());
-    HoldJump(true); UpdateMoves(player.pawn); CHECK(!wants());  // let go in between
+    AllowJumps(true, false); UpdateMoves(player.pawn); CHECK(!wants());
+    AllowJumps(true, true); UpdateMoves(player.pawn); CHECK(!wants());  // let go in between
     s_air = true; UpdateMoves(player.pawn); s_air = false; Sleep(kLandingTime + 50); UpdateMoves(player.pawn); CHECK(!wants());
     s_air = true; UpdateMoves(player.pawn); s_air = false; SetMoves(false, false); UpdateMoves(player.pawn); CHECK(!wants());
-    memcpy(player.pawn + 0x88, before, 16); HoldJump(false);
+
+    // The same with a button that the game has bound to jumping, such as on a controller.
+    AllowJumps(true, false);
+    CHECK(g_inputDevices && g_buttonValue && !JumpHeld());  // without a player in the game's list
+    static float s_values[8]; static int s_level;
+    uint8_t *players = New(64), *playerList = New(64), *one = New(64), *owner = New(0x2000), *bindings = New(0x400), *realPlayers = At<uint8_t*>(base, kPlayers);
+    DWORD old; VirtualProtect(base + kPlayers, 8, PAGE_READWRITE, &old);
+    Put(base, kPlayers, players); Put(players, kPlayersList, playerList); Put(playerList, 0, one); Put(one, 8, owner);
+    Put(owner, kPlayerInputs + kBindings, bindings); Put(owner, kPlayerInputs + kBindings + kListCount, 0x80000002u);
+    for (int i = 0; i < 2; i++) {  // the first is for something else, the second for that and for jumping
+        uint8_t *binding = bindings + i * kBindingSize, *actions = New(128), *buttons = New(32);
+        Put(actions, 0, 0x1234u); Put(actions, kActionSize, kJumpAction); Put(buttons, 0, i * 2 + 1); Put(buttons, 4, i * 2 + 2);
+        Put(binding, kBindingLevel, i + 5); Put(binding, kBindingButtons, buttons); Put(binding, kBindingButtons + kListCount, 2u);
+        Put(binding, kBindingActions, actions); Put(binding, kBindingActions + kListCount, i + 1u); binding[kBindingOn] = 1;
+    }
+    auto devices = g_inputDevices; auto value = g_buttonValue;
+    g_inputDevices = [] { return s_input; };
+    g_buttonValue = [](uint8_t*, int level, uint32_t button, bool) { s_level = level; return s_values[button]; };
+    s_values[1] = s_values[2] = s_values[4] = 1;
+    CHECK(!JumpHeld()); Put(players, kPlayersCount, 1u); CHECK(JumpHeld() && s_level == 6);
+    s_values[4] = 0; CHECK(!JumpHeld()); s_values[3] = 1; CHECK(JumpHeld());
+    bindings[kBindingSize + kBindingOn] = 0; CHECK(!JumpHeld()); bindings[kBindingSize + kBindingOn] = 1;
+    AllowJumps(false, true); CHECK(!JumpHeld()); AllowJumps(true, false);
+    SetMoves(true, false); s_air = true; UpdateMoves(player.pawn); s_air = false; UpdateMoves(player.pawn); CHECK(wants());
+    s_values[3] = 0; UpdateMoves(player.pawn); CHECK(!wants());
+    Put(owner, kPlayerInputs + kBindings, uint64_t(0x1234)); CHECK(!JumpHeld()); AllowJumps(true, true); CHECK(JumpHeld());  // broken: only Space is left
+    g_inputDevices = devices; g_buttonValue = value; Put(base, kPlayers, realPlayers); SetMoves(false, false);
+    memcpy(player.pawn + 0x88, before, 16); AllowJumps(true, false);
     CHECK(MovesWork());
+}
+
+static float g_change;
+static void TestDamage(uint8_t* base, Fake& player, Fake& enemy) {
+    InstallDamage();
+    CHECK(OneHitWorks() && At<void*>(base + kDamage.table, kDamageIndex * 8) == reinterpret_cast<void*>(&Damage));
+    CHECK(reinterpret_cast<uint8_t*>(g_damage) == base + kDamage.function);
+    g_damage = [](uint8_t*, uint8_t*, uint8_t** victim, const float*, uint8_t**, float) { *victim = nullptr; return g_change; };  // takes the reference
+    uint8_t* hit = New(0x200);
+    auto by = [&](uint8_t* from, uint8_t* victim) { Put(hit, kDamageFrom, from); return Damage(nullptr, hit, &victim, nullptr, nullptr, 0); };
+    Person p = {};
+    p.id = At<uint64_t>(enemy.entity, 8); p.kind = kHuman; p.relation = kHostile;
+    g_people[p.id] = {}; Person& known = g_people[p.id].person; known = p;
+    g_change = -12;
+    SetOneHit(false); CHECK(by(player.handle, enemy.handle) == -12);
+    SetOneHit(true); CHECK(by(player.handle, enemy.handle) == kDeadly);
+    CHECK(by(enemy.handle, player.handle) == -12 && by(enemy.handle, enemy.handle) == -12 && by(player.handle, player.handle) == -12);
+    CHECK(by(nullptr, enemy.handle) == -12 && by(player.handle, nullptr) == -12);
+    g_change = 0; CHECK(by(player.handle, enemy.handle) == 0); g_change = 5; CHECK(by(player.handle, enemy.handle) == 5); g_change = -12;
+    for (int r : {kFriendly, kAllied}) { known.relation = r; CHECK(by(player.handle, enemy.handle) == -12); }
+    for (int r : {kUnknown, kSuspicious, kNeutral}) { known.relation = r; CHECK(by(player.handle, enemy.handle) == kDeadly); }
+    known.kind = kAnimal; CHECK(by(player.handle, enemy.handle) == kDeadly);
+    known.kind = kVehicle; known.skeleton = true;  // away from the player, then around them
+    for (int away : {50, 0}) {
+        for (int c = 0; c < 8; c++) for (int i = 0; i < 3; i++) known.joints[c][i] = g_playerPosition[i] + (c >> i & 1 ? 2.0f : -2.0f) + (i ? 0 : away);
+        CHECK(by(player.handle, enemy.handle) == (away ? kDeadly : -12));
+    }
+    g_people.erase(p.id); CHECK(by(player.handle, enemy.handle) == -12);
+    CHECK(by(player.handle, reinterpret_cast<uint8_t*>(0x1234)) == -12 && !OneHitWorks());  // broken: the game's own damage
+    InterlockedExchange(&g_oneHitFailed, 0); SetOneHit(false);
 }
 
 static void TestClassics(uint8_t* base, Fake& player, Fake& enemy) {
@@ -857,6 +916,91 @@ static void TestTracers(uint8_t* base, Fake& player, Fake& enemy) {
     CHECK(!g_tracersWork && g_state == LONG(State::kRunning));
     SetTracers(false, false, 1);
     Put(base, kPhysicsWorld, real);
+}
+
+// The pattern on the gun: whichever frame the gun belongs to, a point on it must stay the same point.
+static void TestGrip() {
+    auto turned = [](float yaw, float pitch, Vector at, float larger) {
+        Vector ahead = {-std::sin(yaw) * std::cos(pitch), std::cos(yaw) * std::cos(pitch), std::sin(pitch)}, right = {std::cos(yaw), std::sin(yaw), 0};
+        return Pose{at, right, Cross(right, ahead), ahead, larger};
+    };
+    auto point = [](const Pose& p, Vector v) { return p.at + p.right * v.x + p.up * v.y + p.ahead * v.z; };
+    Grip grip;
+    SetGrip(false);
+    CHECK(!CurrentGrip(grip));
+    SetGrip(true);
+    for (int late = 0; late < 2; late++) {
+        g_known = 0;
+        g_calm = {};
+        std::vector<Pose> cameras, guns;
+        float worst = 0, slid = 0;
+        bool known = true;
+        for (int n = 0; n < 400; n++) {
+            float t = n / 60.0f;
+            cameras.push_back(turned(std::sin(t * 2.1f) + 0.4f * std::sin(t * 7), 0.3f * std::sin(t * 3.3f), {1000 + 3 * std::sin(t), 2000 + t, 50}, 1.3f));
+            // The gun swings in front of the camera, like in a reload.
+            float swing = 0.3f * std::sin(t * 1.7f);
+            Pose hand = turned(swing, -swing, {0.15f + 0.1f * swing, 0.4f, -0.17f}, 1);
+            const Pose& c = cameras.back();
+            auto way = [&](Vector v) { return c.right * v.x + c.ahead * v.y + c.up * v.z; };
+            guns.push_back({c.at + way(hand.at), way(hand.right), way(hand.up), way(hand.ahead), 1});
+            Keep({c, guns[late ? std::max(n - 1, 0) : n]});
+            if (n < 120) continue;
+            known = known && CurrentGrip(grip);
+            for (int i = 0; i < Grip::kFrames; i++) {
+                const Pose& was = cameras[n - i];
+                if (grip.rows[i][0][3] != 1 || grip.rows[i][0][0] != was.at.x) known = false;
+                Vector mark = {0.02f, 0.03f, 0.2f}, from = point(guns[n - i], mark) - was.at;
+                // As it is drawn: the hands with their own field of view.
+                const float seen[4] = {Dot(from, was.right) * 1.3f, Dot(from, was.up) * 1.3f, Dot(from, was.ahead), 1}, expected[3] = {mark.x, mark.y, mark.z};
+                for (int a = 0; a < 3; a++) {
+                    float got = 0;
+                    for (int k = 0; k < 4; k++) got += grip.rows[i][2 + a][k] * seen[k];
+                    float& off = late && !i ? slid : worst;
+                    off = std::max(off, std::fabs(got - expected[a]));
+                }
+            }
+        }
+        printf("grip %d: a point on the gun moves by %.5f m, in the newest frame by %.4f m\n", late, worst, slid);
+        CHECK(known && g_calm.late == late && worst < 0.001f && slid < 0.01f);
+    }
+    // Something that stays where it is while the player looks around is not the gun in the hands.
+    g_known = 0;
+    g_calm = {};
+    for (int n = 0; n < 200; n++) Keep({turned(n * 0.03f, 0, {0, 0, 1}, 1), turned(0, 0, {0, 0.5f, 1}, 1)});
+    CHECK(g_calm.lost && !CurrentGrip(grip) && !grip.rows[0][0][3]);
+    g_calm = {};
+    CHECK(CurrentGrip(grip));
+    Sleep(300);
+    CHECK(!CurrentGrip(grip));  // the hands are empty
+    g_calm = {};
+    g_known = 0;
+
+    // The same through the camera, with an object as the game builds it.
+    uint8_t *camera = New(0x1000), *pawn = New(0x4000), *state = New(0x1000), *render = New(0x1000), *weapon = New(0x1000);
+    Fake gun(13, 10);
+    static uint8_t *s_pawn, *s_render, *s_weapon;
+    s_pawn = pawn; s_render = render; s_weapon = weapon;
+    auto pawnOf = g_pawnOf; auto renderCamera = g_renderCamera; auto held = g_heldWeapon;
+    g_pawnOf = [](uint8_t*) { return s_pawn; }; g_renderCamera = [](uint8_t*) { return s_render; };
+    g_heldWeapon = [](uint8_t** h, int) { InterlockedDecrement(reinterpret_cast<volatile LONG*>(*h + 8)); return s_weapon; };
+    uint8_t* owner = New(64);
+    Put(camera, kCameraActive, uint8_t(1)); Put(pawn, 8, owner); Put(pawn, kPawnState, state); Put(state, kArmsShown, uint8_t(1));
+    Put(render, kEye, Vector{10.5f, 19.9f, 30.2f}); Put(render, kForward, Vector{0, 1, 0}); Put(render, kUp, Vector{0, 0, 1}); Put(render, kRight, Vector{1, 0, 0});
+    Put(weapon, 8, gun.handle);
+    FollowGrip(camera);
+    CHECK(CurrentGrip(grip) && std::fabs(grip.rows[0][2][3] + 0.1f) < 0.001f && std::fabs(grip.rows[0][3][3] - 0.2f) < 0.001f && std::fabs(grip.rows[0][4][3] + 0.5f) < 0.001f);
+    CHECK(At<LONG>(owner, 8) == 0);
+    Put(state, kArmsShown, uint8_t(0));
+    g_known = 0;
+    FollowGrip(camera);
+    CHECK(!CurrentGrip(grip));  // third person
+    Put(state, kArmsShown, uint8_t(1));
+    Put(weapon, 8, uint64_t(0x1234));
+    auto follow = [&] { FollowGrip(camera); };
+    CHECK(!Guarded(follow));
+    g_pawnOf = pawnOf; g_renderCamera = renderCamera; g_heldWeapon = held;
+    SetGrip(false);
 }
 
 static void TestView(uint8_t* base, Fake& player) {
@@ -2078,6 +2222,7 @@ int main(int argc, char** argv) {
     TestCheats(base, player, enemy);
     TestTracers(base, player, enemy);
     TestView(base, player);
+    TestGrip();
     // The player's own body is only there while the game does not show the arms.
     uint8_t* state = New(0x1000);
     Put(player.pawn, kPawnState, state);
@@ -2106,6 +2251,7 @@ int main(int argc, char** argv) {
     TestAim(base, player, enemy);
     TestSpin(base, player);
     TestThrows(base, player);
+    TestDamage(base, player, enemy);
     TestClassics(base, player, enemy);
     TestMoves(base, player, enemy.pawn);
     printf(g_bad ? "%d FAILED\n" : "all ok\n", g_bad);

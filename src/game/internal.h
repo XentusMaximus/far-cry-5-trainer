@@ -18,6 +18,7 @@ struct Entry { Person person; ULONGLONG time; float velocity[3], from[3]; double
 extern std::unordered_map<uint64_t, Entry> g_people;
 extern volatile LONG g_armsShown;
 extern Object* g_player;  // the handle, guarded by g_lock
+extern float g_playerPosition[3];  // guarded by g_lock too
 
 Object* Component(Object* entity, Object* wanted);
 double Seconds();

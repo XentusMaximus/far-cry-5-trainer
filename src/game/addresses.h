@@ -266,6 +266,19 @@ constexpr float kJumpWishTime = 0.1f;                 // what the game uses for 
 constexpr DWORD kLandingTime = 1000;                  // how long after a landing the wish is still told, in milliseconds
 constexpr Function kMotionOf = {0xf48950, {0xe9, 0x0b, 0xe7, 0x4c, 0x08, 0xcc, 0xcc, 0xcc}};
 constexpr int kMotionBody = 0x4E0, kInAirIndex = 87;
+// The buttons that are bound to the player's actions, for the keyboard, the mouse and controllers alike. The player's bindings
+// are found from a list of players. Each binding has a level, the buttons and the actions they are for, by the CRC-32 of the name.
+constexpr uint32_t kPlayers = 0x4fb3110;
+constexpr int kPlayersList = 8, kPlayersCount = 0x14, kPlayerInputs = 0x248;
+constexpr int kBindings = 0x1528, kBindingSize = 0x78, kBindingLevel = 4, kBindingButtons = 0x28, kBindingActions = 0x60, kBindingOn = 0x74;
+constexpr int kActionSize = 0x24;
+constexpr uint32_t kJumpAction = 0xa7b30616;
+constexpr Function kInputDevices = {0x2746a0, {0xe9, 0x9b, 0x1b, 0xb3, 0x05, 0xcc, 0xcc, 0xcc}};
+constexpr Function kButtonValue = {0x272b50, {0x40, 0x53, 0x55, 0x41, 0x57, 0x48, 0x83, 0xec}};
+// CFCXCountersService: how much a hit changes the health of whoever it hits, below 0 for damage. The game applies armor, weak
+// spots and what may not die after that.
+constexpr Method kDamage = {0x433d090, 0x148b4e0};
+constexpr int kDamageIndex = 24, kDamageFrom = 0x50;  // the handle of who did it
 // The numbered stats of a pawn: a list with the place of each one's values or -1, and a list of values. Those begin with
 // the list of where they come from, then two amounts, each for above and below 0, and the most that it can be.
 constexpr int kPawnStats = 0x48;

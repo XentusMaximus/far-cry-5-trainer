@@ -4,6 +4,7 @@
 #include "cheats/aim.h"
 #include "cheats/cheats.h"
 #include "cheats/classics.h"
+#include "cheats/damage.h"
 #include "cheats/moves.h"
 #include "cheats/projectiles.h"
 #include "cheats/spin.h"
@@ -640,7 +641,7 @@ static void CheatsStatus(const char* broken) {
 }
 
 static const char* ClassicsBroken() {
-    return entities::ClassicsWork() && entities::MovesWork() && entities::HitscanWorks() ? nullptr : "One of these did not find what it needs in the game and is left alone. FarCry5Trainer.log says which.";
+    return entities::ClassicsWork() && entities::MovesWork() && entities::HitscanWorks() && entities::OneHitWorks() ? nullptr : "One of these did not find what it needs in the game and is left alone. FarCry5Trainer.log says which.";
 }
 
 static void PlayerPage() {
@@ -655,12 +656,13 @@ static void PlayerPage() {
     changed |= ui::Switch("Super speed", &s.fast);
     if (s.fast) changed |= ui::Slider("Speed", &s.fastSpeed, 1.1f, 5, "%.1fx");
     changed |= ui::Switch("Auto bunnyhop", &s.hop);
-    ui::Hint("Hold Space to jump again on every landing.");
+    ui::Hint("Hold the jump button to jump again on every landing.");
     ui::EndCard();
     ui::BeginCard("ENEMIES");
+    changed |= ui::Switch("One hit kill", &s.oneHit);
     changed |= ui::Switch("Stealth mode", &s.stealth);
     changed |= ui::Switch("Jam enemies' weapons", &s.jam);
-    ui::Hint("With stealth mode nobody notices you.");
+    ui::Hint("One hit kill spares friendlies and what you sit in. With stealth mode nobody notices you.");
     ui::EndCard();
     if (s.Any()) CheatsStatus(entities::WeaponsWork() ? ClassicsBroken() : "The game's weapons are not built as expected, so those cheats are left alone.");
     ui::NextColumn();

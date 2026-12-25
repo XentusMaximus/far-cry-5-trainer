@@ -301,7 +301,7 @@ void Update(Object* self, float seconds, uint64_t phase, uint64_t unused) {
         UpdateMoves(self);
         NoteHands(self);
         Autoshoot(self);
-    } else if (g_wanted || g_aimOn || g_predictThrows || g_jam) {
+    } else if (g_wanted || g_aimOn || g_predictThrows || g_jam || g_oneHit) {
         AfterAi(self, kActor == kPerson ? kHuman : kActor == kBeast ? kAnimal : kVehicle);
     }
 }
@@ -391,7 +391,7 @@ State Status() { return State(g_state); }
 
 void Poll() {
     if (g_wanted && Status() == State::kRunning) HookHiddenTest();
-    bool cheats = g_god || g_ammo || g_noSpread || g_noRecoil || g_noHeat || g_throwables || g_fireSpeed != 100 || g_noBob || g_anyClassic || g_addTime || g_anyMove;
+    bool cheats = g_god || g_ammo || g_noSpread || g_noRecoil || g_noHeat || g_throwables || g_fireSpeed != 100 || g_noBob || g_anyClassic || g_addTime || g_anyMove || g_oneHit;
     if (cheats && Status() == State::kRunning) {
         static bool installed;
         if (!installed) InstallWeapons();
@@ -403,6 +403,11 @@ void Poll() {
         installed = true;
     }
     PollClassics();
+    if (g_oneHit && Status() == State::kRunning) {
+        static bool installed;
+        if (!installed) InstallDamage();
+        installed = true;
+    }
     if (g_anyMove && Status() == State::kRunning) {
         static bool installed;
         if (!installed) InstallMoves();
@@ -415,7 +420,7 @@ void Poll() {
         if (!installed) InstallTracers();
         installed = true;
     }
-    bool view = v.fov || v.hands || v.third || g_traceMine || AimRuns() || g_noBob || g_noHeat || g_fireSpeed != 100;
+    bool view = v.fov || v.hands || v.third || g_traceMine || g_gripOn || AimRuns() || g_noBob || g_noHeat || g_fireSpeed != 100;
     if (view && Status() == State::kRunning) {
         static bool installed;
         if (!installed) InstallView();
