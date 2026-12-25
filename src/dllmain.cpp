@@ -8,6 +8,7 @@
 #include "game/capture.h"
 #include "game/fade.h"
 #include "cheats/aim.h"
+#include "cheats/camo.h"
 #include "cheats/cheats.h"
 #include "cheats/moves.h"
 #include "game/entities.h"
@@ -582,6 +583,7 @@ DWORD WINAPI Main(LPVOID) {
     LogCrashes();
     shaders::Load(g_self);
     capture::Load(g_self);
+    camo::Load(g_self);
     visuals::Load(g_self);
     fade::Load(g_self);
     cheats::Load(g_self);

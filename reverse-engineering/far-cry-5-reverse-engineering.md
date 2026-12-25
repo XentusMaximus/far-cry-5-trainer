@@ -456,9 +456,24 @@ This is how the chams, the wireframe and the outline get the exact shape of a mo
 - **The gun's place** is the matrix of its `CGraphicComponent` (`+0x2A0`; rows are right, ahead, up and place). When bit 1 of `+0x111` is set, the place is the entity's plus the shift at `+0x2E0`. `0x1AC35D0` gives the held weapon. Texture coordinates are not needed.
 - **The hands have their own field of view.** Before a pixel is turned into a place on the gun, divide how far it is right and up by `tan(world / 2) / tan(hands / 2)`.
 - **The picture is older than the game's numbers.** The trainer keeps the last 8 cameras with the gun's place, and the shader takes the one whose camera matches the picture.
-- **Which gun belongs to which camera** is measured, because the gun may be placed before or after the camera of a frame. The pair in which the gun moves less while the player looks around is the right one. The log line `Grip: the gun belongs to the camera of ...` tells the answer, which has not been read from a real log yet.
+- **Which gun belongs to which camera** is measured, because the gun may be placed before or after the camera of a frame. The pair in which the gun moves less while the player looks around is the right one. The log line `Grip: the gun belongs to the camera of ...` tells the answer. In a log of the real game it was the camera of the same frame.
 - Limits: parts that move on the gun, such as the magazine, and hands that let go of it can still slide against the pattern.
 - It is painted on the finished picture, so the light of the world does not change it. The look and that it stays on the gun are confirmed in the real game.
+
+### A camo from Black Ops 3 (the Cherry Fizz mode)
+
+How the camo was found in the files of Call of Duty: Black Ops 3, so that others can be added the same way. Everything was read from the installed files, never from the running game. The trainer reads the images from there too, so none of them are in this project.
+
+- **Where a camo is.** `zone\core_frontend_patch.ff` lists the camos with their menu icons. The materials are in `core_common.ff`, but the later ones only after its update `core_common.fd` is applied. Cherry Fizz is `mc/mtl_t7_camo_summertime_cherry_fizz`.
+- **`.ff`**: a header of `0x248` bytes, then blocks with 4 numbers each (packed size, real size, block size, place) and zlib data.
+- **`.fd`**: two such headers (new and old), `0x28` bytes, then zlib data from `0x4B8`. Unpacked it is VCDIFF (RFC 3284 with a checksum of 4 bytes after each window), and it applies to the **unpacked** `.ff`.
+- **Pointers** in these files are `-1` when the data follows, or `0x5000000000000001` plus a place in memory for something that was already loaded.
+- **A material** has a list of images, 32 bytes each: pointer, hash of the slot, 1, 1, 0, 0, flags. The three glowing layers have the slots `14AC89C0`, `15AC89C0` and `16AC89C0` (bytes in the file), and **the last of them is the lowest layer**.
+- **The numbers** (tint, scale, scroll, turn, depth per layer, brightness 140) are in a block of `0x220` bytes in the material. The shaders keep their reflection names, so the list of names (`emissiveTint1`, `scaleUVs`, `scrollUVs`, ...) comes from a shader with a block of that size.
+- **An image** has up to 4 sizes with 40 bytes each: size and flags, width, height, a number of 8 bytes. That number is the key in the `.xpak` files.
+- **`.xpak`**: number of entries at `+0x30`, their place at `+0x38`, start of the data at `+0x20`. An entry is key, place and size. The data comes in groups: 128 bytes of head (how many pieces, a place, 30 pieces with 24 bits size and 8 bits kind), then the pieces. Kind 0 is plain, 3 is LZ4, `0xCF` only fills up. The images of Cherry Fizz are in `base_patch_tu23.xpak`, as BC3 and BC7.
+- **On the gun** there are no texture coordinates, so the images are laid onto it from the side, from above and from ahead, with 1 image size = 0.35 m. The lowest layer has a seam, so it is mirrored there.
+- The result was compared with the camo's own menu icon and matches it closely. It is confirmed in the real game.
 
 ## 12. Open questions and guesses
 

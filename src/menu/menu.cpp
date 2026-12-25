@@ -2,6 +2,7 @@
 #include "menu.h"
 #include "game/capture.h"
 #include "cheats/aim.h"
+#include "cheats/camo.h"
 #include "cheats/cheats.h"
 #include "cheats/classics.h"
 #include "cheats/damage.h"
@@ -278,7 +279,14 @@ static void ShowPreview(int group, bool walls = true) {
     g_previewWalls = walls;
 }
 
-static const char* const kModes[] = {"Textured", "Flat", "Metallic", "Prisma", "Wireframe", "Dark matter"};
+static const char* const kModes[] = {"Textured", "Flat", "Metallic", "Prisma", "Wireframe", "Dark matter", "Cherry Fizz"};
+// Cherry Fizz is the last one and only there with Black Ops 3.
+static int ModeCount() { return IM_ARRAYSIZE(kModes) - !camo::Available(); }
+static bool HasOwnColors(const visuals::Style& g) { return g.mode >= visuals::kDarkMatter; }
+static void OwnColorsHint(const visuals::Style& g) {
+    ui::Hint(g.mode == visuals::kDarkMatter ? "Moving violet and blue smoke. It has its own colors."
+                                                  : "The camo from Black Ops 3, read from the game on this PC. It has its own colors.");
+}
 
 // What only a wireframe has: something between its lines.
 static void FillRows(visuals::Style& g) {
@@ -318,10 +326,10 @@ static void LocalPage() {
     ui::BeginCards();
     ui::BeginCard("CHAMS");
     g_visualsDirty |= ui::Switch("Enabled", &g.chams);
-    g_visualsDirty |= ui::Choice("Mode", &g.mode, kModes, IM_ARRAYSIZE(kModes));
+    g_visualsDirty |= ui::Choice("Mode", &g.mode, kModes, ModeCount());
     if (body) g_visualsDirty |= ui::Switch("Show through walls", &g.throughWalls);
-    const bool own = g.mode == visuals::kDarkMatter;
-    if (own) ui::Hint("Moving violet and blue smoke. It has its own colors.");
+    const bool own = HasOwnColors(g);
+    if (own) OwnColorsHint(g);
     if (!own) g_visualsDirty |= ui::Color(body ? "In sight" : "Color", g.visible);
     if (body) {
         if (!own) g_visualsDirty |= ui::Color("Occluded", g.hidden);
@@ -360,10 +368,10 @@ static void ChamsPage() {
     ui::BeginCards();
     ui::BeginCard("CHAMS");
     g_visualsDirty |= ui::Switch("Enabled", &g.chams);
-    g_visualsDirty |= ui::Choice("Mode", &g.mode, kModes, IM_ARRAYSIZE(kModes));
+    g_visualsDirty |= ui::Choice("Mode", &g.mode, kModes, ModeCount());
     g_visualsDirty |= ui::Switch("Show through walls", &g.throughWalls);
-    if (g.mode == visuals::kDarkMatter) {
-        ui::Hint("Moving violet and blue smoke. It has its own colors, also behind walls.");
+    if (HasOwnColors(g)) {
+        OwnColorsHint(g);
     } else {
         g_visualsDirty |= ui::Color("In sight", g.visible);
         g_visualsDirty |= ui::Color("Occluded", g.hidden);

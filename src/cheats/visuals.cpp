@@ -1,5 +1,6 @@
 #include "visuals.h"
 #include "aim.h"
+#include "camo.h"
 #include "grip.h"
 #include "labels.h"
 #include "throws.h"
@@ -63,6 +64,8 @@ Texture2D<float4> ModelColor : register(t2);
 Texture2D<float4> ModelNormal : register(t3);
 Texture2D<float4> ModelDepth : register(t4);
 Texture2D<uint2> ModelKind : register(t5);  // y is 1 for weapons and 2 for vehicles
+Texture2D<float4> Camo[3] : register(t11);  // see camo.h
+SamplerState Repeat : register(s0);
 
 static const uint kRows = 23, kJoints = 20;
 static const uint kHuman = 0, kAnimal = 1, kVehicle = 2;
@@ -189,16 +192,67 @@ float3 DarkMatter(float3 p, float3 dir, float size, float facing, float detail) 
     color *= (0.5 + 0.5 * facing) * lerp(1, detail, 0.35);
     return color + float3(0.34, 0.12, 0.62) * pow(1 - facing, 3) * 0.6;
 }
-bool IsDarkMatter(uint group) { return Mode[group].x > 4.5; }
-// It is as dark as it should be only when nothing shines through.
-float Opacity(uint group, float a) { return IsDarkMatter(group) ? 1 : a; }
 
-// detail is how bright the model's own texture is, around 1. For p and inward see DarkMatter.
-float3 Paint(uint group, float3 color, float3 n, float3 dir, float detail, float3 p, float3 inward) {
+// How large a pixel is on the model, in meters. Set before Paint.
+static float PixelSize = 0;
+
+// One of the three glowing images of the camo. at: the place on the surface, 1 is the size of the image. slant: how far
+// one gets sideways on the way into the surface, for images that lie deeper. The numbers are those of the game's material.
+float4 Glowing(uint image, float2 at, float2 slant, float pixel) {
+    static const float2 kScale[3] = {float2(1.7, 2.4), float2(0.8, 1.2), float2(1.6, 0.6)};
+    static const float2 kScroll[3] = {float2(0, 0.02), float2(0, 0.1), float2(0.2, 0)};
+    static const float3 kTint[3] = {float3(0.02261, 0.00231, 0.03689), float3(0.11954, 0.0741, 0.01588), float3(0.02109, 0.03474, 0.08866)};
+    static const float3 kDepthTurn[3] = {float3(0.2, 1, 0), float3(0.1, 1, 0), float3(0.15, 0.90704, 0.42104)};  // depth, cos and sin
+    float3 turn = kDepthTurn[image];
+    float2 uv = (at + slant * turn.x + float2(image == 1 ? -0.9 : 0, 0)) * kScale[image];
+    uv = float2(turn.y * uv.x + turn.z * uv.y, turn.y * uv.y - turn.z * uv.x) + kScroll[image] * kScale[image] * More.y + 0.5;
+    float width = image == 0 ? 256 : 1024, level = log2(max(pixel * width * max(kScale[image].x, kScale[image].y), 1));
+    if (image == 0) {  // mirrored, because this one has a seam at the top. The very edge is left out for the same reason
+        float edge = min(0.5 * exp2(ceil(level)) / width, 0.25);
+        uv.y = lerp(edge, 1 - edge, abs(frac(uv.y * 0.5) * 2 - 1));
+    }
+    float4 c = image == 0 ? Camo[0].SampleLevel(Repeat, uv, level) : image == 1 ? Camo[1].SampleLevel(Repeat, uv, level) : Camo[2].SampleLevel(Repeat, uv, level);
+    return float4(c.rgb * kTint[image] * 140 * c.a, c.a);
+}
+
+// The camo Cherry Fizz: cherry red crystals, golden bubbles and streaks of a rainbow, one over the other. The images are laid onto
+// the model from the side, from above and from ahead. For p, y is up and z is ahead, and size is that of the images.
+float3 CherryFizz(float3 p, float3 dir, float3 n, float size, float facing, float detail) {
+    float3 weight = pow(abs(n), 6);
+    weight /= max(dot(weight, 1), 1e-5);
+    p /= size;
+    float3 color = 0;
+    [loop] for (uint side = 0; side < 3; side++) {
+        if (weight[side] < 0.02) continue;
+        float2 at = side == 0 ? float2(p.z, -p.y) : side == 1 ? float2(p.z, p.x) : float2(p.x, -p.y);
+        float2 slant = (side == 0 ? float2(dir.z, -dir.y) : side == 1 ? float2(dir.z, dir.x) : float2(dir.x, -dir.y)) / max(abs(dir[side]), 0.35);
+        float3 sum = 0;
+        [unroll] for (uint image = 0; image < 3; image++) {
+            float4 over = Glowing(image, at, slant, PixelSize / size);
+            sum = sum * (1 - over.a) + over.rgb;
+        }
+        color += sum * weight[side];
+    }
+    color *= (0.55 + 0.45 * facing) * lerp(1, detail, 0.4);
+    return pow(1 - exp(-0.9 * color), 1 / 2.2);
+}
+
+// These have their own colors, which are right only when nothing shines through.
+bool HasOwnColors(uint group) { return Mode[group].x > 4.5; }
+bool IsCherryFizz(uint group) { return Mode[group].x > 5.5; }
+float Opacity(uint group, float a) { return HasOwnColors(group) ? 1 : a; }
+
+// detail is how bright the model's own texture is, around 1. For p and inward see DarkMatter. across: n, but as p and inward.
+float3 Paint(uint group, float3 color, float3 n, float3 dir, float detail, float3 p, float3 inward, float3 across) {
     float facing = saturate(-dot(n, dir));
     int mode = int(Mode[group].x + 0.5);
     if (mode == 1) return color;
     if (mode == 5) return DarkMatter(p, inward, group == 4 ? 0.4 : group < 6 ? 0.16 : 0.06, facing, detail);
+    if (mode == 6) {
+        // The gun has y up and z ahead, the others have it the other way around.
+        if (group > 5) return CherryFizz(p, inward, across, 0.35, facing, detail);
+        return CherryFizz(p.xzy, inward.xzy, across.xzy, group == 4 ? 2.5 : 0.8, facing, detail);
+    }
     if (mode == 2) {  // a made-up studio with a bright sky, a dark horizon and two lamps
         float3 r = reflect(dir, n);
         float sky = lerp(0.12, 0.95, smoothstep(-0.05, 0.75, r.z)) + 0.35 * smoothstep(0.1, -0.7, r.z);
@@ -382,10 +436,11 @@ float4 ChamsPS(ChamsIn i) : SV_Target {
         }
         return Wired(group, seen ? Visible[group] : Hidden[group], covered);
     }
+    PixelSize = PixelAt(uv, dir, min(hit, scene) + start);
     float3 on = origin + dir * min(hit, scene) + CameraPosition.xyz - Joint(i.person, kJoints).xyz;
-    if (body || (ahead >= 0 && ahead < 0.3)) return float4(Paint(group, Visible[group].rgb, normal, dir, 1, on, dir), Opacity(group, Visible[group].a));
+    if (body || (ahead >= 0 && ahead < 0.3)) return float4(Paint(group, Visible[group].rgb, normal, dir, 1, on, dir, normal), Opacity(group, Visible[group].a));
     if (ahead < 0 || Use[group].w == 0) discard;
-    return float4(Paint(group, Hidden[group].rgb, normal, dir, 1, on, dir), Opacity(group, Hidden[group].a));
+    return float4(Paint(group, Hidden[group].rgb, normal, dir, 1, on, dir, normal), Opacity(group, Hidden[group].a));
 }
 
 // How far a point is outside of a person's simple body, or of an animal around its bones.
@@ -435,7 +490,7 @@ float LinesAt(int2 at, float depth, float width) {
 
 // Turns a place in front of the camera into one on the gun, so that a pattern stays on it while it moves. The picture
 // is a little older than what the trainer knows, so the frame with the same camera is taken.
-void HoldGun(inout float3 p, inout float3 way) {
+void HoldGun(inout float3 p, inout float3 way, inout float3 n) {
     float3 ahead;
     float unused, best = 1e9;
     Ray(0.5, ahead, unused);
@@ -451,9 +506,11 @@ void HoldGun(inout float3 p, inout float3 way) {
     float side = InView(ahead).z < 0 ? -1 : 1;  // some cameras count backwards
     p.z *= side;
     way.z *= side;
+    n.z *= side;
     float4 from = float4(p, 1);
     p = float3(dot(a, from), dot(b, from), dot(c, from));
     way = normalize(float3(dot(a.xyz, way), dot(b.xyz, way), dot(c.xyz, way)));
+    n = normalize(float3(dot(a.xyz, n), dot(b.xyz, n), dot(c.xyz, n)));
 }
 
 // Paints a pixel of the layer. unit is as in Ray, t the distance.
@@ -473,13 +530,15 @@ float4 PaintModel(float2 uv, int2 at, float3 dir, float unit, float t, uint grou
     n = dot(n, n) > 0.01 ? normalize(n) : -dir;
     float detail = 0.35 + 1.5 * sqrt(Brightness(at));
     float4 look = seen ? Visible[group] : Hidden[group];
-    float3 p = dir * t - zero, inward = dir;
+    float3 p = dir * t - zero, inward = dir, across = n;
     if (group > 5) {
         p = InView(p);
         inward = InView(dir);
-        HoldGun(p, inward);
+        across = InView(n);
+        HoldGun(p, inward, across);
     }
-    return float4(Paint(group, look.rgb, n, dir, detail, p, inward), Opacity(group, look.a) * (0.4 + 0.6 * edge));
+    PixelSize = PixelAt(uv, dir, t);
+    return float4(Paint(group, look.rgb, n, dir, detail, p, inward, across), Opacity(group, look.a) * (0.4 + 0.6 * edge));
 }
 
 // Whether a point is in the box of a vehicle, or close to it.
@@ -867,7 +926,10 @@ float4 PreviewPS(float4 pos : SV_Position) : SV_Target {
             color = lerp(color, Fill[group].a > 0 ? lerp(Fill[group].rgb, look.rgb, covered) : look.rgb, look.a * (Fill[group].a > 0 ? 1 : covered));
         } else {
             float3 on = CameraPosition.xyz + dir * t;
-            color = lerp(color, saturate(Paint(group, look.rgb, n, dir, detail, Local(on), Local(on + dir) - Local(on))), Opacity(group, look.a));
+            float3 p = Local(on), inward = Local(on + dir) - p, across = Local(on + n) - p;
+            if (hands && IsCherryFizz(group)) { p = p.xzy; inward = inward.xzy; across = across.xzy; }  // as on the real gun
+            PixelSize = pixel;
+            color = lerp(color, saturate(Paint(group, look.rgb, n, dir, detail, p, inward, across)), Opacity(group, look.a));
         }
     }
     uint around = hands ? (nearWhat >= 8 ? 7 : 6) : uint(Pose.x);
@@ -922,6 +984,8 @@ Stats g_stats;
 std::wstring g_file;
 
 ID3D11Device* g_device;
+ID3D11SamplerState* g_repeat;
+ID3D11ShaderResourceView* const* g_camo;  // null when nothing uses the camo, or when it is missing
 bool g_failed;
 ID3D11DeviceContext* g_deferred;
 ID3D11VertexShader *g_fullVS, *g_chamsVS, *g_modelVS, *g_lineVS, *g_boxVS;
@@ -1027,6 +1091,12 @@ bool Init(ID3D11Device* device) {
     D3D11_DEPTH_STENCIL_DESC depth = {};  // both tests off
     depth.DepthFunc = D3D11_COMPARISON_ALWAYS;
     depth.FrontFace = depth.BackFace = {D3D11_STENCIL_OP_KEEP, D3D11_STENCIL_OP_KEEP, D3D11_STENCIL_OP_KEEP, D3D11_COMPARISON_ALWAYS};
+    D3D11_SAMPLER_DESC repeat = {};
+    repeat.Filter = D3D11_FILTER_MIN_MAG_MIP_LINEAR;
+    repeat.AddressU = repeat.AddressV = repeat.AddressW = D3D11_TEXTURE_ADDRESS_WRAP;
+    repeat.ComparisonFunc = D3D11_COMPARISON_NEVER;
+    repeat.MaxLOD = D3D11_FLOAT32_MAX;
+    ok = ok && SUCCEEDED(device->CreateSamplerState(&repeat, &g_repeat));
     ok = ok && SUCCEEDED(device->CreateBlendState(&blend, &g_blend)) && SUCCEEDED(device->CreateRasterizerState(&raster, &g_raster)) &&
          SUCCEEDED(device->CreateDepthStencilState(&depth, &g_noDepth));
     Log(ok ? "Visuals: ready to draw" : "Visuals: could not set up drawing");
@@ -1296,6 +1366,8 @@ bool Begin(ID3D11RenderTargetView* target, ID3D11Buffer* camera, const std::vect
     c->PSSetConstantBuffers(0, 2, constants);
     c->VSSetShaderResources(0, 1, &g_peopleView);
     c->PSSetShaderResources(0, 1, &g_peopleView);
+    if (g_camo) c->PSSetShaderResources(11, camo::kImages, g_camo);
+    c->PSSetSamplers(0, 1, &g_repeat);
     return true;
 }
 // After Begin, whose viewport and target it uses.
@@ -1664,7 +1736,7 @@ void Load(HMODULE self) {
     while (fgets(line, sizeof(line), f)) {
         int count = sscanf(line, "%31s %f %f %f %f %f %f", key, &v[0], &v[1], &v[2], &v[3], &v[4], &v[5]) - 1;
         auto is = [&](const char* name, int values) { return count == values && !strcmp(key, name); };
-        auto mode = [](float value) { return std::min(std::max(int(value), 0), int(kDarkMatter)); };
+        auto mode = [](float value) { return std::min(std::max(int(value), 0), int(camo::Available() ? kCherryFizz : kDarkMatter)); };
         if (is("model", 1)) s.model = v[0] != 0;
         else if (is("distance", 1)) s.distance = v[0];
         else if (is("tracers", 6)) {
@@ -1963,7 +2035,7 @@ void Frame(IDXGISwapChain* chain, ID3D11Device* device, ID3D11DeviceContext* con
     const Tracers& tracers = settings.tracers;
     InterlockedExchange(&g_active, active);
     entities::SetWanted(usable && settings.Any());
-    auto holds = [](const Style& s) { return s.Model() && s.mode == kDarkMatter; };
+    auto holds = [](const Style& s) { return s.Model() && s.mode >= kDarkMatter; };
     entities::SetGrip(active && settings.model && (holds(settings.groups[kArms]) || holds(settings.groups[kWeapon])));
     entities::SetTracers(usable && tracers.mine, usable && tracers.others, tracers.show + tracers.fade);
     entities::SetThrows(usable && settings.throws.predict, usable && settings.throws.mine, usable && settings.throws.others, tracers.show + tracers.fade);
@@ -1979,6 +2051,9 @@ void Frame(IDXGISwapChain* chain, ID3D11Device* device, ID3D11DeviceContext* con
     LONG frame = InterlockedIncrement(&g_frame);
     if (g_failed || !(active || g_sample.wanted)) return;
     if (!g_device && !Init(device)) { g_failed = true; return; }
+    g_camo = nullptr;
+    for (Style& s : settings.groups)
+        if (s.chams && s.mode == kCherryFizz && !(g_camo = camo::Images(device))) s.mode = kDarkMatter;
     if (g_sample.wanted) DrawSample(device, context);
     g_sample.wanted = false;
     if (!active) return;
@@ -2046,7 +2121,9 @@ void Reset() {
     Drop(g_people); Drop(g_look); Drop(g_peopleView); Drop(g_trailVS); Drop(g_trailPS); Drop(g_trails); Drop(g_trailsView);
     Drop(g_quadVS); Drop(g_quadPS); Drop(g_quads); Drop(g_quadsView);
     for (Letters& l : g_letters) { Drop(l.view); l = {}; }
-    Drop(g_blend); Drop(g_raster); Drop(g_noDepth);
+    g_camo = nullptr;
+    camo::Reset();
+    Drop(g_repeat); Drop(g_blend); Drop(g_raster); Drop(g_noDepth);
     Drop(g_deferred); Drop(g_device);
     g_failed = false;
 }
