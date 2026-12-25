@@ -16,6 +16,7 @@
 #include "backends/imgui_impl_win32.h"
 #include "imgui.h"
 #include "imgui_internal.h"
+#include "menu/configs.h"
 #include "menu/crosshair.h"
 #include "menu/hitmarker.h"
 #include "menu/input.h"
@@ -608,6 +609,7 @@ DWORD WINAPI Main(LPVOID) {
     hitmarker::Load(g_self);
     fade::Load(g_self);
     cheats::Load(g_self);
+    configs::Load(g_self);
     if (!Install()) return 0;
     if (!input::Start()) Log("The input thread did not start");
     for (;;) {

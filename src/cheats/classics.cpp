@@ -11,13 +11,13 @@ namespace entities {
 uint32_t CountAt(Object* object, int list) { return At<uint32_t>(object, list + 4) & 0x7fffffff; }  // of a list in the middle of something
 
 volatile LONG g_stamina, g_oxygen, g_buffs, g_stealth, g_jam, g_line, g_money, g_perks, g_components, g_potions, g_crafting, g_shop;
-volatile LONG g_speed = 100, g_time = 100;  // in percent
+volatile LONG g_speed = 100, g_time = 100, g_jump = 100;  // in percent
 volatile LONG g_addTime;                    // seconds that countdowns still have to get
 volatile LONG g_anyClassic;
 
 // The parts work without each other, and each is left alone after it failed once.
-enum Part { kBody, kBag, kStealthPart, kTimePart, kPerkPart, kShopPart, kTimerPart, kLinePart, kJamPart, kParts };
-const char* const kPartNames[kParts] = {"stamina, oxygen and speed", "money and homeopathics", "stealth", "slow motion", "perk points", "the shop",
+enum Part { kJumpPart, kBody, kBag, kStealthPart, kTimePart, kPerkPart, kShopPart, kTimerPart, kLinePart, kJamPart, kParts };
+const char* const kPartNames[kParts] = {"jump height", "stamina, oxygen and speed", "money and homeopathics", "stealth", "slow motion", "perk points", "the shop",
                                         "countdowns", "the fishing line", "jammed weapons"};
 volatile LONG g_partFailed[kParts];
 
@@ -80,6 +80,25 @@ void UpdateSpeed(Object* counters) {
         for (int at : kSpeeds) Times(state + at, float(g_speed) / 100);
         static volatile LONG logged;
         if (!InterlockedExchange(&logged, 1)) Log("Classics: speed, walking now x%.2f, sprinting %.1f m/s", At<float>(state, kSpeeds[0]), At<float>(state, kSpeeds[1]));
+    });
+}
+
+// Always worked out from the usual height, so it does not grow from update to update. Switched off, the game's own is back.
+void UpdateJump(Object* pawn) {
+    static bool changed;  // only the game's thread for the player comes here
+    LONG percent = g_jump;
+    if (percent == 100 && !changed) return;
+    Try(kJumpPart, [&] {
+        Object* state = At<Object*>(pawn, kPawnState);
+        if (!state) return;
+        float usual = At<float>(state, kJumpUsual), asked = At<float>(pawn, kJumpAsked);
+        if (asked > 0) usual = asked;
+        if (!(usual > 0 && usual < 100)) return;
+        float height = usual * float(percent) / 100;
+        memcpy(state + kJumpNow, &height, sizeof(height));
+        changed = percent != 100;
+        static volatile LONG logged;
+        if (changed && !InterlockedExchange(&logged, 1)) Log("Classics: jump height, usually %.2f m, now %.2f m", usual, height);
     });
 }
 
@@ -417,6 +436,7 @@ void UpdateClassics(Object* pawn) {
         entity = handle ? At<Object*>(handle, 0x10) : nullptr;
     };
     if (!Guarded(look) || !entity) return;
+    UpdateJump(pawn);
     UpdateBody(entity);
     UpdateStealth();
     UpdateTime(false);
@@ -463,7 +483,8 @@ void SetClassics(const Classics& c) {
     auto percent = [](float v, float low, float high) { return LONG(std::min(std::max(v, low), high) * 100 + 0.5f); };
     InterlockedExchange(&g_speed, percent(c.speed, 1, 10));
     InterlockedExchange(&g_time, percent(c.time, 0.05f, 1));
-    InterlockedExchange(&g_anyClassic, any || g_speed != 100 || g_time != 100);
+    InterlockedExchange(&g_jump, percent(c.jump, 1, 20));
+    InterlockedExchange(&g_anyClassic, any || g_speed != 100 || g_time != 100 || g_jump != 100);
 }
 
 void AddTime(int seconds) { InterlockedExchangeAdd(&g_addTime, seconds); }

@@ -25,12 +25,12 @@ static const struct { const char* key; bool Settings::*value; } kKeys[] = {
     {"nooverheat", &Settings::noHeat}, {"throwables", &Settings::throwables}, {"rapidfire", &Settings::rapid}, {"nobob", &Settings::noBob},
     {"stamina", &Settings::stamina}, {"oxygen", &Settings::oxygen}, {"buffs", &Settings::buffs}, {"stealth", &Settings::stealth}, {"jam", &Settings::jam}, {"fishingline", &Settings::line},
     {"money", &Settings::money}, {"perks", &Settings::perks}, {"components", &Settings::components}, {"homeopathics", &Settings::potions}, {"crafting", &Settings::crafting}, {"shop", &Settings::shop},
-    {"speed", &Settings::fast}, {"bunnyhop", &Settings::hop}, {"sprintfire", &Settings::sprintFire}, {"hitscan", &Settings::hitscan}, {"onehit", &Settings::oneHit}, {"slowmotion", &Settings::slow},
+    {"speed", &Settings::fast}, {"jump", &Settings::jump}, {"noragdoll", &Settings::noRagdoll}, {"bunnyhop", &Settings::hop}, {"sprintfire", &Settings::sprintFire}, {"hitscan", &Settings::hitscan}, {"onehit", &Settings::oneHit}, {"slowmotion", &Settings::slow},
     {"fov", &Settings::fov}, {"viewmodel", &Settings::hands}, {"third", &Settings::third},
     {"aim.magic", &Settings::aimMagic}, {"aim.visible", &Settings::aimVisible}, {"aim.enemies", &Settings::aimEnemies}, {"aim.friendlies", &Settings::aimFriendlies}, {"aim.animals", &Settings::aimAnimals}, {"aim.shoot", &Settings::aimShoot},
     {"pitch.middle", &Settings::pitchMiddle}, {"watermark", &Settings::watermark}};
 static const struct { const char* key; float Settings::*value; } kNumbers[] = {
-    {"rapidfire.speed", &Settings::rapidSpeed}, {"speed.times", &Settings::fastSpeed}, {"slowmotion.times", &Settings::slowSpeed},
+    {"rapidfire.speed", &Settings::rapidSpeed}, {"speed.times", &Settings::fastSpeed}, {"jump.times", &Settings::jumpTimes}, {"slowmotion.times", &Settings::slowSpeed},
     {"fov.degrees", &Settings::degrees}, {"viewmodel.degrees", &Settings::handsDegrees},
     {"viewmodel.right", &Settings::right}, {"viewmodel.forward", &Settings::forward}, {"viewmodel.up", &Settings::up},
     {"third.back", &Settings::thirdBack}, {"third.right", &Settings::thirdRight}, {"third.up", &Settings::thirdUp}, {"third.key", &Settings::thirdKey}, {"menu.key", &Settings::menuKey}, {"crosshair.key", &Settings::crosshairKey},
@@ -78,9 +78,9 @@ void Apply() {
     const Settings& s = settings;
     entities::Classics classics;
     if (!g_suspended) classics = {s.stamina, s.oxygen, s.buffs, s.stealth, s.jam, s.line, s.money, s.perks, s.components, s.potions, s.crafting, s.shop,
-                                  s.fast ? s.fastSpeed : 1, s.slow ? s.slowSpeed : 1};
+                                  s.fast ? s.fastSpeed : 1, s.slow ? s.slowSpeed : 1, s.jump ? s.jumpTimes : 1};
     entities::SetClassics(classics);
-    entities::SetMoves(!g_suspended && s.hop, !g_suspended && s.sprintFire);
+    entities::SetMoves(!g_suspended && s.hop, !g_suspended && s.sprintFire, !g_suspended && s.noRagdoll);
     entities::SetOneHit(!g_suspended && s.oneHit);
     entities::SetHitscan(!g_suspended && s.hitscan);
     entities::View v;

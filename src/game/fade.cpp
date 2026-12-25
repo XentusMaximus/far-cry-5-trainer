@@ -15,20 +15,27 @@ struct Entry {
     Fade fade;
     float shown[3] = {};
 };
-std::unordered_map<const float*, Entry> g_colors;  // only grows before the hooks are there
+std::unordered_map<float*, Entry> g_colors;  // only grows before the hooks are there
 std::wstring g_file;
 
 }  // namespace
 
-void Add(const char* key, const float* rgb) { g_colors[rgb].key = key; }
+void Add(const char* key, float* rgb) { g_colors[rgb].key = key; }
+
+std::vector<Color> All() {
+    std::vector<Color> all;
+    for (auto& c : g_colors) all.push_back({c.second.key, c.first, &c.second.fade});
+    std::sort(all.begin(), all.end(), [](const Color& a, const Color& b) { return a.key < b.key; });
+    return all;
+}
 
 Fade* Of(const float* rgb) {
-    auto it = g_colors.find(rgb);
+    auto it = g_colors.find(const_cast<float*>(rgb));
     return it == g_colors.end() ? nullptr : &it->second.fade;
 }
 
 const float* Now(const float* rgb) {
-    auto it = g_colors.find(rgb);
+    auto it = g_colors.find(const_cast<float*>(rgb));
     if (it == g_colors.end() || !it->second.fade.on) return rgb;
     Entry& e = it->second;
     // One clock for all, so colors with the same speed always match.

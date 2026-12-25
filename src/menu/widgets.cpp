@@ -96,6 +96,11 @@ void DrawIcon(ImDrawList* d, Icon icon, ImVec2 c, ImU32 color) {
             d->AddLine(c + way * (3 * u), c + way * (8 * u), color, line);
         }
         break;
+    case kFile:  // a sheet with a folded corner
+        for (ImVec2 p : {ImVec2(-5, -7), ImVec2(1, -7), ImVec2(5, -3), ImVec2(5, 7), ImVec2(-5, 7)}) d->PathLineTo(c + p * u);
+        d->PathStroke(color, ImDrawFlags_Closed, line);
+        for (float y : {0.5f, 3.5f}) d->AddLine(c + ImVec2(-2.2f * u, y * u), c + ImVec2(2.2f * u, y * u), color, line);
+        break;
     case kPerson:
         d->AddCircle(c - ImVec2(0, 3.5f * u), 3 * u, color, 0, line);
         d->PathArcTo(c + ImVec2(0, 7 * u), 6 * u, -IM_PI, 0);
@@ -277,7 +282,7 @@ void Heading(const char* text) {
 }
 
 bool NavItem(const char* name, Icon icon, bool selected) {
-    ImVec2 at = ImGui::GetCursorScreenPos(), size(ImGui::GetContentRegionAvail().x, Px(34));
+    ImVec2 at = ImGui::GetCursorScreenPos(), size(ImGui::GetContentRegionAvail().x, Px(30));
     bool clicked = ImGui::InvisibleButton(name, size, kOpensOnDrag);
     float on = Ease(ImGui::GetItemID(), selected ? 1.0f : ImGui::IsItemHovered() ? 0.4f : 0.0f);
     ImDrawList* d = ImGui::GetWindowDrawList();

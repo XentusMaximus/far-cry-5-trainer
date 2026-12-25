@@ -239,6 +239,9 @@ constexpr uint32_t kTexts = 0x4fafd08;  // a pointer that kTranslate reads
 constexpr Function kPlayerCountersClass = {0xfd44c0, {0xe9, 0xbb, 0xc4, 0x74, 0x08, 0xcc, 0xcc, 0xcc}};
 constexpr Method kSpeed[] = {{0x42e0490, 0x11a3190}, {0x42e3828, 0x11a3370}};
 constexpr int kSpeedIndex = 141, kSpeeds[] = {0x94, 0xDB0, 0xDB4};
+// How high the player jumps, in meters. The state holds the usual height and the one that counts, the pawn the one that
+// a script asked for, or 0. 0x1ba05fd and 0x1be13a0 write the one that counts, 0x1bac7e0 reads it.
+constexpr int kJumpUsual = 0x80, kJumpNow = 0x7A8, kJumpAsked = 0x2B50;
 constexpr int kStamina = 0x428, kOxygen = 0x468, kOxygenMask = 0x470;  // pointers to values with:
 constexpr int kAttributeValue = 0x18, kAttributeMost = 0x1C;
 // In the rules beside god mode: other than 0 when the senses of the AI pass over the player. Read by 0x181d020.
@@ -284,10 +287,30 @@ constexpr Function kCanJump = {0x1b96de0, {0xe9, 0xdb, 0xd3, 0x9b, 0x0a, 0xcc, 0
 constexpr Function kWish = {0xeecc90, {0xe9, 0x4b, 0x12, 0x20, 0x08, 0xcc, 0xcc, 0xcc}};
 constexpr Function kInputOf = {0x1bac780, {0xe9, 0x2b, 0x41, 0x9e, 0x0a, 0xcc, 0xcc, 0xcc}};
 constexpr int kInputPawn = 0x240, kWishToJump = 0x35;
-constexpr int kWishToShoot = 7;
+constexpr int kWishToShoot = 7, kWishToStun = 0x18;
+constexpr Function kWants = {0xf01e70, {0xe9, 0x8b, 0xb5, 0x22, 0x08, 0xcc, 0xcc, 0xcc}};  // whether a pawn has a wish
 constexpr float kShootWishTime = 0.06f;               // told again in each frame, so this is how long it goes on after that
 constexpr float kJumpWishTime = 0.1f;                 // what the game uses for the key
 constexpr DWORD kLandingTime = 1000;                  // how long after a landing the wish is still told, in milliseconds
+// Being knocked down, the player's CStateStun. Explosions, hits, a used up stun health and crashes all tell wish 0x18. The
+// game keeps a list with one entry for each state, and asks the function at +0x48 of it whether the pawn has to go there.
+constexpr uint32_t kStateEntries = 0x508dc70, kStunEntry = 0x44c4818;  // the list, and the table of the entry for CStateStun
+constexpr int kStateMustEnter = 0x48;
+constexpr Function kMustStun = {0x2095f80, {0x48, 0x89, 0x5c, 0x24, 0x08, 0x57, 0x48, 0x83}};
+// CStateInAir. When the fall ends, it is told how hard that was: 0 as after a jump, 1 to 3 with an animation, 4 and 5 are deadly.
+// Everything that a hard landing does follows from that number: the animation, the weapon that goes down, the held view.
+constexpr Method kLanded = {0x449d718, 0x2028cf0};
+constexpr int kLandedHow = 0x10, kLandedBases = 0x10, kLandedPawn = 0x18;  // the number, in what it is told; then in the state
+constexpr int kHardLanding = 1, kDeadlyLanding = 4;
+constexpr Function kFallHurts = {0x1bdef70, {0x48, 0x8b, 0x89, 0x68, 0x2a, 0x00, 0x00, 0xe9}};  // pawn, deadly, how much
+constexpr Function kFallLimits = {0x1ba7290, {0xe9, 0x5b, 0xfc, 0x9d, 0x0a, 0xcc, 0xcc, 0xcc}};
+constexpr Function kWithPerks = {0x1426100, {0xe9, 0x2b, 0x02, 0x39, 0x09, 0xcc, 0xcc, 0xcc}};   // changes a value by a stat
+constexpr int kFallDamage = 0x14, kFallDamageStat = 0x46, kPawnPerks = 0x18;  // three amounts, for 1 to 3
+constexpr uint32_t kDecidesDamage = 0x4cc8fac;                                // off for a guest in co-op
+// The same state while a long fall lasts: what may be done meanwhile, and which states may stay. It takes the weapon away.
+constexpr Method kFallAllows = {0x449d720, 0x2020ac0}, kFallKeeps = {0x449d720, 0x2035594};
+constexpr int kKeepsIndex = 2, kFallBases = -0x80, kFallPawn = -0x78;
+constexpr int kStopsInFall[] = {1, 9, 0x22}, kHolsterInFall = 0x4F, kWeaponInHand = 0x15;
 constexpr Function kMotionOf = {0xf48950, {0xe9, 0x0b, 0xe7, 0x4c, 0x08, 0xcc, 0xcc, 0xcc}};
 constexpr int kMotionBody = 0x4E0, kInAirIndex = 87;
 // The buttons that are bound to the player's actions, for the keyboard, the mouse and controllers alike. The player's bindings

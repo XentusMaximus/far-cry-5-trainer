@@ -1,10 +1,10 @@
-// Bunnyhop, and firing while sprinting.
+// Bunnyhop, firing while sprinting, and not being knocked down.
 #include "internal.h"
 
 namespace entities {
 
-volatile LONG g_hop, g_sprintFire, g_jumpsAllowed, g_spaceHeld;
-volatile LONG g_hopFailed, g_sprintFireFailed, g_movesReady, g_anyMove;
+volatile LONG g_hop, g_sprintFire, g_noRagdoll, g_jumpsAllowed, g_spaceHeld;
+volatile LONG g_hopFailed, g_sprintFireFailed, g_ragdollFailed, g_movesReady, g_anyMove;
 
 using CanJumpFn = bool (*)(Object* input);
 using PartOfPawnFn = Object* (*)(Object* pawn);
@@ -217,13 +217,143 @@ void FollowTrigger(Object* pawn) {
     if (!Guarded(look)) s_told = 8;
 }
 
-// ---------------------------------------------------------------- both
+// ---------------------------------------------------------------- not being knocked down
+
+using MustEnterFn = bool (*)(Object* pawn, Object* how);
+using WantsFn = bool (*)(Object* pawn, int wish);
+MustEnterFn g_mustStun;
+WantsFn g_wants;
+
+// The wish to go down ends by itself, so nothing else is needed. The damage and the push stay as they are.
+bool MustStun(Object* pawn, Object* how) {
+    if (g_noRagdoll) {
+        bool players = false;
+        auto look = [&] { players = IsPlayersHandle(At<Object*>(pawn, 8)); };
+        if (Guarded(look) && players) {
+            static volatile LONG logged;
+            if (g_wants && g_wants(pawn, kWishToStun) && InterlockedIncrement(&logged) <= 3) Log("Moves: the player stays standing");
+            return false;
+        }
+    }
+    return g_mustStun(pawn, how);
+}
+
+// The entry is made while the game starts, so it is looked for once a player is there. It stays changed, like the tables.
+void KeepStanding() {
+    static bool s_done;
+    if (s_done || !g_noRagdoll || g_ragdollFailed) return;
+    MustEnterFn original = nullptr;
+    auto change = [&] {
+        Object* entries = At<Object*>(g_game.base, kStateEntries);
+        uint32_t count = At<uint32_t>(g_game.base, kStateEntries + kListCount) & 0x7fffffff;
+        for (uint32_t i = 0; entries && i < count && i < 512; i++) {
+            Object* entry = At<Object*>(entries, i * 8);
+            if (!entry || At<Object*>(entry, 0) != g_game.base + kStunEntry) continue;
+            if (At<MustEnterFn>(entry, kStateMustEnter) != original) return;
+            g_mustStun = original;
+            InterlockedExchangePointer(reinterpret_cast<void**>(entry + kStateMustEnter), reinterpret_cast<void*>(&MustStun));
+            s_done = true;
+            return;
+        }
+    };
+    if (!Resolve(kWants, g_wants)) g_wants = nullptr;  // only for the log
+    if (Resolve(kMustStun, original) && Guarded(change) && s_done) { Log("Moves: ragdoll is off"); return; }
+    InterlockedExchange(&g_ragdollFailed, 1);
+    Log("Moves: what knocks the player down was not found, so that is left alone until the next start");
+}
+
+// ---------------------------------------------------------------- landing without a stagger
+
+using LandedFn = void (*)(Object* state, Object* how);
+LandedFn g_landed;
+AllowsFn g_fallAllows, g_fallKeeps;
+void (*g_fallHurts)(Object* pawn, bool deadly, float amount);
+Object* (*g_fallLimits)(Object* pawn);
+float (*g_withPerks)(Object* perks, int stat, float value, bool always);
+
+bool GodModeIsOn() {
+    Object* game = At<Object*>(g_game.base, kGamePointer);
+    Object* world = game ? At<Object*>(game, kWorldInGame) : nullptr;
+    Object* rules = world ? At<Object*>(world, kRulesInWorld) : nullptr;
+    return rules && At<uint32_t>(rules, kGodMode) >= 1;
+}
+
+// A hard landing is told on as a soft one. The fall still hurts as much as before, and a deadly one stays deadly.
+void Landed(Object* state, Object* how) {
+    int hard = 0;
+    float hurts = 0;
+    Object* pawn = nullptr;
+    auto soften = [&] {
+        if (!g_noRagdoll || g_ragdollFailed) return;
+        int told = At<int>(how, kLandedHow);
+        if (told < kHardLanding || told > kDeadlyLanding + 1) return;
+        pawn = At<Object*>(state + At<int>(At<Object*>(state, kLandedBases), 4), kLandedPawn);
+        if (!pawn || !IsPlayersHandle(At<Object*>(pawn, 8))) return;
+        bool god = GodModeIsOn();
+        if (told >= kDeadlyLanding && !god) return;
+        if (!god && At<uint8_t>(g_game.base, kDecidesDamage)) {
+            Object* limits = g_fallLimits(pawn);
+            if (limits) hurts = g_withPerks(pawn + kPawnPerks, kFallDamageStat, At<float>(limits, kFallDamage + (told - kHardLanding) * 4), true);
+        }
+        const int soft = 0;
+        memcpy(how + kLandedHow, &soft, 4);
+        hard = told;
+    };
+    if (!Guarded(soften) && !InterlockedExchange(&g_ragdollFailed, 1))
+        Log("Moves: landing is not built as expected, so that is left alone until the next start");
+    g_landed(state, how);
+    if (!hard) return;
+    auto finish = [&] {
+        memcpy(how + kLandedHow, &hard, 4);
+        if (hurts > 0) g_fallHurts(pawn, false, hurts);
+    };
+    bool done = Guarded(finish);
+    static volatile LONG logged;
+    if (InterlockedIncrement(&logged) <= 3) Log("Moves: a landing of strength %d without a stagger, damage %.0f%s", hard, hurts, done ? "" : " (failed)");
+}
+
+bool PlayerFalls(Object* state) {
+    if (!g_noRagdoll || g_ragdollFailed) return false;
+    bool players = false;
+    auto look = [&] {
+        Object* start = state - At<int>(state, -4);
+        Object* pawn = At<Object*>(start + At<int>(At<Object*>(start, kFallBases), 4), kFallPawn);
+        players = pawn && IsPlayersHandle(At<Object*>(pawn, 8));
+    };
+    if (!Guarded(look) && !InterlockedExchange(&g_ragdollFailed, 1))
+        Log("Moves: falling is not built as expected, so that is left alone until the next start");
+    return players;
+}
+
+int FallAllows(Object* state, int action) {
+    int answer = g_fallAllows(state, action);
+    if (action == kHolsterInFall) return answer == kYes && PlayerFalls(state) ? int(kNoOpinion) : answer;
+    for (int stopped : kStopsInFall) if (action == stopped && answer == kNo && PlayerFalls(state)) return kYes;
+    return answer;
+}
+
+int FallKeeps(Object* state, int kind) {
+    int answer = g_fallKeeps(state, kind);
+    return kind == kWeaponInHand && answer == kNo && PlayerFalls(state) ? int(kYes) : answer;
+}
+
+void InstallLanding() {
+    if (Resolve(kFallHurts, g_fallHurts) && Resolve(kFallLimits, g_fallLimits) && Resolve(kWithPerks, g_withPerks) &&
+        Is(kLanded, 0) && Is(kFallAllows, kAllowsIndex) && Is(kFallKeeps, kKeepsIndex) &&
+        Swap(kLanded, 0, &Landed, g_landed) && Swap(kFallAllows, kAllowsIndex, &FallAllows, g_fallAllows) &&
+        Swap(kFallKeeps, kKeepsIndex, &FallKeeps, g_fallKeeps)) return;
+    InterlockedExchange(&g_ragdollFailed, 1);
+    Log("Moves: what happens after a fall was not found");
+}
+
+// ---------------------------------------------------------------- all of them
 
 void UpdateMoves(Object* pawn) {
     if (!g_movesReady) return;
     UpdateHop(pawn);
     UpdateSprintFire(pawn);
     FollowTrigger(pawn);
+    KeepStanding();
 }
 
 void InstallMoves() {
@@ -247,13 +377,15 @@ void InstallMoves() {
         InterlockedExchange(&g_sprintFireFailed, 1);
         Log("Moves: what ends the sprint was not found");
     }
+    InstallLanding();
     InterlockedExchange(&g_movesReady, 1);
 }
 
-void SetMoves(bool hop, bool fireInSprint) {
+void SetMoves(bool hop, bool fireInSprint, bool noRagdoll) {
     InterlockedExchange(&g_hop, hop);
     InterlockedExchange(&g_sprintFire, fireInSprint);
-    InterlockedExchange(&g_anyMove, hop || fireInSprint);
+    InterlockedExchange(&g_noRagdoll, noRagdoll);
+    InterlockedExchange(&g_anyMove, hop || fireInSprint || noRagdoll);
 }
 
 void AllowJumps(bool allowed, bool space) {
@@ -261,6 +393,6 @@ void AllowJumps(bool allowed, bool space) {
     InterlockedExchange(&g_spaceHeld, space);
 }
 
-bool MovesWork() { return !g_hopFailed && !g_sprintFireFailed; }
+bool MovesWork() { return !g_hopFailed && !g_sprintFireFailed && !g_ragdollFailed; }
 
 }  // namespace entities

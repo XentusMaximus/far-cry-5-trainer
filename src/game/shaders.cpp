@@ -2,6 +2,7 @@
 #include "fade.h"
 #include "log.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -34,7 +35,7 @@ struct Entry {
     uint32_t lights = 0;         // the Light values it uses, as bits
     std::string gameName;
     SunPart sun = SunPart::kNone;
-    int group = kNone;
+    int group = kNone, byName = kNone;  // where it belongs now, and without a choice of the person
     volatile LONG lastFrame = -1000;
     ID3D11DeviceChild* copy = nullptr;
     int copyLook = kNoCopy;      // which group (or pink, or the disc of the sun) the copy's output follows, or kNone for only its lights
@@ -68,6 +69,12 @@ uint64_t Hash(const uint8_t* p, size_t n) {
     return h;
 }
 
+// Into the group that was chosen for it, or else the one that follows from its name.
+void Sort(Entry* e) {
+    auto saved = g_saved.find(e->hash);
+    e->group = e->compute || saved == g_saved.end() ? e->byName : saved->second;
+}
+
 void Register(void* shader, const void* code, SIZE_T size, bool compute) {
     if (!shader || !code || !size) return;
     const uint8_t* p = static_cast<const uint8_t*>(code);
@@ -94,13 +101,12 @@ void Register(void* shader, const void* code, SIZE_T size, bool compute) {
         e->lights = lights;
         e->gameName = gameName;
         e->sun = sun;
-        auto saved = g_saved.find(hash);
-        if (saved != g_saved.end()) e->group = saved->second;
-        else if (sun != SunPart::kNone) e->group = kSunItself;
-        else if (gameName == "Cloud" || gameName == "CloudDome") e->group = kClouds;
-        else if (leaves) e->group = kLeaves;
-        else if (grass) e->group = kGrass;
-        if (compute) e->group = kNone;
+        if (compute) e->byName = kNone;
+        else if (sun != SunPart::kNone) e->byName = kSunItself;
+        else if (gameName == "Cloud" || gameName == "CloudDome") e->byName = kClouds;
+        else if (leaves) e->byName = kLeaves;
+        else if (grass) e->byName = kGrass;
+        Sort(e);
     }
     g_byPointer[shader] = e;
 }
@@ -148,12 +154,65 @@ void SaveLabels() {
     fclose(f);
 }
 
+// One line of the settings or of a config. Shaders go into saved.
+void ReadLine(const char* line, std::unordered_map<uint64_t, int>& saved) {
+    char name[32];
+    int on;
+    unsigned long long hash;
+    float v[5];
+    auto find = [&] {
+        for (int i = 0; i < kGroups; i++) if (!strcmp(groups[i].key, name)) return i;
+        return kNone;
+    };
+    if (sscanf(line, "group %31s %d %f %f %f %f %f", name, &on, &v[0], &v[1], &v[2], &v[3], &v[4]) == 7) {
+        int i = find();
+        if (i == kNone) return;
+        for (float x : v) if (!std::isfinite(x)) return;
+        auto in = [](float x, float high) { return x < 0 ? 0 : x > high ? high : x; };
+        Group& g = groups[i];
+        g.enabled = on != 0;
+        for (int c = 0; c < 3; c++) g.color[c] = in(v[c], 1);
+        g.strength = in(v[3], 1);
+        g.brightness = in(v[4], 10);
+    } else if (sscanf(line, "shader %31s %llx", name, &hash) == 2) {
+        int i = find();
+        if (i >= kLights || !strcmp(name, "None")) saved[hash] = i;
+    }
+}
+
 }  // namespace
+
+std::string Write() {
+    std::string text;
+    char line[160];
+    for (const Group& g : groups) {
+        snprintf(line, sizeof(line), "group %s %d %f %f %f %f %f\n", g.key, g.enabled, g.color[0], g.color[1], g.color[2], g.strength, g.brightness);
+        text += line;
+    }
+    Shared lock;
+    for (auto& s : g_saved) {
+        snprintf(line, sizeof(line), "shader %s %016llx\n", s.second == kNone ? "None" : groups[s.second].key, static_cast<unsigned long long>(s.first));
+        text += line;
+    }
+    return text;
+}
+
+void Read(const std::string& text) {
+    std::unordered_map<uint64_t, int> saved;
+    for (size_t at = 0; at < text.size();) {
+        size_t end = std::min(text.find('\n', at), text.size());
+        ReadLine(text.substr(at, end - at).c_str(), saved);
+        at = end + 1;
+    }
+    Exclusive lock;
+    g_saved = std::move(saved);
+    for (auto& e : g_entries) Sort(e.get());
+}
 
 // ---------------------------------------------------------------- settings file
 
 void Load(HMODULE self) {
-    for (const Group& g : groups) fade::Add((std::string("light.") + g.key).c_str(), g.color);
+    for (Group& g : groups) fade::Add((std::string("light.") + g.key).c_str(), g.color);
     wchar_t path[MAX_PATH];
     DWORD n = GetModuleFileNameW(self, path, MAX_PATH);
     if (!n || n >= MAX_PATH) return;
@@ -163,35 +222,20 @@ void Load(HMODULE self) {
     LoadLabels();
     FILE* f = _wfopen(File(L"FarCry5Trainer.ini").c_str(), L"r");
     if (!f) return;
-    char line[256], name[32];
+    char line[256];
     int version = 1;
     while (fgets(line, sizeof(line), f)) {
-        Group g{};
-        int on;
-        unsigned long long hash;
-        auto find = [&] {
-            for (int i = 0; i < kGroups; i++) if (!strcmp(groups[i].key, name)) return i;
-            return kNone;
-        };
         if (sscanf(line, "version %d", &version) == 1) continue;
         // Before version 2, "Sky" and "Sun" were groups of shaders. What people added as the sky were
         // clouds, and the sun is now found by name, so that group's shaders are dropped.
-        bool old = version < 2 && (!strncmp(line, "group Sky", 9) || !strncmp(line, "shader Sky", 10));
         if (version < 2 && (!strncmp(line, "group Sun", 9) || !strncmp(line, "shader Sun", 10))) continue;
         // The moon and leaves once had to be added to a group by hand. Now they have their own, found by name.
         if (version < 3 && strstr(line, "25bb06d67271a538")) continue;
         if (version < 4 && strstr(line, "5062f510ecf17eff")) continue;
-        if (sscanf(line, "group %31s %d %f %f %f %f %f", name, &on, &g.color[0], &g.color[1], &g.color[2], &g.strength, &g.brightness) == 7) {
-            int i = old ? int(kClouds) : find();
-            if (i == kNone) continue;
-            g.name = groups[i].name;
-            g.key = groups[i].key;
-            g.enabled = on != 0;
-            groups[i] = g;
-        } else if (sscanf(line, "shader %31s %llx", name, &hash) == 2) {
-            int i = old ? int(kClouds) : find();
-            if (i >= kLights || !strcmp(name, "None")) g_saved[hash] = i;
-        }
+        std::string now = line;
+        for (const char* old : {"group Sky", "shader Sky"})
+            if (version < 2 && !now.compare(0, strlen(old), old)) now.replace(strlen(old) - 3, 3, "Clouds");
+        ReadLine(now.c_str(), g_saved);
     }
     fclose(f);
 }
@@ -200,11 +244,7 @@ void Save() {
     if (g_folder.empty()) return;
     FILE* f = _wfopen(File(L"FarCry5Trainer.ini").c_str(), L"w");
     if (!f) { Log("Could not write FarCry5Trainer.ini"); return; }
-    fprintf(f, "version 4\n");
-    for (const Group& g : groups)
-        fprintf(f, "group %s %d %f %f %f %f %f\n", g.key, g.enabled, g.color[0], g.color[1], g.color[2], g.strength, g.brightness);
-    for (auto& s : g_saved)
-        fprintf(f, "shader %s %016llx\n", s.second == kNone ? "None" : groups[s.second].key, static_cast<unsigned long long>(s.first));
+    fprintf(f, "version 4\n%s", Write().c_str());
     fclose(f);
 }
 

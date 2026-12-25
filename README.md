@@ -19,9 +19,10 @@ An internal trainer for the single-player campaign of Far Cry 5. It runs inside 
 | **Hitmarker** | A mark that flashes when you hurt somebody, and that you draw yourself |
 | **View** | Field of view, weapon position, third person and a watermark |
 | **Aim** | Aimbot (snap or silent) with autoshoot, and magic bullets, with a choice of targets |
-| **Player** | God mode, infinite ammo, throwables, stamina and oxygen, no spread, recoil, overheat or camera bob, rapid fire, shooting while sprinting, hitscan bullets, super speed, auto bunnyhop, one hit kill, stealth, jammed enemy weapons |
+| **Player** | God mode, infinite ammo, throwables, stamina and oxygen, no spread, recoil, overheat or camera bob, rapid fire, shooting while sprinting, hitscan bullets, super speed, higher jumps, no ragdoll, auto bunnyhop, one hit kill, stealth, jammed enemy weapons |
 | **Items** | Infinite money, perk points, components and homeopathics, free crafting, unlocked shop, slow motion, more time for countdowns, a fishing line that holds |
 | **Fun** | Spinbot for your own character in third person |
+| **Configs** | Save your colors under a name, load them again, share them as a file |
 
 <p>
   <img src="docs/aim.png" width="49%" alt="The Aim page">

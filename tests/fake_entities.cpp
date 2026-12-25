@@ -26,7 +26,7 @@ void KeepDrawn(const std::vector<Place>&) {}
 void SetCheats(const Cheats& c) { if (c.god || c.ammo || c.noSpread || c.noRecoil || c.noHeat || c.throwables || c.noBob || c.fireSpeed != 1) g_wanted = true; }
 void SetClassics(const Classics& c) { if (c.stamina || c.money || c.time != 1 || c.speed != 1) g_wanted = true; }
 void AddTime(int) {}
-void SetMoves(bool, bool) {}
+void SetMoves(bool, bool, bool) {}
 void AllowJumps(bool, bool) {}
 void SetOneHit(bool) {}
 static bool g_watchHits;

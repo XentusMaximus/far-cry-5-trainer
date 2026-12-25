@@ -10,8 +10,9 @@ struct Settings {
     // The usual ones of a trainer, see entities::Classics.
     bool stamina = false, oxygen = false, buffs = false, stealth = false, jam = false, line = false;
     bool money = false, perks = false, components = false, potions = false, crafting = false, shop = false;
-    bool fast = false, slow = false, hop = false, sprintFire = false, hitscan = false, oneHit = false;  // hop: jump again on each landing while the jump button is held
+    bool fast = false, slow = false, hop = false, sprintFire = false, hitscan = false, oneHit = false, jump = false, noRagdoll = false;  // hop: jump again on each landing while the jump button is held
     float fastSpeed = 2, slowSpeed = 0.4f;  // how many times as fast the player and the game are
+    float jumpTimes = 3;                    // how many times as high
     bool watermark = true;  // name, frames per second and time in the corner of the screen
     // The field of view, and the hands with the weapon: degrees, and centimeters to the right, forward and up.
     bool fov = false, hands = false;

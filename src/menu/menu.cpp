@@ -1,3 +1,4 @@
+#include "configs.h"
 #include "crosshair.h"
 #include "hitmarker.h"
 #include "input.h"
@@ -28,6 +29,7 @@
 #include <cstdio>
 #include <cstring>
 #include <string>
+#include <vector>
 
 // A text box. Returns true on every change, so that closing the menu while typing loses nothing.
 static bool NameBox(const char* id, const char* hint, const std::string& saved, std::string& out) {
@@ -791,11 +793,14 @@ static void PlayerPage() {
     ui::BeginCards();
     ui::BeginCard("BODY");
     changed |= ui::Switch("God mode", &s.god);
+    changed |= ui::Switch("No ragdoll", &s.noRagdoll);
     changed |= ui::Switch("Infinite stamina", &s.stamina);
     changed |= ui::Switch("Infinite oxygen", &s.oxygen);
     changed |= ui::Switch("Infinite buff duration", &s.buffs);
     changed |= ui::Switch("Super speed", &s.fast);
-    if (s.fast) changed |= ui::Slider("Speed", &s.fastSpeed, 1.1f, 5, "%.1fx");
+    if (s.fast) changed |= ui::Slider("Speed", &s.fastSpeed, 1.1f, 10, "%.1fx");
+    changed |= ui::Switch("Jump height", &s.jump);
+    if (s.jump) changed |= ui::Slider("Height", &s.jumpTimes, 1.1f, 20, "%.1fx");
     changed |= ui::Switch("Auto bunnyhop", &s.hop);
     ui::Hint("Hold the jump button to jump again on every landing.");
     ui::EndCard();
@@ -977,6 +982,82 @@ void DrawWatermark() {
     ui::Watermark("IceWare", parts, 2);
 }
 
+// ---------------------------------------------------------------- configs
+
+static void ConfigsPage() {
+    static std::string name, sure;  // sure: the config whose Delete or Save over was pressed once
+    static bool replace;            // which of the two
+    static std::string told;
+    static bool world = true, rest = true;
+    static DWORD looked;
+    static std::vector<std::string> list;
+    if (list.empty() || GetTickCount() - looked > 1000) {  // files can also be put there by hand
+        list = configs::List();
+        looked = GetTickCount();
+    }
+    auto done = [&](const std::string& text) { told = text; sure.clear(); looked = GetTickCount() - 2000; };
+
+    ui::BeginCard("SAVE");
+    std::string typed;
+    if (NameBox("##name", "A name, such as red night", name, typed)) name = typed;
+    ImGui::Dummy(ImVec2(0, ui::Px(4)));
+    const std::string clean = configs::Clean(name);
+    const bool taken = std::find_if(list.begin(), list.end(), [&](const std::string& n) { return !_stricmp(n.c_str(), clean.c_str()); }) != list.end();
+    ImGui::BeginDisabled(clean.empty() || taken);
+    if (ui::Button("Save my colors", true, -1)) {
+        const bool saved = configs::Save(clean);
+        done(saved ? "Saved " + clean + "." : "Windows did not let IceWare write the file.");
+        if (saved) name.clear();
+    }
+    ImGui::EndDisabled();
+    ui::Hint("%s", taken ? "There is one with this name. Use Save over below to replace it."
+                         : "Saves every color in this menu, the rainbow fades, and the recolors with their strength and brightness.");
+    ui::EndCard();
+
+    ui::BeginCard("LOAD");
+    ui::Switch("World recolors", &world);
+    ui::Switch("Chams, ESP, tracers and crosshair colors", &rest);
+    ImGui::Spacing();
+    if (list.empty()) ui::Hint("%s", "Nothing saved yet.");
+    for (const std::string& n : list) {
+        ImGui::PushID(n.c_str());
+        const bool asks = sure == n;
+        const float gap = ui::Px(6), wide = ui::Px(92), small = ui::Px(72), all = small * 2 + wide + gap * 2;
+        const ImVec2 at = ImGui::GetCursorScreenPos();
+        const float room = ImGui::GetContentRegionAvail().x - all - ui::Px(10);
+        ImGui::AlignTextToFramePadding();
+        ImGui::PushClipRect(at, ImVec2(at.x + room, at.y + ImGui::GetFrameHeight()), true);
+        ImGui::TextUnformatted(n.c_str());
+        ImGui::PopClipRect();
+        ImGui::SameLine();
+        ImGui::SetCursorScreenPos(ImVec2(at.x + room + ui::Px(10), at.y));
+        ImGui::BeginDisabled(!world && !rest);
+        if (ui::Button("Load", true, small)) done(configs::Open(n, world, rest) ? "Loaded " + n + "." : n + " is not a config of IceWare.");
+        ImGui::EndDisabled();
+        ImGui::SameLine(0, gap);
+        if (ui::Button(asks && replace ? "Sure?###over" : "Save over###over", false, wide)) {
+            if (asks && replace) done(configs::Save(n) ? "Saved " + n + "." : "Windows did not let IceWare write the file.");
+            else sure = n, replace = true;
+        }
+        ImGui::SameLine(0, gap);
+        if (ui::Button(asks && !replace ? "Sure?###delete" : "Delete###delete", false, small)) {
+            if (asks && !replace) done(configs::Delete(n) ? "Deleted " + n + "." : "Windows did not let IceWare delete the file.");
+            else sure = n, replace = false;
+        }
+        ImGui::PopID();
+        ImGui::Dummy(ImVec2(0, ui::Px(2)));
+    }
+    ImGui::Dummy(ImVec2(0, ui::Px(4)));
+    if (configs::CanUndo()) {
+        if (ui::Button("Undo the last load")) { configs::Undo(); done("Your colors from before are back."); }
+        ImGui::SameLine();
+    }
+    if (ui::Button("Open the folder")) configs::OpenFolder();
+    if (!told.empty()) ui::Hint("%s", told.c_str());
+    ui::Hint("%s", "Each config is one file. To share one, send it to a friend, who puts it into the configs folder beside the DLL.");
+    ui::EndCard();
+}
+
 // ---------------------------------------------------------------- the window
 
 void DrawMenu() {
@@ -995,6 +1076,7 @@ void DrawMenu() {
         {nullptr, "Player", ui::kShield, PlayerPage},
         {nullptr, "Items", ui::kBag, ItemsPage},
         {nullptr, "Fun", ui::kSpin, FunPage},
+        {"Settings", "Configs", ui::kFile, ConfigsPage},
     };
     static int current = 0;
     using ui::Px;
@@ -1018,10 +1100,12 @@ void DrawMenu() {
         ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(Px(12), Px(16)));
         ImGui::BeginChild("sidebar", ImVec2(side, 0), ImGuiChildFlags_AlwaysUseWindowPadding, ImGuiWindowFlags_NoScrollbar);
         ui::Logo("IceWare", "Far Cry 5");
+        ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(ImGui::GetStyle().ItemSpacing.x, Px(4)));
         for (int i = 0; i < IM_ARRAYSIZE(kPages); i++) {
             if (kPages[i].section) ui::Heading(kPages[i].section);
             if (ui::NavItem(kPages[i].name, kPages[i].icon, i == current)) current = i;
         }
+        ImGui::PopStyleVar();
         if (ImGui::GetCursorPosY() <= ImGui::GetWindowHeight() - Px(74)) {  // left out when a small screen has no room
             ImGui::SetCursorPosY(ImGui::GetWindowHeight() - Px(74));
             ImGui::SetCursorPosX(ImGui::GetCursorPosX() + Px(8));

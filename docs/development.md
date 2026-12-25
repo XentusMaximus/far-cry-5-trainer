@@ -72,6 +72,7 @@ Without the script: `cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release`, t
 - `tests/dx11_app.cpp`: a small stand-in for the game (`cmake --build build --target dx11_app`)
 - `tests/fake_entities.cpp`: made-up people, an animal and a vehicle for the stand-in (`FarCry5TrainerTest`)
 - `tests/entities_test.cpp`: runs the files that read and change the game against the game's own `FC_m64.dll`
+- `tests/configs_test.cpp`: saves, loads and undoes sets of colors
 - `tests/dxbc_test.cpp`: checks the recoloring on compiled shaders
 - `tests/patch_test.cpp`: patches the shaders saved in `bin\shaders` and checks the result
 - `third_party`: Dear ImGui 1.92.5 and MinHook 1.3.4

@@ -399,6 +399,36 @@ All of this is used by the trainer and confirmed in the running game: bunnyhop, 
 - **Reloading in a sprint** is numbered stat 31 (`0x1D74990(weapon)` asks the weapon and its pawn). It is asked for by reloading and by staying in the sprint, not by the shot.
 - **Where the stats are:** `[pawn + 0x48]`: `+8` list of 16 bit places, -1 = none, `+0x28` values of 0x28 bytes: list of sources, then `+0x10` and `+0x18` amounts to add, `+0x14` and `+0x1C` factors, `+0x20` the most. The largest float means not set. A stat that is a yes or no counts as yes above 1, starting from 1. `0x1414270(stats, stat, &source)` adds a source, `0x144FD10` removes it, `0x1419530(stats, stat)` works the values out again and passes over sources it does not know.
 
+### How high a jump goes
+
+Used by the trainer (Jump height) and confirmed in the running game.
+
+- Pawn state (`[pawn + 0x2A68]`): `+0x80` = the usual height, `+0x7A8` = the one that counts. Data loading writes them at `0x1BA05FD`.
+- Pawn `+0x2B50` = a height asked for by a script, set with `0x1BE13A0(pawn, height)`. `0x1BAC7E0(pawn)` reads the one that counts.
+- The jump starts at `0x1AEA4FE`, which hands the height to `0x744F40(controller, height)`.
+
+### Being knocked down
+
+The trainer's No ragdoll, confirmed in the running game.
+
+- The state is `CStateStun`, asked for by wish `0x18`. It is told by damage (`0x111AF5D`, `0x111B1F4`), by a used up stun health (counters `+0x4B8`, `0x1121160`) and by a crash (`0x2052EB5`).
+- **List of all states:** `0x508DC70` (pointer, count at `+0xC`), one entry for each state. The function at entry `+0x48` is asked with (pawn, how) whether the pawn must go there. For stun the entry has table `0x44C4818` and the function is `0x2095F80`. The trainer answers no for the player.
+- What calls `+0x48` was not found. Being downed is another state (`CStateDown`) and is left alone.
+
+### Falling and landing
+
+Part of the same switch, confirmed in the running game.
+
+- **State:** `CStateInAir`. In the class, the pawn is found over the base list at state `+0x20`.
+- **How hard a landing is:** `0x20224B0(state)` compares the fall with the limits from `0x1BA7290(pawn)`: five heights from `+0x00`, then the damage for strength 1, 2 and 3 at `+0x14`, `+0x18`, `+0x1C`. Stats `0x56` to `0x59` and `0x132` change the heights. The result is 0 for soft, 1 to 3 for a landing with an animation, 4 and 5 for a deadly one.
+- **The landing is told** through table slot `0x449D718` (`0x2028CF0`), with the strength at `+0x10` of the message. It is kept at state `+0x68`, and `0x203B300` works out the rest:
+  - `+0x6C` = animation, sent as `Landing_Type` (id at `0x4CD1834`) by `0x20540D0`. 0 is a usual landing, 6 a deadly one.
+  - `+0x70` = hard landing: holds the view and forbids some actions. `+0x71` = the weapon goes down, unless its class is in `KeepWeaponDuringStumbleAnimation` (static data `+0x15C`).
+  - Damage goes through `0x1BDEF70(pawn, deadly, amount)`, with the amount changed by stat `0x46` (`0x1426100(pawn + 0x18, stat, value, true)`). God mode skips it. The byte `0x4CC8FAC` decides whether damage for strength 1 to 3 is done here at all.
+- **The trainer** tells strength 0 for the player and does the damage itself. Strength 4 and 5 are only changed with god mode on.
+- **A long fall:** pawn `+0x3524` is set by the update that ends at `0x211E62A`, and `0x204FD50` then sets state `+0x91`. That takes the weapon away: slot 1 of table `0x449D720` (`0x2020AC0`) says no to actions 1, 9 and `0x22` and yes to `0x4F`, and slot 2 (`0x2035594`) no longer lets kind `0x15` stay. The trainer changes these answers for the player, not the flag, because action 8 is only allowed while the flag is set.
+- `CStateInAirWithGravityBelt` (Mars add-on) has copies of all this (`0x203BF00`, `0x2054320`), which the trainer does not touch.
+
 ## 10c. The game's crosshair (reticle)
 
 - **It is not in the middle of the screen, on purpose.** The game moves the middle of the camera's lens: the view (`0xE673E0(views, 0)`, 0x450 bytes each) has the shift at `+0x428` (two floats, 1 = half the screen), and `0x3A4A80` puts it into the projection. Where the player looks is therefore beside the middle of the screen, and the crosshair is drawn there. Down is positive.

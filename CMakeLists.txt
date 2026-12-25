@@ -19,7 +19,7 @@ set(MINHOOK third_party/minhook)
 set(TRAINER
   src/dllmain.cpp
   src/game/capture.cpp src/game/dxbc.cpp src/game/fade.cpp src/game/log.cpp src/game/shaders.cpp
-  src/menu/crosshair.cpp src/menu/drawing.cpp src/menu/hitmarker.cpp src/menu/input.cpp src/menu/menu.cpp src/menu/preview.cpp src/menu/widgets.cpp
+  src/menu/configs.cpp src/menu/crosshair.cpp src/menu/drawing.cpp src/menu/hitmarker.cpp src/menu/input.cpp src/menu/menu.cpp src/menu/preview.cpp src/menu/widgets.cpp
   src/cheats/camo.cpp src/cheats/cheats.cpp src/cheats/labels.cpp src/cheats/visuals.cpp
   ${IMGUI}/imgui.cpp ${IMGUI}/imgui_draw.cpp ${IMGUI}/imgui_tables.cpp ${IMGUI}/imgui_widgets.cpp
   ${IMGUI}/backends/imgui_impl_dx11.cpp ${IMGUI}/backends/imgui_impl_win32.cpp
@@ -34,7 +34,7 @@ add_library(FarCry5TrainerTest SHARED EXCLUDE_FROM_ALL ${TRAINER} tests/fake_ent
 target_compile_definitions(FarCry5TrainerTest PRIVATE FEW_IMAGES)
 foreach(t FarCry5Trainer FarCry5TrainerTest)
   target_include_directories(${t} PRIVATE src ${IMGUI} ${MINHOOK}/include)
-  target_link_libraries(${t} PRIVATE d3d11 dxgi d3dcompiler dwmapi gdi32 user32 psapi)
+  target_link_libraries(${t} PRIVATE d3d11 dxgi d3dcompiler dwmapi gdi32 user32 psapi shell32)
   set_target_properties(${t} PROPERTIES PREFIX "")
 endforeach()
 
@@ -59,3 +59,7 @@ target_link_libraries(patch_test PRIVATE d3dcompiler)
 add_executable(entities_test EXCLUDE_FROM_ALL tests/entities_test.cpp src/game/log.cpp)
 target_include_directories(entities_test PRIVATE src)
 target_link_libraries(entities_test PRIVATE psapi)
+
+add_executable(configs_test EXCLUDE_FROM_ALL tests/configs_test.cpp src/game/dxbc.cpp src/game/fade.cpp src/game/log.cpp src/game/shaders.cpp src/menu/configs.cpp)
+target_include_directories(configs_test PRIVATE src ${IMGUI})
+target_link_libraries(configs_test PRIVATE d3d11 shell32)

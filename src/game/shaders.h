@@ -25,6 +25,8 @@ extern Group groups[kGroups];
 
 void Load(HMODULE self);  // reads the saved groups; call before the hooks are enabled
 void Save();
+std::string Write();                  // all groups and what was put into them, as text
+void Read(const std::string& text);  // the same back. What was put into groups since then is taken out
 
 // Called by the hooks.
 void OnCreatePixel(ID3D11PixelShader* shader, const void* code, SIZE_T size);

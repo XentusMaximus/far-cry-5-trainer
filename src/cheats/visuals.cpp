@@ -1703,8 +1703,8 @@ static const char* const kSpotKeys[kElements] = {"bar", "number", "held", "dista
 void Load(HMODULE self) {
     StartCompiling();
     for (int g = 0; g < kStyles; g++) {
-        const Style& c = settings.groups[g];
-        auto add = [&](const char* key, const float* rgb) { fade::Add((std::string(kGroupKeys[g]) + "." + key).c_str(), rgb); };
+        Style& c = settings.groups[g];
+        auto add = [&](const char* key, float* rgb) { fade::Add((std::string(kGroupKeys[g]) + "." + key).c_str(), rgb); };
         add("visible", c.visible);
         add("hidden", c.hidden);
         add("box", c.box);

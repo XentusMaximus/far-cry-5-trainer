@@ -108,6 +108,16 @@ Click any color field and switch on **Rainbow fade** below the picker. The color
 
 Drag any color field onto another one to copy its color. A rainbow fade is copied too. To reach another page or tab, hold the color over its name for a moment until it opens.
 
+## Saving and loading your colors
+
+On the **Configs** page, type a name and press **Save my colors**. That keeps every color in the menu, the rainbow fades, and the recolors of the world with their strength, brightness and the shaders you added on the Picker page. Other settings, such as which chams are on, are not part of it.
+
+- **Load** brings the colors back. The two switches above the list choose whether the world, everything else, or both change.
+- **Undo the last load** returns to the colors from before.
+- **Save over** and **Delete** ask once more before they do it.
+
+Each config is one file in the `configs` folder beside the DLL. To share one, send the file to a friend, who puts it into the same folder.
+
 ## Your own crosshair
 
 The **Crosshair** page puts your own crosshair where the game's is, and hides that one meanwhile unless you choose otherwise: a cross, a T, a ring, a dot or your own drawing. **F8** shows and hides it while the menu is closed, and the **Hotkey** button changes that key.
@@ -154,7 +164,9 @@ The **Player** page has the cheats for your body, your weapons and your enemies,
 - **Auto bunnyhop**: hold the jump button, and you jump again on every landing. It follows the game's own jump action, so it works with a controller and with keys you changed in the game. The first jump is your own, so holding it on a ladder or in a car does nothing extra.
 - **Shoot while sprinting**: firing no longer ends your sprint. Reloading does not end it either. The shots go to the aimbot's target, or where you look when there is none.
 - **Hitscan bullets**: your bullets hit at once, at any range the weapon has, and do not fall. This also means the aimbot does not aim ahead. Arrows, rockets, flames and other people's bullets keep their speed.
-- **Super speed**: you walk and sprint 1.1 to 5 times as fast.
+- **Super speed**: you walk and sprint 1.1 to 10 times as fast.
+- **No ragdoll**: explosions, heavy hits and crashes no longer knock you to the ground, and landing after a big fall no longer makes you stagger, so you can go on shooting. In a long fall the weapon stays in your hands. Hits and falls still hurt, a deadly fall is still deadly without god mode, and running out of health still brings you down.
+- **Jump height**: you jump 1.1 to 20 times as high. Falls still hurt, so switch on god mode for the high ones.
 - **One hit kill**: people, animals and vehicles that you hurt die at once, whatever the weapon. Friendlies, companions and the vehicle you sit in take normal damage. Story characters that the game does not let die stay alive.
 - **Stealth mode**: the senses of people and animals pass over you. Who already fights you can need a moment to forget you.
 - **Jam enemies' weapons**: hostile people aim at you, but no shot comes out. They can still throw things and hit you.
