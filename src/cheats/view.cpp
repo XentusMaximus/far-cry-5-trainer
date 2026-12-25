@@ -35,37 +35,94 @@ float ScaleFov(float radians, float base, float wanted) {
     return 2 * std::atan(std::tan(radians / 2) * std::tan(wanted / 2) / std::tan(base / 2));
 }
 
+constexpr float kRadian = 57.29578f, kWidest = 120 / kRadian;  // the game draws nothing wider by itself
+
+// For more than that, for the world or the weapon, the trainer hands over finished values: then the game does not work
+// on them, and that is where it stops at 120. A second value of 0 means that the height follows from the width. The
+// render cameras take turns and are copied, so the game's own way is switched on again in each of them for some updates.
+int g_unlocked;  // how many more updates may find it switched off by the trainer; only used in the camera's update
+
+float FovScale(Object* render) {
+    float scale = At<float>(render, kFovScale);
+    return render[kFovScaled] && render[kFovScaled + 1] && scale > 0.2f && scale < 5 ? scale : 1;
+}
+
+void LockFov(Object* camera) {
+    Object* render = g_renderCamera(camera);
+    if (!render) return;
+    g_unlocked--;
+    render[kFovScaled] = 1;
+    for (int at : {kFov, kNearFov}) if (At<float>(render, at + 4) == 0) memcpy(render + at + 4, render + at, 4);
+}
+
+// What the game would do with a finished value: on screens wider than 16:9 one sees more to the sides.
+float FinishFov(float radians) {
+    float height = float(GetSystemMetrics(SM_CYSCREEN)), shape = height > 0 ? GetSystemMetrics(SM_CXSCREEN) / height * 9 / 16 : 1;
+    return shape > 1.001f ? 2 * std::atan(std::tan(radians / 2) * shape) : radians;
+}
+
+float DrawnFov(Object* render) {
+    float world = At<float>(render, kFov), scale = FovScale(render);
+    return scale == 1 ? world : std::min(world * scale, kWidest);
+}
+
 void ChangeFov(Object* camera, const View& view) {
     Object* render = g_renderCamera(camera);
     if (!render) return;
     float base = At<float>(camera, kBaseFov), nearBase = At<float>(camera, kBaseNearFov);
     float world = At<float>(render, kFov), hands = At<float>(render, kNearFov);
     if (!SensibleFov(base) || !SensibleFov(world)) return;
-    if (!camera[kHasNearFov] || !SensibleFov(nearBase) || !SensibleFov(hands)) { nearBase = base; hands = world; }
-    constexpr float kRadian = 57.29578f;
+    bool separate = camera[kHasNearFov] && SensibleFov(nearBase) && SensibleFov(hands);
+    if (!separate) { nearBase = base; hands = world; }
+    if (g_unlocked) LockFov(camera);  // to see what the game would do
+    const bool wide = render[kFovScaled] && ((view.fov && view.degrees / kRadian > kWidest) || (view.hands && view.handsDegrees / kRadian > kWidest));
+    float scale = FovScale(render), baseDrawn = std::min(base * scale, kWidest);
     AcquireSRWLockExclusive(&g_lock);
-    g_gameView = {base * kRadian, nearBase * kRadian};
+    g_gameView = {baseDrawn * kRadian, nearBase * kRadian};
     ReleaseSRWLockExclusive(&g_lock);
     static volatile LONG logged;
     if (!InterlockedExchange(&logged, 1))
-        Log("View: the game's field of view is %.1f, now %.1f, of the weapon %.1f, now %.1f", base * kRadian, world * kRadian, nearBase * kRadian, hands * kRadian);
+        Log("View: the game's field of view is %.1f, now %.1f, times %.2f from its options, of the weapon %.1f, now %.1f", base * kRadian, world * kRadian, scale,
+            nearBase * kRadian, hands * kRadian);
 
-    // What is still there from the last time was not worked out again, so it is not changed twice.
+    // The game has two render cameras in turns, and copies one to the other when it does not work them out again.
+    // So a value that the trainer wrote into any of them is left alone. But when it is also the camera's own, the
+    // game did write it: the wanted field of view can be the same as the game's, and must not lock the slider there.
     static struct { Object* render; float world, hands; } written[8];
     static int next;
     int slot = -1;
-    for (int i = 0; i < 8; i++) if (written[i].render == render) slot = i;
+    bool oursWorld = false, oursHands = false;
+    for (int i = 0; i < 8; i++) {
+        if (written[i].render == render) slot = i;
+        oursWorld |= world == written[i].world;
+        oursHands |= hands == written[i].hands;
+    }
     if (slot < 0) { slot = next; next = (next + 1) % 8; written[slot] = {render, 0, 0}; }
     auto& last = written[slot];
-    if (view.fov && world != last.world) {
-        last.world = ScaleFov(world, base, view.degrees / kRadian);
+    float forced = At<float>(camera, kForcedFov), own = forced > 0 ? forced : At<float>(camera, kOwnFov);
+    float ownHands = forced > 0 ? forced : At<float>(camera, kOwnNearFov);
+    bool freshWorld = !oursWorld || world == own, freshHands = separate ? !oursHands || hands == ownHands : freshWorld;
+    if ((view.fov || wide) && freshWorld) {
+        // The slider means what is seen, whatever the game's options say.
+        float drawn = std::min(world * scale, kWidest);
+        if (view.fov) drawn = ScaleFov(drawn, baseDrawn, view.degrees / kRadian);
+        last.world = wide ? FinishFov(drawn) : drawn / scale;
         for (int i = 0; i < 2; i++) memcpy(render + kFov + 4 * i, &last.world, 4);
     }
     // Without a field of view of its own the weapon follows the world's.
-    bool follows = !view.hands && view.fov && !camera[kHasNearFov];
-    if ((view.hands || follows) && At<float>(render, kNearFov) != last.hands) {
-        last.hands = ScaleFov(hands, nearBase, (follows ? view.degrees : view.handsDegrees) / kRadian);
+    const bool follows = !view.hands && view.fov && !camera[kHasNearFov], changes = view.hands || follows;
+    if ((changes || wide) && freshHands) {
+        last.hands = changes ? ScaleFov(hands, nearBase, (follows ? view.degrees : view.handsDegrees) / kRadian) : hands;
+        if (wide) last.hands = FinishFov(last.hands);
         for (int i = 0; i < 2; i++) memcpy(render + kNearFov + 4 * i, &last.hands, 4);
+    }
+    if (wide) {
+        const float none = 0;
+        memcpy(render + kFov + 4, &none, 4);
+        memcpy(render + kNearFov + 4, &none, 4);
+        render[kFovScaled] = 0;
+        if (!g_unlocked) Log("View: past the game's limit, with %.1f degrees and %.1f for the weapon", At<float>(render, kFov) * kRadian, At<float>(render, kNearFov) * kRadian);
+        g_unlocked = 16;
     }
 }
 
@@ -143,7 +200,7 @@ void KeepEye(Object* camera) {
     if (!camera[kCameraActive]) return;
     Object* render = g_renderCamera(camera);
     if (!render) return;
-    float world = At<float>(render, kFov), hands = At<float>(render, kNearFov);
+    float world = DrawnFov(render), hands = At<float>(render, kNearFov);
     bool own = camera[kHasNearFov] && SensibleFov(world) && SensibleFov(hands);
     Eye eye = {At<Vector>(render, kEye), At<Vector>(render, kForward), At<Vector>(render, kUp), At<Vector>(render, kRight),
                own ? std::tan(world / 2) / std::tan(hands / 2) : 1, GetTickCount64()};
@@ -166,7 +223,7 @@ void CameraUpdate(Object* camera, float seconds, uint64_t phase, uint64_t unused
     if (bob.added.at) Guarded(putBack);
     if (g_state != LONG(State::kRunning) || !g_viewWorks) return;
     View view = CurrentView();
-    if (view.fov || view.hands) {
+    if (view.fov || view.hands || g_unlocked) {
         auto change = [&] { ChangeFov(camera, view); };
         if (!Guarded(change)) return ViewFailed("the camera");
     }

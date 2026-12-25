@@ -99,7 +99,7 @@ void FollowGrip(Object* camera) {
     if (!graphic) return;
 
     Frame now = {};
-    float world = At<float>(render, kFov), hands = At<float>(render, kNearFov);
+    float world = DrawnFov(render), hands = At<float>(render, kNearFov);
     bool own = camera[kHasNearFov] && world > 0.05f && world < 3.1f && hands > 0.05f && hands < 3.1f;
     now.camera = {At<Vector>(render, kEye), At<Vector>(render, kRight), At<Vector>(render, kUp), At<Vector>(render, kForward),
                   own ? std::tan(world / 2) / std::tan(hands / 2) : 1};

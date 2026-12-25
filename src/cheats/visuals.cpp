@@ -65,7 +65,8 @@ Texture2D<float4> ModelColor : register(t2);
 Texture2D<float4> ModelNormal : register(t3);
 Texture2D<float4> ModelDepth : register(t4);
 Texture2D<uint2> ModelKind : register(t5);  // y is 1 for weapons and 2 for vehicles
-Texture2D<float4> Camo[20] : register(t11);   // see camo.h
+Texture2D<float4> Camo[20] : register(t11);  // the images in use, see camo.h
+Texture2D<float4> MoreCamo[28] : register(t32);
 StructuredBuffer<float4> Camos : register(t31);  // what is known about each camo, see Rows in camo.cpp
 SamplerState Repeat : register(s0);
 
@@ -184,10 +185,11 @@ static float PixelSize = 0;
 
 float4 CamoImage(uint image, float2 uv, float level) {
 #define ONE(i) case i: return Camo[i].SampleLevel(Repeat, uv, level);
+#define TWO(i) case i: return MoreCamo[i - 20].SampleLevel(Repeat, uv, level);
     switch (image) {
-        ONE(0) ONE(1) ONE(2) ONE(3) ONE(4) ONE(5) ONE(6) ONE(7) ONE(8) ONE(9)
-        ONE(10) ONE(11) ONE(12) ONE(13) ONE(14) ONE(15) ONE(16) ONE(17) ONE(18) ONE(19)
+        EACH_IMAGE
     }
+#undef TWO
 #undef ONE
     return 0;
 }
@@ -209,11 +211,20 @@ float2 LayerAt(uint row, float2 at, float2 slant, float pixel, out float level) 
     }
     uv += 0.5;
     level = log2(max(pixel * image.x * max(scale.x, scale.y) / zoom, 1));
-    if (image.z > 0) {  // mirrored, because this one has a seam at the top. The very edge is left out for the same reason
+    if (image.z == 1) {  // mirrored, because this one has a seam at the top. The very edge is left out for the same reason
         float edge = min(0.5 * exp2(ceil(level)) / image.x, 0.25);
         uv.y = lerp(edge, 1 - edge, abs(frac(uv.y * 0.5) * 2 - 1));
     }
     return uv;
+}
+
+// What a shiny camo shows of the world: a made-up room with a bright ceiling, a dark horizon and two lamps. y is up.
+float Room(float3 r, float smoothness) {
+    float light = lerp(0.10, 1.0, smoothstep(-0.05, 0.8, r.y)) + 0.30 * smoothstep(0.0, -0.8, r.y);
+    light += 0.7 * smoothness * smoothstep(0.7, 0.95, sin(r.y * 8 + r.x * 3 + r.z * 2));
+    float sharp = lerp(4, 60, smoothness * smoothness);
+    light += (0.6 + 2.4 * smoothness) * pow(saturate(dot(r, normalize(float3(0.5, 0.75, 0.4)))), sharp);
+    return light + (0.4 + 1.6 * smoothness) * pow(saturate(dot(r, normalize(float3(-0.7, 0.5, -0.3)))), sharp);
 }
 
 // A camo from Black Ops 3. The images are laid onto the model from the side, from above and from ahead.
@@ -222,32 +233,49 @@ float3 PaintCamo(uint camo, float3 p, float3 dir, float3 n, float size, float fa
     float3 weight = pow(abs(n), 6);
     weight /= max(dot(weight, 1), 1e-5);
     p /= size;
-    uint first = camo * 20;
-    float4 below = Camos[first], shine = Camos[first + 1];
+    uint first = camo * 22;
+    float4 below = Camos[first], shine = Camos[first + 1], metal = Camos[first + 20], more = Camos[first + 21];
     float pixel = PixelSize / size;
     float3 lit = below.rgb * (0.35 + 0.65 * facing), color = 0;
     float reflected = 0.15 + 1.6 * pow(saturate(facing), 8) + 0.8 * pow(saturate(1 - facing), 3);
     [loop] for (uint side = 0; side < 3; side++) {
         if (weight[side] < 0.02) continue;
-        float2 at = side == 0 ? float2(p.z, -p.y) : side == 1 ? float2(p.z, p.x) : float2(p.x, -p.y);
-        float2 slant = (side == 0 ? float2(dir.z, -dir.y) : side == 1 ? float2(dir.z, dir.x) : float2(dir.x, -dir.y)) / max(abs(dir[side]), 0.35);
-        float3 sum = 0;
-        // The glowing layers from the bottom, then the image below them and where that reflects. One loop, so that there is
-        // only one place that reads images: each needs a case for every image.
-        [loop] for (uint i = 0; i < 5; i++) {
+        // Seen from either side, letters are the right way around.
+        float turned = n[side] < 0 ? -1 : 1;
+        float3 along = side == 2 ? float3(-turned, 0, 0) : float3(0, 0, turned), down = side == 1 ? float3(1, 0, 0) : float3(0, -1, 0);
+        float2 at = float2(dot(p, along), dot(p, down));
+        float2 slant = float2(dot(dir, along), dot(dir, down)) / max(abs(dir[side]), 0.35);
+        float3 sum = 0, bent = n;
+        // The glowing layers from the bottom, then the image below them, how the surface is bent and what it reflects.
+        // One loop, so that there is only one place that reads images: each needs a case for every image.
+        [loop] for (uint i = 0; i < 6; i++) {
             uint row = first + 2 + i * 6;
-            float image = i < 3 ? Camos[row].a : i == 3 ? below.a : shine.x;
-            if (image < 0) continue;
-            float level = log2(max(pixel * shine.z, 1));
-            float2 uv = at + 0.5;
-            if (i < 3) uv = LayerAt(row, at, slant, pixel, level);
-            float4 c = CamoImage(uint(image), uv, level);
+            float image = i < 3 ? Camos[row].a : i == 3 ? below.a : i == 4 ? metal.a : shine.x;
+            float4 c = float4(1, 1, 1, 1);
+            if (image >= 0) {
+                float level = log2(max(pixel * (i == 3 ? shine.z : i == 4 ? more.x : shine.y), 1));
+                float2 uv = at + 0.5;
+                if (i < 3) uv = LayerAt(row, at, slant, pixel, level);
+                c = CamoImage(uint(image), uv, level);
+                if (i < 3 ? Camos[row + 5].z == 2 : i == 5 && more.y > 0) c = float4(c.rrr, 1);
+            } else if (i < 5 || shine.w == 0) {
+                continue;
+            }
             if (i < 3) {
                 float4 flicker = Camos[row + 4];
                 float now = flicker.w > 0 ? pow(max(Noise(float3(More.y * flicker.z * 16, row, 0.5)), 1e-4), flicker.w) : 1;
                 sum = sum * (1 - c.a) + c.rgb * Camos[row].rgb * c.a * lerp(flicker.x, flicker.y, now);
+            } else if (i == 3) {
+                sum += c.rgb * lit;
+            } else if (i == 4) {
+                // Nothing at all is an image that could not be read.
+                if (any(c.xy)) bent = normalize(n + (along * (c.x * 2 - 1) + down * (c.y * 2 - 1)) * 0.9);
+            } else if (shine.w == 0) {
+                sum += c.rgb * reflected;
             } else {
-                sum += c.rgb * (i == 3 ? lit : reflected);
+                float3 face = c.rgb * metal.rgb;
+                float edge = pow(1 - saturate(-dot(bent, dir)), 5) * shine.w;
+                sum += lerp(face, 1, 0.5 * edge) * Room(reflect(dir, bent), shine.w);
             }
         }
         color += sum * weight[side];
@@ -989,7 +1017,10 @@ void DropView(View& v) { Drop(v.depth); Drop(v.srv); Drop(v.camera); }
 
 ID3DBlob* Compile(const char* entry, const char* model) {
     ID3DBlob *code = nullptr, *errors = nullptr;
-    if (FAILED(D3DCompile(kShader, sizeof(kShader) - 1, nullptr, nullptr, nullptr, entry, model, 0, 0, &code, &errors)))
+    std::string each;
+    for (int i = 0; i < camo::kSlots; i++) each += (i < 20 ? "ONE(" : "TWO(") + std::to_string(i) + ") ";
+    const D3D_SHADER_MACRO known[] = {{"EACH_IMAGE", each.c_str()}, {nullptr, nullptr}};
+    if (FAILED(D3DCompile(kShader, sizeof(kShader) - 1, nullptr, known, nullptr, entry, model, 0, 0, &code, &errors)))
         Log("Visuals: %s did not compile: %s", entry, errors ? static_cast<char*>(errors->GetBufferPointer()) : "?");
     if (errors) errors->Release();
     return code;
@@ -1041,8 +1072,8 @@ bool Init(ID3D11Device* device) {
     trails.ByteWidth = 3 * kMaxTrails * 16;
     D3D11_BUFFER_DESC quads = people;
     quads.ByteWidth = kMaxQuads * sizeof(labels::Quad);
-    static_assert(camo::kRows == 20 && camo::kImages == 20, "as in the shader");
-    D3D11_BUFFER_DESC camos = {camo::kCamos * camo::kRows * 16, D3D11_USAGE_IMMUTABLE, D3D11_BIND_SHADER_RESOURCE, 0, D3D11_RESOURCE_MISC_BUFFER_STRUCTURED, 16};
+    static_assert(camo::kRows == 22 && camo::kSlots <= 48, "as in the shader");
+    D3D11_BUFFER_DESC camos = {camo::kCamos * camo::kRows * 16, D3D11_USAGE_DEFAULT, D3D11_BIND_SHADER_RESOURCE, 0, D3D11_RESOURCE_MISC_BUFFER_STRUCTURED, 16};
     D3D11_SUBRESOURCE_DATA camoRows = {camo::Rows(), 0, 0};
     ok = ok && SUCCEEDED(device->CreateBuffer(&camos, &camoRows, &g_camos)) && SUCCEEDED(device->CreateShaderResourceView(g_camos, nullptr, &g_camosView));
     D3D11_BUFFER_DESC look = {sizeof(Look), D3D11_USAGE_DYNAMIC, D3D11_BIND_CONSTANT_BUFFER, D3D11_CPU_ACCESS_WRITE, 0, 0};
@@ -1338,8 +1369,9 @@ bool Begin(ID3D11RenderTargetView* target, ID3D11Buffer* camera, const std::vect
     c->VSSetShaderResources(0, 1, &g_peopleView);
     c->PSSetShaderResources(0, 1, &g_peopleView);
     if (g_usesCamo) {
-        c->PSSetShaderResources(11, camo::kImages, camo::Images());
-        c->PSSetShaderResources(11 + camo::kImages, 1, &g_camosView);
+        c->PSSetShaderResources(31, 1, &g_camosView);
+        c->PSSetShaderResources(11, 20, camo::Images());
+        if (camo::kSlots > 20) c->PSSetShaderResources(32, camo::kSlots - 20, camo::Images() + 20);
     }
     c->PSSetSamplers(0, 1, &g_repeat);
     return true;
@@ -2048,11 +2080,13 @@ void Frame(IDXGISwapChain* chain, ID3D11Device* device, ID3D11DeviceContext* con
     if (g_failed || !(active || g_sample.wanted)) return;
     if (!g_device && !Init(device)) { g_failed = true; return; }
     g_usesCamo = false;
+    bool camos[camo::kCamos] = {};
     for (Style& s : settings.groups) {
         if (!s.chams || s.mode != kCamo) continue;
-        if (camo::Use(device, s.camo)) g_usesCamo = true;
+        if (camo::Use(device, s.camo)) g_usesCamo = camos[s.camo] = true;
         else s.mode = kDarkMatter;
     }
+    if (camo::Arrange(camos)) context->UpdateSubresource(g_camos, 0, nullptr, camo::Rows(), 0, 0);
     if (g_sample.wanted) DrawSample(device, context);
     g_sample.wanted = false;
     if (!active) return;

@@ -296,7 +296,7 @@ static void OwnColorsRows(visuals::Style& g) {
         g_visualsDirty = true;
     }
     g_visualsDirty |= ui::Slider("Brightness", &g.camoBright, 0.1f, 5, "%.1f", true);
-    ui::Hint("From Black Ops 3, read from the game on this PC. All but Cherry Fizz are Pack-a-Punch camos.");
+    ui::Hint("From Black Ops 3, read from the game on this PC.");
 }
 
 // What only a wireframe has: something between its lines.
@@ -566,7 +566,7 @@ static void ViewPage() {
     ui::BeginCard("FIELD OF VIEW");
     changed |= ui::Switch("Enabled", &s.fov);
     if (s.degrees == 0) s.degrees = 90;
-    changed |= ui::Slider("Degrees", &s.degrees, 50, 140, "%.0f");
+    changed |= ui::Slider("Degrees", &s.degrees, 50, 170, "%.0f");
     if (game.degrees > 0) ui::Hint("The game's own is %.0f", game.degrees);
     ui::EndCard();
     ui::BeginCard("THIRD PERSON");

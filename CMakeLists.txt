@@ -31,6 +31,7 @@ set(INGAME
 add_library(FarCry5Trainer SHARED ${TRAINER} ${INGAME})
 # The same trainer with made-up people, for the stand-in
 add_library(FarCry5TrainerTest SHARED EXCLUDE_FROM_ALL ${TRAINER} tests/fake_entities.cpp)
+target_compile_definitions(FarCry5TrainerTest PRIVATE FEW_IMAGES)
 foreach(t FarCry5Trainer FarCry5TrainerTest)
   target_include_directories(${t} PRIVATE src ${IMGUI} ${MINHOOK}/include)
   target_link_libraries(${t} PRIVATE d3d11 dxgi d3dcompiler dwmapi gdi32 user32 psapi)

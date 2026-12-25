@@ -205,6 +205,17 @@ The rig has its bones at `+0x00`, count at `+0x0C`, 0x30 bytes each with the nam
 
 **Render camera** (`0xBE8080(camera)`): `+0x14`, `+0x18` field of view, `+0x1C`, `+0x20` the same for the hands, `+0x7C` eye, `+0x94` forward, `+0xA0` up, `+0xAC` right. All angles are in radians. Change it after method 38 of the camera has run.
 
+**How the field of view reaches the picture**
+
+- The camera keeps what it worked out last at `+0x11C` (world) and `+0x120` (hands). `+0x124` is used for both when it is above 0.
+- There are **two render cameras in turns**, and the game copies one to the other when it does not work the values out again. So a changed value can turn up in either of them. To tell a fresh value from your own, compare it with the camera's `+0x11C` and `+0x120`.
+- `0x37E8D0(render + 8, radians, kind)` sets a pair of values: kind 0 the world, 1 the hands, 2 the base, 3 all of them.
+- The projection is `0x43F460` (first argument: the render camera + 8). While the byte `+0x60` is set, it changes the values twice, and **each step stops at 120 degrees**:
+  1. While the byte `+0x61` is set too, `0x34FD60` multiplies the world's value by `+0x2C`, the player's own choice in the game's options. The hands are not multiplied.
+  2. `0x43C0D0` fits the world and the hands to the shape of the screen. Its 120 comes from `0x1835820`, which only returns that number.
+- While `+0x60` is 0, both steps are skipped and the pairs are taken as they are: the width, and the height. A height of 0 follows from the width. This is how the trainer gets past 120. It is confirmed in the real game, also in the build of Ubisoft+.
+- On a screen wider than 16:9 step 2 shows more to the sides, so a finished value has to include that.
+
 ## 8. Where bodies are drawn
 
 `CGraphicComponent`: `+0x110` bits 0 and 1 = has to be sent to the renderer again, `+0x111` bit 1 = take the place from the entity plus the shift at `+0x2E0`.
@@ -541,6 +552,28 @@ Nineteen more camos, added the same way. All 20 were found on a real PC, and the
 | `pap_island` | `MPUI_CAMO_ZMHD_PAP_01` | Overgrowth |
 
 No name was found for `zm_dlc2_pap06`, `dlc3_pap_01`, `dlc3_pap_03`, `pap_dlc4_01`, `03`, `05` and `zmbhd_bo1_pap`. The trainer calls them by color and map.
+
+### More camos from Black Ops 3: mastery, glowing and hidden ones
+
+34 more, also confirmed in the real game. The numbers of each are in `src/cheats/camo.cpp`.
+
+- **Files.** Most materials are in `core_common`. Some have to be looked for in `core_frontend_patch.ff`, such as `mtl_t7_camo_loot_contract` (Rage Quit) and `mtl_t7_camo_loot_contract_crystals` (Underworld).
+- **One family of shaders.** The size of the block of constants tells what a material has: 176 or 192 bytes nothing that glows, 240 a diamond that glitters, 336 or 352 one glowing layer, 432 two, 544 or 560 three, 464 one that is also bent and partly hidden by masks. A material has several such blocks, one for each pass, and the first small one is the depth pass.
+- **Which image is which.** A material's list of images uses a hash for each use:
+
+| Hash | Use |
+| --- | --- |
+| `4110aba0` | color |
+| `0f0dd359` | how the surface is bent, in red and green |
+| `986c0a6d` | gloss |
+| `043844ec` | color of the reflection |
+| `16ac89c0`, `15ac89c0`, `14ac89c0` | glowing layers from the bottom to the top |
+| `47436134` | the glowing layer, where there is only one |
+
+- **Image list.** The name of an image follows its sizes: up to four entries, 40 bytes apart, with width, height and the 64 bit key in the packs. The last one is 140 bytes before the name and is the largest. The format (a DXGI number) is 24 bytes before the name. A name that begins with a comma only refers to an image in another file.
+- **One key, several images.** Different images can share the key of a size, so a search has to fill in all of them.
+- **Names** come from `MPUI_CAMO_*` as above, for example `vip_bubbles` = Empire, `summertime_wpn` = Watermelon, `loot_chameleon_emissive` = Swindler, `loot_artofwar_goldink` = Halcyon. No text was tied for certain to Honeycomb, St. Patrick, Soviet winter, Prestige and Nightmare.
+- **Guesses:** the color that Gold reflects, the lowest layer of Gem, the glitter of the hidden green diamond, and Nightmare and Monochrome without their bending and masks. The room that the shiny ones reflect is made up.
 
 ## 12. Open questions and guesses
 

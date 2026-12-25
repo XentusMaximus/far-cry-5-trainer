@@ -84,7 +84,7 @@ void Apply() {
     entities::SetOneHit(!g_suspended && s.oneHit);
     entities::SetHitscan(!g_suspended && s.hitscan);
     entities::View v;
-    auto fov = [](float degrees) { return degrees < 20 ? 20 : degrees > 150 ? 150 : degrees; };
+    auto fov = [](float degrees) { return degrees < 20 ? 20 : degrees > 170 ? 170 : degrees; };
     if (!g_suspended) v = {s.fov && s.degrees > 0, fov(s.degrees), s.hands && s.handsDegrees > 0, fov(s.handsDegrees), {s.right / 100, s.forward / 100, s.up / 100},
                              s.third, s.thirdBack, s.thirdRight, s.thirdUp};
     entities::SetView(v);

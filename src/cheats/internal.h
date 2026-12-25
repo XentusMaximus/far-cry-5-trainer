@@ -50,6 +50,7 @@ extern Behind g_behind;  // where the camera was moved to
 struct Eye { Vector at, forward, up, right; float hands; ULONGLONG time; };  // hands: how much larger the weapon is drawn than the world
 
 extern Eye g_eye;  // guarded by g_lock
+float DrawnFov(Object* render);  // of the world, across the picture, in radians
 
 Object* ShiftsOf(Object* pawn);
 uint32_t CountOf(Object* list);

@@ -2,6 +2,8 @@
 // with a person and a player built by hand in memory.
 // Usage: entities_test.exe path\to\FC_m64.dll
 // All in one, so that the tests reach what the files keep to themselves.
+#include <functional>
+
 #include "../src/game/memory.cpp"
 #include "../src/game/entities.cpp"
 #include "../src/game/hidden.cpp"
@@ -830,7 +832,8 @@ static uint8_t *g_render, *g_holdList, *g_held, *g_animationType;
 static float g_fovNow, g_handsNow;
 static bool g_works;
 static uint8_t* AnimationType(uint8_t*) { return g_animationType; }
-static void TestCamera(uint8_t*, float, uint64_t, uint64_t) {
+static void TestCamera(uint8_t* camera, float, uint64_t, uint64_t) {
+    if (g_works) { Put(camera, kOwnFov, g_fovNow); Put(camera, kOwnNearFov, g_handsNow); }
     if (g_works) for (int i = 0; i < 2; i++) { Put(g_render, 0x14 + 4 * i, g_fovNow); Put(g_render, 0x1C + 4 * i, g_handsNow); }
 }
 static void TestHold(uint8_t*, float, uint64_t, uint64_t) {
@@ -1246,6 +1249,87 @@ static void TestView(uint8_t* base, Fake& player) {
     SetView({true, 100});
     CameraUpdate(camera, 0, 0, 0);
     CHECK(near_(fov(0x14), 100) && near_(fov(0x1C), 100));
+
+    // Two render cameras in turns, like in the game. The slider goes over the game's own value and must not stay there.
+    uint8_t* both[2] = {g_render, New(0x1000)};
+    Put(camera, 0xD0, uint8_t(1));
+    g_handsNow = 55 * kDeg;
+    for (float wanted : {65.0f, 74.0f, 75.0f, 75.0f, 76.0f, 90.0f, 120.0f, 75.0f, 65.0f}) {
+        SetView({true, wanted, true, wanted - 20});
+        for (int i = 0; i < 6; i++) {
+            g_render = both[i % 2];
+            CameraUpdate(camera, 0, 0, 0);
+            CHECK(near_(fov(0x14), wanted) && near_(fov(0x18), wanted) && near_(fov(0x1C), wanted - 20));
+        }
+        // Copied from one to the other without being worked out again: not changed twice.
+        g_works = false;
+        memcpy(both[0] + 0x14, both[1] + 0x14, 16);
+        g_render = both[0];
+        CameraUpdate(camera, 0, 0, 0);
+        CHECK(near_(fov(0x14), wanted) && near_(fov(0x1C), wanted - 20));
+        g_works = true;
+    }
+
+    // The game's own option multiplies the world's field of view and stops at 120. The slider means what is drawn.
+    for (uint8_t* r : both) { Put(r, kFovScale, 1.6f); Put(r, kFovScaled, uint8_t(1)); Put(r, kFovScaled + 1, uint8_t(1)); }
+    // What the game's own projection makes of it.
+    std::function<float(uint8_t*, bool)> project;
+    if (!memcmp(base + 0x43f460, "\x48\x8b\xc4\x48\x89\x58\x18", 7) && !memcmp(base + 0x43f594, "\xf3\x0f\x11\xb3\x34\x02", 6)) {
+        // The library is loaded without its imports. The projection needs two of them.
+        auto import = [&](uint32_t jump, float (*function)(float)) {
+            uint8_t* at = base + jump;
+            CHECK(at[0] == 0xff && at[1] == 0x25);
+            uint8_t* slot = at + 6 + At<int32_t>(at, 2);
+            DWORD old;
+            CHECK(VirtualProtect(slot, 8, PAGE_READWRITE, &old));
+            memcpy(slot, &function, 8);
+        };
+        import(0x4035382, [](float x) { return std::tan(x); });
+        import(0x4035364, [](float x) { return std::atan(x); });
+        project = [&](uint8_t* render, bool hands) {
+            alignas(16) static uint8_t out[0x2000];
+            static const float screen[2] = {1920, 1080};
+            memset(out, 0, sizeof(out));
+            Put(render, 8 + 0x5c, 0.1f); Put(render, 8 + 0x60, 1000.0f);
+            reinterpret_cast<void (*)(uint8_t*, uint8_t*, const float*, float, void*)>(base + 0x43f460)(render + 8, out, screen, 1, nullptr);
+            CHECK(At<float>(out, hands ? 0x434 : 0x430) == 0);
+            return At<float>(out, hands ? 0x238 : 0x234) / kDeg;
+        };
+        CHECK(near_(project(both[0], false), 104));  // 65 times 1.6
+    } else printf("the game's projection is not tested here\n");
+    for (float wanted : {60.0f, 75.0f, 76.0f, 100.0f, 119.0f, 120.0f, 121.0f, 150.0f, 130.0f, 90.0f, 170.0f, 60.0f, 140.0f}) {
+        SetView({true, wanted});
+        for (int i = 0; i < 4; i++) {
+            g_render = both[i % 2];
+            CameraUpdate(camera, 0, 0, 0);
+            CHECK(near_(DrawnFov(g_render) / kDeg, wanted) && (wanted > 120) == !g_render[kFovScaled]);  // above it without the game's limit
+            if (project) CHECK(near_(project(g_render, false), wanted) && near_(project(g_render, true), 55));
+            CHECK(near_(fov(0x1C), 55) && near_(GamesView().degrees, 120));
+        }
+    }
+    // The weapon alone above the limit, and both.
+    for (float world : {0.0f, 90.0f, 150.0f}) {
+        SetView({world > 0, world, true, 135});
+        for (int i = 0; i < 4; i++) {
+            g_render = both[i % 2];
+            CameraUpdate(camera, 0, 0, 0);
+            if (project) CHECK(near_(project(g_render, false), world > 0 ? world : 120) && near_(project(g_render, true), 135));
+        }
+    }
+    SetView({true, 140});
+    for (uint8_t* r : both) { g_render = r; CameraUpdate(camera, 0, 0, 0); }
+    // Copied while the limit is off, then switched off: the game's own way comes back in both.
+    memcpy(both[0], both[1], 0x100);
+    g_render = both[0];
+    g_works = false;
+    CameraUpdate(camera, 0, 0, 0);
+    CHECK(near_(DrawnFov(g_render) / kDeg, 140));
+    g_works = true;
+    SetView({});
+    for (int i = 0; i < 20; i++) { g_render = both[i % 2]; CameraUpdate(camera, 0, 0, 0); }
+    CHECK(!g_unlocked);
+    for (uint8_t* r : both) CHECK(r[kFovScaled] == 1 && near_(At<float>(r, 0x18) / kDeg, 75) && near_(DrawnFov(r) / kDeg, 120) && near_(At<float>(r, 0x14) / kDeg, 75));
+    for (uint8_t* r : both) { Put(r, kFovScaled, uint8_t(0)); Put(r, kFovScaled + 1, uint8_t(0)); }
 
     SetView({});
     TestThird(base);

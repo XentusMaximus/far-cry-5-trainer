@@ -97,7 +97,14 @@ constexpr Method kCamera = {0x42965d0, 0xf3e0d0};
 constexpr int kCameraIndex = 38;
 constexpr Function kRenderCamera = {0xbe8080, {0x48, 0x8d, 0x51, 0x1c, 0x41, 0xb0, 0x01, 0x48}};
 constexpr int kBaseFov = 0x5C, kBaseNearFov = 0x60, kHasNearFov = 0xD0;  // in the camera, radians
+// What the update worked out last, before it was handed over. The third is used for both when it is above 0.
+constexpr int kOwnFov = 0x11C, kOwnNearFov = 0x120, kForcedFov = 0x124;  // in the camera, radians
 constexpr int kFov = 0x14, kNearFov = 0x1C;  // in the render camera, each twice. Near is for hands and weapon
+// The projection (0x43f460) draws the world with kFov * kFovScale while both bytes of kFovScaled are set (0x34fd60, at most
+// 120 degrees). The scale is the player's field of view in the game's own options. While the first byte is set, the world
+// and the hands also go through 0x43c0d0, which fits them to the screen and stops at 120 as well. Otherwise the pairs of
+// values are taken as they are: the width, and the height or 0.
+constexpr int kFovScale = 0x2C, kFovScaled = 0x60;  // in the render camera
 // The player's method that works out how the weapon is held. It ends by adding a turn and a shift of
 // the hands to a list of the animation.
 constexpr Method kHold = {0x44b2758, 0x2124980};
