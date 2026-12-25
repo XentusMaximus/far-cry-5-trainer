@@ -26,9 +26,6 @@ extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND, UINT, WPARAM,
 
 namespace {
 
-constexpr int kMenuKey = VK_INSERT;
-constexpr int kOffKey = VK_END;
-
 using PresentFn = HRESULT(STDMETHODCALLTYPE*)(IDXGISwapChain*, UINT, UINT);
 using Present1Fn = HRESULT(STDMETHODCALLTYPE*)(IDXGISwapChain1*, UINT, UINT, const DXGI_PRESENT_PARAMETERS*);
 
@@ -165,8 +162,15 @@ void PollInput() {
     bool focused = GetForegroundWindow() == g_hwnd;
     auto down = [&](int vk) { return focused && (GetAsyncKeyState(vk) & 0x8000) != 0; };
 
-    bool menu = down(kMenuKey), off = down(kOffKey);
-    if (menu && !menuWas) {
+    const int menuKey = cheats::MenuKey();
+    input::SetMenuKey(menuKey);
+    bool menu = down(menuKey), off = down(input::kOffKey);
+    const bool typing = g_open && ImGui::GetIO().WantTextInput;
+    // The key that was just chosen as a hotkey can still be down.
+    static bool waited = false;
+    const bool waits = input::WaitsForKey();
+    if (waits || waited) menuWas = menu, offWas = off;
+    if (menu && !menuWas && !(typing && input::ForTyping(menuKey))) {
         shaders::SetSuspended(false);
         visuals::SetSuspended(false);
         cheats::SetSuspended(false);
@@ -175,13 +179,13 @@ void PollInput() {
     static bool thirdWas = false;
     int thirdKey = int(cheats::settings.thirdKey);
     bool third = thirdKey > 0 && down(thirdKey);
-    if (third && !thirdWas && !(g_open && ImGui::GetIO().WantTextInput)) cheats::ToggleThird();
+    if (third && !thirdWas && !typing && !waits && !waited && thirdKey != menuKey) cheats::ToggleThird();
     thirdWas = third;
     int aimKey = int(cheats::settings.aimKey);
     entities::HoldJump(!g_open && down(VK_SPACE));
     entities::AllowShooting(focused && !g_open);
     entities::HoldAim(focused && !g_open && (aimKey <= 0 || down(aimKey)));
-    if (off && !offWas && !(g_open && ImGui::GetIO().WantTextInput)) {
+    if (off && !offWas && !typing) {
         // The DLL and its hooks stay: another overlay may have hooked on top of them.
         if (g_open) SetOpen(false);
         shaders::SetPink(0);
@@ -190,6 +194,7 @@ void PollInput() {
         cheats::SetSuspended(true);
         Log("Switched off with End");
     }
+    waited = waits;
     menuWas = menu;
     offWas = off;
 

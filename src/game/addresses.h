@@ -3,12 +3,14 @@
 
 #include <windows.h>
 
-// Every place below was found in this build of FC_m64.dll. In another build they would point
-// at something else, so nothing is used until the build and the functions have been compared.
+// Every place below was found in the normal build of FC_m64.dll. The one of Ubisoft+ (bin_plus) was made from
+// the same code 38 minutes later and has everything at the same places. In another build they would point at something else, so nothing is used until the build and the functions have been compared.
 // How they were found is in the reverse engineering notes.
 namespace entities {
 
-constexpr DWORD kBuild = 1743608884;  // time stamp in the file's header
+constexpr DWORD kBuild = 1743608884, kPlusBuild = 1743611148;  // time stamps in the files' headers
+// Many functions only jump into the protected code, which begins here. That part differs between the two builds.
+constexpr uint32_t kProtected = 0x57ce000;
 struct Function { uint32_t at; uint8_t start[8]; };
 constexpr Function kRelationship = {0x260bfc0, {0x48, 0x89, 0x5c, 0x24, 0x10, 0x48, 0x89, 0x6c}};
 constexpr Function kBoneIndex = {0x7e0800, {0xe9, 0x6b, 0x71, 0xa7, 0x06, 0xcc, 0xcc, 0xcc}};
@@ -239,12 +241,12 @@ constexpr int kProduct = 0x58;                        // in a recipe
 constexpr int kCrafted = 12, kSold = 18;              // reasons of kRemoveItem
 constexpr uint32_t kSpecialItems = 0x5059f48;
 constexpr int kMoneyItem = 0x28A8;
-constexpr int kEnoughMoney = 50000, kFullPurse = 99999;
+constexpr int kFullPurse = 999999;
 constexpr uint32_t kPotionItem = 0x447c530;           // second table of CInventoryItemPotion, a homeopathic
 constexpr int kPotionActive = 0x60, kPotionSeconds = 0x64;
 constexpr Function kAbilitiesClass = {0xfd50f0, {0xe9, 0x8b, 0x22, 0x75, 0x08, 0xcc, 0xcc, 0xcc}};
 constexpr uint32_t kAbilitiesTable = 0x43e3ca8;       // CFCXPlayerAbilitiesComponent
-constexpr int kPerkPoints = 0xE8, kEnoughPerks = 99;
+constexpr int kPerkPoints = 0xE8, kEnoughPerks = 999999;
 // The shop: a list of things, why each can be locked, and a state for each number: 0 locked, 1 for sale, 3 owned.
 constexpr uint32_t kShop = 0x4fd27b8, kShopStates = 0x507aa10;
 constexpr int kShopList = 0x58;

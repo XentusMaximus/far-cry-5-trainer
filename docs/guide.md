@@ -1,6 +1,6 @@
 # User guide
 
-Press **Insert** to show or hide the menu. While it is open, the mouse and keyboard only control the menu. All settings are saved in the `FarCry5Trainer` folder in the game's `bin` folder.
+Press **Insert** to show or hide the menu. You can set another key on the View page. While it is open, the mouse and keyboard only control the menu. All settings are saved in the `FarCry5Trainer` folder in the game's `bin` folder (`bin_plus` with Ubisoft+).
 
 ## Recolor the light
 
@@ -113,9 +113,11 @@ The **View** page changes your camera. The settings are saved in `cheats.ini`.
 
 It also has the switch for the **watermark** at the top right: the name, your frames per second and your PC's time. It stays while the menu is closed, and End hides it.
 
+The **Menu** card sets the **hotkey** that shows and hides the menu. Click the button, then press the new key or mouse button. Escape or a click cancels. End, Escape, the left Ctrl, Alt and the Windows key are not possible, and neither are keys that the trainer already uses for something else. Pick a key that the game does not use, because the game notices it too. If you forget the key, look for it in the lower left of the menu, or delete the line `menu.key` in `cheats.ini` to get Insert back.
+
 - **Field of view** replaces the one from the game's options. Aiming down sights still zooms in.
 - **Viewmodel** has its own field of view for your hands and weapon, and moves them left or right, back or forward, down or up. The position returns to normal while you aim, so the sights still line up.
-- **Third person** puts the camera behind you, with a distance and a shift to the side and up. **F7** switches it, and you can choose another key. The camera stops at walls. Shots still go where the game aims them, so at short range they can land a little beside the middle of the screen.
+- **Third person** puts the camera behind you, with a distance and a shift to the side and up. **F7** switches it. To set another **hotkey**, click its button and press the new key, or Backspace for none. The camera stops at walls. Shots still go where the game aims them, so at short range they can land a little beside the middle of the screen.
 
 It works in first person. Other cameras, such as in cutscenes, are left alone.
 
@@ -139,8 +141,8 @@ The **Player** page has the cheats for your body, your weapons and your enemies,
 - **Super speed**: you walk and sprint 1.1 to 5 times as fast.
 - **Stealth mode**: the senses of people and animals pass over you. Who already fights you can need a moment to forget you.
 - **Jam enemies' weapons**: hostile people aim at you, but no shot comes out. They can still throw things and hit you.
-- **Infinite money**: when you have less than 50,000 dollars, your purse is filled to 99,999. Silver bars are not touched.
-- **Infinite perk points**: you always have at least 99.
+- **Infinite money**: your purse is filled to 999,999 dollars, and again after you spend some. Silver bars are not touched.
+- **Infinite perk points**: you get 999,999, and what you spend comes back when you leave the menu.
 - **Unlock all shop items**: what waits for quests, outposts, finds, perks or the resistance level is for sale. Paid add-ons, Ubisoft Club and online items stay locked. Switching it off locks what you have not bought again.
 - **No crafting requirement**: you can craft without the ingredients. The game may still show them as missing.
 - **Infinite components** and **infinite homeopathics**: they are not used up. You need them once.

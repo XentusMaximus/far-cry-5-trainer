@@ -35,16 +35,16 @@ The [user guide](docs/guide.md) explains every page.
 
 ## Getting started
 
-1. Open `build.bat` in a text editor and set `GAME` to your game's `bin` folder, the one with `FarCry5.exe`.
+1. Open `build.bat` in a text editor and set `GAME` to your game's `bin` folder, the one with `FarCry5.exe`. With Ubisoft+ it is `bin_plus`.
 2. Double-click `build.bat`. The first time, it offers to download a compiler into the `tools` folder (236 MB, about 900 MB unpacked). Nothing gets installed in Windows.
 3. Copy `game-folder\winmm.dll` into the game's `bin` folder. You only need to do this once, and no file of the game is replaced.
 4. Start the game and load your save.
 
 | Key | Action |
 |---|---|
-| **Insert** | Show or hide the menu |
-| **End** | Switch everything off. Insert brings it back |
-| **F7** | Third person (can be changed) |
+| **Insert** | Show or hide the menu. You can set another key on the View page |
+| **End** | Switch everything off. The menu's key brings it back |
+| **F7** | Third person. You can set another key on the View page |
 
 **To play without the trainer**, rename `winmm.dll` in the game's folder to `winmm.dll.off`. Always do this before co-op or Arcade.
 

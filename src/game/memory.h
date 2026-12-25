@@ -27,6 +27,8 @@ using SkeletonFn = Object* (*)(Object* self);
 // The functions that reading people needs.
 struct Game {
     uint8_t* base;
+    uint32_t size;  // of FC_m64.dll in memory
+    bool plus;      // the Ubisoft+ build
     RelationshipFn relationship;
     BoneIndexFn boneIndex;
     BonePositionFn bonePosition;
@@ -60,11 +62,13 @@ __attribute__((noinline)) bool Guarded(Call& call) {
 void StartGuard();
 bool IsGuarded();  // whether this thread is inside Guarded
 
+// Whether a function begins with the expected bytes. In the Ubisoft+ build jumps into the protected code lead elsewhere in it.
+bool Begins(const Function& f);
 // Finds a function. False when its first bytes are not the expected ones.
 template <typename Fn>
 bool Resolve(const Function& f, Fn& out) {
     out = reinterpret_cast<Fn>(g_game.base + f.at);
-    return !memcmp(g_game.base + f.at, f.start, sizeof(f.start));
+    return Begins(f);
 }
 
 // Whether a slot of a table holds what is expected, and putting our own function there.

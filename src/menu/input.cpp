@@ -2,6 +2,7 @@
 #include "imgui.h"
 #include "game/log.h"
 
+#include <cstdio>
 #include <vector>
 
 // Defined in imgui_impl_win32.cpp.
@@ -23,6 +24,10 @@ constexpr UINT kUpdate = WM_APP;
 DWORD g_threadId;
 volatile LONG g_refused;
 HWND volatile g_target;  // window to capture for, or null
+volatile LONG g_menuKey = VK_INSERT;
+volatile LONG g_typing;   // a text box is active
+volatile LONG g_waiting;  // for the key of a hotkey
+volatile LONG g_waited;   // the key that was pressed then
 
 SRWLOCK g_lock = SRWLOCK_INIT;  // guards the members below
 std::vector<Event> g_events;
@@ -40,6 +45,9 @@ void Push(const Event& e) {
 }
 
 bool Active() { HWND target = g_target; return target && GetForegroundWindow() == target; }
+
+// The first one counts, until it is taken.
+void NoteKey(int vk) { InterlockedCompareExchange(&g_waited, vk, 0); }
 
 LRESULT CALLBACK MouseHook(int code, WPARAM msg, LPARAM lp) {
     if (code != HC_ACTION) return CallNextHookEx(nullptr, code, msg, lp);
@@ -59,7 +67,13 @@ LRESULT CALLBACK MouseHook(int code, WPARAM msg, LPARAM lp) {
     case WM_XBUTTONUP: button = HIWORD(m.mouseData) == XBUTTON1 ? 3 : 4; break;
     }
     if (button >= 0) {
-        if (down && active) {
+        static const int kCodes[] = {VK_LBUTTON, VK_RBUTTON, VK_MBUTTON, VK_XBUTTON1, VK_XBUTTON2};
+        if (down && active && g_waiting) {
+            g_blockedButton[button] = true;
+            NoteKey(kCodes[button]);
+            return 1;
+        }
+        if (down && active && kCodes[button] != g_menuKey) {
             g_blockedButton[button] = true;
             Push({Event::Button, button, true, 0});
             return 1;
@@ -92,8 +106,9 @@ LRESULT CALLBACK MouseHook(int code, WPARAM msg, LPARAM lp) {
 }
 
 bool PassToWindows(const KBDLLHOOKSTRUCT& k) {
+    if (int(k.vkCode) == g_menuKey) return !(g_typing && ForTyping(k.vkCode));
     switch (k.vkCode) {
-    case VK_INSERT: case VK_END:  // our own hotkeys
+    case kOffKey:
     case VK_SHIFT: case VK_LSHIFT: case VK_RSHIFT:
     case VK_CONTROL: case VK_LCONTROL: case VK_RCONTROL:
     case VK_MENU: case VK_LMENU: case VK_RMENU:
@@ -134,6 +149,13 @@ LRESULT CALLBACK KeyHook(int code, WPARAM msg, LPARAM lp) {
         if (key != ImGuiKey_None) Push({Event::Key, key, false, 0});
         return 1;
     }
+    // Held since it was chosen as the hotkey: this is not a new press of it.
+    if (g_blockedKey[vk] && vk == g_menuKey) return 1;
+    if (Active() && g_waiting && vk != VK_LWIN && vk != VK_RWIN && !(k.flags & LLKHF_ALTDOWN)) {
+        g_blockedKey[vk] = true;
+        NoteKey(vk);
+        return 1;
+    }
     if (!Active() || PassToWindows(k)) return CallNextHookEx(nullptr, code, msg, lp);
 
     g_blockedKey[vk] = true;
@@ -153,11 +175,12 @@ void PollKeys() {
     g_keysStart = false;
     for (int vk = VK_BACK; vk < 255; vk++) {
         switch (vk) {
-        case VK_INSERT: case VK_END: case VK_LWIN: case VK_RWIN: case VK_SNAPSHOT: case VK_CAPITAL: case VK_NUMLOCK:
+        case kOffKey: case VK_LWIN: case VK_RWIN: case VK_SNAPSHOT: case VK_CAPITAL: case VK_NUMLOCK:
         case VK_SHIFT: case VK_CONTROL: case VK_MENU:
             continue;
         }
         if (vk >= VK_LSHIFT && vk <= VK_RMENU) continue;
+        if (vk == g_menuKey && !(g_typing && ForTyping(vk))) { was[vk] = true; continue; }
         const SHORT state = GetAsyncKeyState(vk);
         const bool down = active && (state & 0x8000);
         if (start) { was[vk] = down; repeat[vk] = ~0ull; continue; }
@@ -177,6 +200,22 @@ void PollKeys() {
             TypeKey(BYTE(vk), scan & 0xFF);
         }
         if (!down && (pressed || was[vk]) && key != ImGuiKey_None) Push({Event::Key, key, false, 0});
+        was[vk] = down;
+    }
+}
+
+// The same for a hotkey that is being set, with every key and button.
+void PollWaiting() {
+    static bool was[256];
+    static bool waited;
+    const bool active = Active(), start = !waited;
+    waited = g_waiting != 0;
+    if (!waited) return;
+    for (int vk = 1; vk < 255; vk++) {
+        if (vk == VK_CANCEL || vk == VK_SHIFT || vk == VK_CONTROL || vk == VK_MENU || vk == VK_LWIN || vk == VK_RWIN) continue;
+        const SHORT state = GetAsyncKeyState(vk);
+        const bool down = (state & 0x8000) != 0;
+        if (!start && active && !was[vk] && (down || (state & 1))) NoteKey(vk);
         was[vk] = down;
     }
 }
@@ -242,12 +281,48 @@ void Capture(HWND hwnd) {
 
 void Release() {
     g_target = nullptr;
+    WaitForKey(false);
+    g_typing = 0;
     PostThreadMessageW(g_threadId, kUpdate, 0, 0);
 }
 
 bool Working() { return !g_refused; }
 
+void SetMenuKey(int vk) { InterlockedExchange(&g_menuKey, vk); }
+
+bool ForTyping(int vk) {
+    return vk > VK_XBUTTON2 && vk != VK_INSERT && vk != VK_PAUSE && vk != VK_SCROLL && !(vk >= VK_F1 && vk <= VK_F24);
+}
+
+void WaitForKey(bool wait) {
+    InterlockedExchange(&g_waited, 0);
+    InterlockedExchange(&g_waiting, wait);
+}
+bool WaitsForKey() { return g_waiting != 0; }
+int TakeKey() { return int(InterlockedExchange(&g_waited, 0)); }
+
+void KeyName(int vk, char* out, int size) {
+    static const struct { int vk; const char* name; } kNames[] = {
+        {VK_LBUTTON, "Left click"}, {VK_RBUTTON, "Right click"}, {VK_MBUTTON, "Middle click"}, {VK_XBUTTON1, "Mouse 4"}, {VK_XBUTTON2, "Mouse 5"},
+        {VK_BACK, "Backspace"}, {VK_TAB, "Tab"}, {VK_RETURN, "Enter"}, {VK_PAUSE, "Pause"}, {VK_CAPITAL, "Caps Lock"}, {VK_ESCAPE, "Escape"},
+        {VK_SPACE, "Space"}, {VK_PRIOR, "Page Up"}, {VK_NEXT, "Page Down"}, {VK_END, "End"}, {VK_HOME, "Home"}, {VK_LEFT, "Left"}, {VK_UP, "Up"},
+        {VK_RIGHT, "Right"}, {VK_DOWN, "Down"}, {VK_SNAPSHOT, "Print Screen"}, {VK_INSERT, "Insert"}, {VK_DELETE, "Delete"}, {VK_APPS, "Menu key"},
+        {VK_MULTIPLY, "Num *"}, {VK_ADD, "Num +"}, {VK_SUBTRACT, "Num -"}, {VK_DECIMAL, "Num ."}, {VK_DIVIDE, "Num /"}, {VK_NUMLOCK, "Num Lock"},
+        {VK_SCROLL, "Scroll Lock"}, {VK_LSHIFT, "Left Shift"}, {VK_RSHIFT, "Right Shift"}, {VK_LCONTROL, "Left Ctrl"}, {VK_RCONTROL, "Right Ctrl"},
+        {VK_LMENU, "Left Alt"}, {VK_RMENU, "Right Alt"}};
+    for (const auto& n : kNames) if (n.vk == vk) { snprintf(out, size, "%s", n.name); return; }
+    if (vk >= VK_F1 && vk <= VK_F24) { snprintf(out, size, "F%d", vk - VK_F1 + 1); return; }
+    if (vk >= VK_NUMPAD0 && vk <= VK_NUMPAD9) { snprintf(out, size, "Num %d", vk - VK_NUMPAD0); return; }
+    // What is printed on the key in the person's keyboard layout. The highest bit marks a dead key.
+    HWND window = g_target;
+    HKL layout = GetKeyboardLayout(window ? GetWindowThreadProcessId(window, nullptr) : 0);
+    WCHAR text[2] = {WCHAR(MapVirtualKeyExW(vk, MAPVK_VK_TO_CHAR, layout) & 0x7FFF), 0};
+    if (text[0] <= 32 || !WideCharToMultiByte(CP_UTF8, 0, text, -1, out, size, nullptr, nullptr)) snprintf(out, size, "Key %d", vk);
+}
+
 void Feed() {
+    PollWaiting();
+    if (g_waiting) g_keysStart = true;  // what is pressed now is only for the hotkey
     PollKeys();
     std::vector<Event> events;
     float x, y;
@@ -261,6 +336,7 @@ void Feed() {
     ReleaseSRWLockExclusive(&g_lock);
 
     ImGuiIO& io = ImGui::GetIO();
+    InterlockedExchange(&g_typing, io.WantTextInput);
     io.AddMousePosEvent(x, y);
     io.AddKeyEvent(ImGuiMod_Shift, (GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0);
     io.AddKeyEvent(ImGuiMod_Ctrl, (GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0);

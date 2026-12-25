@@ -1,3 +1,4 @@
+#include "input.h"
 #include "menu.h"
 #include "game/capture.h"
 #include "cheats/aim.h"
@@ -376,6 +377,45 @@ static void ChamsPage() {
     ui::EndCards();
 }
 
+// A button that waits for the next key. Escape or a click leaves the key as it is. Only one waits at a time.
+static bool KeyRow(cheats::Settings& s, bool third) {
+    static bool waitsThird;       // which of the two buttons waits
+    static char problems[2][96];
+    char* problem = problems[third];
+    const int now = third ? int(s.thirdKey) : cheats::MenuKey();
+    char name[32] = "None";
+    if (now > 0) input::KeyName(now, name, sizeof(name));
+    if (ui::KeyButton("Hotkey", name, input::WaitsForKey() && waitsThird == third)) {
+        problems[0][0] = problems[1][0] = 0;
+        waitsThird = third;
+        input::WaitForKey(true);
+    }
+    const bool waits = input::WaitsForKey() && waitsThird == third;
+    bool changed = false;
+    if (int vk = waits ? input::TakeKey() : 0) {
+        input::WaitForKey(false);
+        input::KeyName(vk, name, sizeof(name));
+        const char* user = vk == input::kOffKey ? "for switching everything off" : !third && vk == int(s.thirdKey) ? "for third person" :
+                           third && vk == cheats::MenuKey() ? "for the menu" : vk == int(s.aimKey) ? "for the aimbot" : nullptr;
+        if (vk == VK_ESCAPE || vk == VK_LBUTTON || vk == VK_RBUTTON) {
+        } else if (third && vk == VK_BACK) {
+            s.thirdKey = 0;
+            changed = true;
+        } else if (user) {
+            snprintf(problem, sizeof(problems[0]), "%s is already used %s.", name, user);
+        } else if (!cheats::CanBeHotkey(vk)) {
+            snprintf(problem, sizeof(problems[0]), "%s can't be used for this.", name);
+        } else {
+            (third ? s.thirdKey : s.menuKey) = float(vk);
+            changed = true;
+        }
+    }
+    if (input::WaitsForKey() && waitsThird == third) ui::Hint(third ? "Escape or a click cancels. Backspace removes the key." : "Escape or a click cancels.");
+    else if (problem[0]) ui::Hint("%s", problem);
+    else if (!third) ui::Hint("Shows and hides the menu. Pick a key that the game does not use.");
+    return changed;
+}
+
 static void ViewPage() {
     cheats::Settings& s = cheats::settings;
     entities::GameView game = entities::GamesView();
@@ -392,14 +432,7 @@ static void ViewPage() {
     changed |= ui::Slider("Distance", &s.thirdBack, 1, 8, "%.1f m");
     changed |= ui::Slider("Left / right", &s.thirdRight, -1.5f, 1.5f, "%.2f m");
     changed |= ui::Slider("Down / up", &s.thirdUp, -1, 1.5f, "%.2f m");
-    static const char* const kKeys[] = {"None", "F6", "F7", "F8", "F10", "Mouse 4", "Mouse 5"};
-    static const int kCodes[] = {0, VK_F6, VK_F7, VK_F8, VK_F10, VK_XBUTTON1, VK_XBUTTON2};
-    int key = 0;
-    for (int i = 0; i < IM_ARRAYSIZE(kCodes); i++) if (kCodes[i] == int(s.thirdKey)) key = i;
-    if (ui::Choice("Key", &key, kKeys, IM_ARRAYSIZE(kKeys))) {
-        s.thirdKey = float(kCodes[key]);
-        changed = true;
-    }
+    changed |= KeyRow(s, true);
     ui::Hint("The camera stops at walls.");
     ui::EndCard();
     if (s.fov || s.hands || s.third) {
@@ -435,6 +468,9 @@ static void ViewPage() {
     ui::BeginCard("WATERMARK");
     changed |= ui::Switch("Enabled", &s.watermark);
     ui::Hint("The name, frames per second and time at the top right. It stays when the menu is closed.");
+    ui::EndCard();
+    ui::BeginCard("MENU");
+    changed |= KeyRow(s, false);
     ui::EndCard();
     ui::EndCards();
     if (changed) {
@@ -845,7 +881,9 @@ void DrawMenu() {
             ImGui::SetCursorPosY(ImGui::GetWindowHeight() - Px(74));
             ImGui::SetCursorPosX(ImGui::GetCursorPosX() + Px(8));
             ImGui::BeginGroup();
-            ui::Hint("%.0f FPS\nInsert: show or hide\nEnd: switch off", ImGui::GetIO().Framerate);
+            char key[32];
+            input::KeyName(cheats::MenuKey(), key, sizeof(key));
+            ui::Hint("%.0f FPS\n%s: show or hide\nEnd: switch off", ImGui::GetIO().Framerate, key);
             ImGui::EndGroup();
         }
         ImGui::EndChild();

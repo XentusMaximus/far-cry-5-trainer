@@ -1,8 +1,8 @@
 # Far Cry 5: reverse engineering notes
 
-What was found out about the game while building the trainer, for continuing the work later. Last updated 2026-12-24.
+What was found out about the game while building the trainer, for continuing the work later. Last updated 2026-12-25.
 
-- **Build:** `FC_m64.dll` with time stamp 1743608884, 250,234,888 bytes, SHA-256 `00833fae4d5d70213158a146ca98439b28a8e962b934885ecccd906204880af2` (Ubisoft Connect). **Every address below is only right for this build.**
+- **Build:** `FC_m64.dll` with time stamp 1743608884, 250,234,888 bytes, SHA-256 `00833fae4d5d70213158a146ca98439b28a8e962b934885ecccd906204880af2` (Ubisoft Connect). **Every address below is only right for this build and the Ubisoft+ one, see section 1.**
 - **Addresses** are offsets from the start of `FC_m64.dll` in memory. In a disassembler add the image base `0x180000000`.
 - **Status:** "seen" means that it works in the real game. "From code" means that it was read in the code or tested with made-up objects only. Where nothing is said, the trainer uses it in the real game without errors.
 - The addresses are in the trainer's `src\game\addresses.h`. The code that uses them is in `src\game` (reading the game) and in `src\cheats`, one file for each feature. Direct3D is in `src\cheats\visuals.cpp`, `src\game\shaders.cpp` and `src\game\dxbc.cpp`.
@@ -23,6 +23,14 @@ Files next to this one, all made by scanning the DLL:
 - Many functions are only a jump (`E9`) into `.xpdata`, from 0x57CE000. That code is often shuffled and harder to read. Follow the jump, but call the first address.
 - `.pdata` is not the usual exception table; take its place from the PE header. It gives the start and end of nearly every function, also chained parts.
 - C++ RTTI names exist for only about 840 types. Instead, the engine's own classes have **class getters** (see below) that contain their names.
+
+**The Ubisoft+ version** is in `bin_plus` instead of `bin`. Its `FC_m64.dll` has the time stamp 1743611148 and 307,797,512 bytes. It was built from the same code 38 minutes later. Compared byte by byte:
+
+- Tables, data and the plain code are at the same places, so all addresses in these notes also fit there. The changing data (`.sbss`) is the same.
+- The protected code from 0x57CE000 on is laid out differently. So a function that is only a jump has another jump target. Compare the `E9` and the padding behind the jump, not the target.
+- Some of the section names differ. Do not look for sections by name.
+- 34 short ranges of the plain code differ in other ways, such as `0x9C7AE1` and `0xD3CAA0`. No address from these notes is in or near them.
+- The tests that run the game's own code pass with both files. The running Ubisoft+ game was not seen yet.
 
 ## 2. Basic objects
 
@@ -326,9 +334,9 @@ Read from the code and tested with the game's own functions on made-up objects. 
 - **Senses:** `CSensorySystem` has table `0x46092A0`. A byte at `[[sensory + 0x210]] + 0x614` makes one AI blind (script function SetIsBlind).
 - **Time:** `[0x4EB59F8] + 0x70` is how fast the game runs, a double, 1 = normal. Written by SetSlowMotion and by the game itself.
 - **Inventory** (table `0x447D7E8`): methods 42 add, 46 remove, 53 set the number, 54 get the number, 56 how many more fit, 145 whether a recipe can be crafted (ingredients at recipe `+0x90`, 0x18 bytes each, product at `+0x58`). Removing with reason 12 is crafting, 18 selling.
-- **Money** is an item, its number is at `[0x5059F48] + 0x28A8`.
+- **Money** is an item, its number is at `[0x5059F48] + 0x28A8`. The trainer fills it to 999,999. Whether the game has a lower limit is not known; the trainer reads the amount back and accepts what is there.
 - **Homeopathics:** `CInventoryItemPotion` (second table `0x447C530` at `+8`): `+0x4C` how many, `+0x60` works now, `+0x64` seconds left, run down by `0x1F69180`. At 0 that calls `0x1F62300(item, 0, 1)`, which also takes the effect away. So an effect is ended early by writing a very small number of seconds, not 0: with 0 the update does nothing and the effect stays.
-- **Perk points:** `CFCXPlayerAbilitiesComponent` (getter `0xFD50F0`, table `0x43E3CA8`): `+0xE8` to spend, `+0xEC` earned, `+0xF0` spent. `0x1A62CD0` adds some.
+- **Perk points:** `CFCXPlayerAbilitiesComponent` (getter `0xFD50F0`, table `0x43E3CA8`): `+0xE8` to spend, `+0xEC` earned, `+0xF0` spent. `0x1A62CD0` adds some. `0x1A507F0` buys one: its price (`+0x9C` of the perk) is taken from `+0xE8` and added to `+0xF0`. The player's update does not run while the perk menu is open, so a refill from there only comes after it is closed.
 - **Fishing:** the slot `0x44B3EC0` holds the update of the state. The state starts at `self - *(int*)(self - 4) - 0x438`: `+0x27C` how whole the line is, `+0x3D4` for how long it has been at 0.
 - **Countdowns with a name:** a tree at `[0x4FAE588] + 0x50`, sorted like the one for items. A timer has `+0x40` seconds and `+0x48` flags (1 runs, 2 counts up). `0xD7DAE0(timer, seconds, false)` sets it.
 - **Countdowns of activities:** method 26 of `0x464D558` is called for each running activity. Its objectives are at `[+0x68]` (`+8` list, `+0x14` number), each with a timer at `+0x58`. `0x2E18870(timer, seconds)` adds to its limit.

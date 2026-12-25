@@ -492,6 +492,21 @@ bool Tabs(const char* const* names, const bool* marked, int count, int* value) {
     return changed;
 }
 
+bool KeyButton(const char* name, const char* key, bool waits) {
+    Row row(name);
+    ImGui::PushID(name);
+    float w = std::floor(row.box.GetWidth() * 0.52f);
+    ImVec2 next = ImGui::GetCursorScreenPos();
+    ImGui::SetCursorScreenPos(ImVec2(row.box.Max.x - w, row.middle - ImGui::GetFrameHeight() / 2));
+    char label[64];
+    snprintf(label, sizeof(label), "%s###key", waits ? "Press a key..." : key);
+    bool clicked = Button(label, waits, w);
+    ImGui::SetCursorScreenPos(next);
+    ImGui::Dummy(row.box.GetSize());
+    ImGui::PopID();
+    return clicked;
+}
+
 bool Button(const char* name, bool primary, float width) {
     if (primary) {
         ImGui::PushStyleColor(ImGuiCol_Button, IM_COL32(0, 122, 184, 255));

@@ -63,7 +63,7 @@ void HookHiddenTest() {
     JobFn expected = nullptr, body = nullptr;
     auto matches = [](const Function& f, JobFn& out) {
         out = reinterpret_cast<JobFn>(g_game.base + f.at);
-        return !memcmp(g_game.base + f.at, f.start, sizeof(f.start));
+        return Begins(f);
     };
     if (!matches(kHiddenTest, expected) || !matches(kHiddenTestBody, body) || now != reinterpret_cast<void*>(expected)) {
         Log("Visuals: the hidden test is not what was expected, so people fully behind walls get a simple body");

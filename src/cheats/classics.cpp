@@ -315,10 +315,13 @@ void FillPurse(Object* inventory) {
     uint64_t money = items ? At<uint64_t>(items, kMoneyItem) : 0;
     if (!money || money == ~0ull) return;
     int has = At<QuantityFn>(At<Object*>(inventory, 0), kQuantityIndex * 8)(inventory, money);
-    if (has < 0 || has >= kEnoughMoney) return;
+    static int most = kFullPurse;  // less if the game does not let the purse get so full
+    if (has < 0 || has >= most) return;
     At<SetQuantityFn>(At<Object*>(inventory, 0), kSetQuantityIndex * 8)(inventory, money, kFullPurse);
+    int now = At<QuantityFn>(At<Object*>(inventory, 0), kQuantityIndex * 8)(inventory, money);
+    most = std::min(kFullPurse, std::max(now, 1));
     static volatile LONG logged;
-    if (InterlockedIncrement(&logged) <= 5) Log("Classics: filled the purse from %d to %d dollars", has, At<QuantityFn>(At<Object*>(inventory, 0), kQuantityIndex * 8)(inventory, money));
+    if (InterlockedIncrement(&logged) <= 5) Log("Classics: filled the purse from %d to %d dollars", has, now);
 }
 
 void UpdateBag(Object* entity) {
@@ -349,7 +352,7 @@ void UpdatePerks(Object* entity) {
         Object* abilities = Component(entity, g_abilitiesClass());
         if (!abilities || At<Object*>(abilities, 0) != g_game.base + kAbilitiesTable) return;
         int has = At<int>(abilities, kPerkPoints);
-        if (has < 0 || has >= kEnoughPerks) return;
+        if (has >= kEnoughPerks) return;
         memcpy(abilities + kPerkPoints, &kEnoughPerks, 4);
         static volatile LONG logged;
         if (InterlockedIncrement(&logged) <= 5) Log("Classics: perk points from %d to %d", has, kEnoughPerks);

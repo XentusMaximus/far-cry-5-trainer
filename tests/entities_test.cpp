@@ -472,6 +472,9 @@ static void TestClassics(uint8_t* base, Fake& player, Fake& enemy) {
     c = {}; c.money = c.perks = true; Put(abilities, kPerkPoints, 2);
     SetClassics(c); UpdateClassics(player.pawn);
     CHECK(g_dollars == kFullPurse && At<int>(abilities, kPerkPoints) == kEnoughPerks);
+    // What was spent comes back, also when it was only a little. The purse is looked at twice a second.
+    g_dollars -= 100; Put(abilities, kPerkPoints, kEnoughPerks - 3); Sleep(520); UpdateClassics(player.pawn);
+    CHECK(g_dollars == kFullPurse && At<int>(abilities, kPerkPoints) == kEnoughPerks);
     done(); g_dollars = 5; UpdateClassics(player.pawn); CHECK(g_dollars == 5);
 
     // Crafting, with the game's own check of the ingredients.

@@ -319,11 +319,15 @@ bool IsPlayersHandle(Object* handle) {
 bool Bind(uint8_t* base) {
     auto* dos = reinterpret_cast<IMAGE_DOS_HEADER*>(base);
     auto* nt = reinterpret_cast<IMAGE_NT_HEADERS64*>(base + dos->e_lfanew);
-    if (nt->FileHeader.TimeDateStamp != kBuild) {
-        Log("Visuals: this is another version of the game (FC_m64.dll %lu)", static_cast<unsigned long>(nt->FileHeader.TimeDateStamp));
+    const DWORD build = nt->FileHeader.TimeDateStamp;
+    if (build != kBuild && build != kPlusBuild) {
+        Log("Visuals: this is another version of the game (FC_m64.dll %lu)", static_cast<unsigned long>(build));
         return false;
     }
     g_game.base = base;
+    g_game.size = nt->OptionalHeader.SizeOfImage;
+    g_game.plus = build == kPlusBuild;
+    if (g_game.plus) Log("Visuals: this is the Ubisoft+ version of the game");
     bool ok = Resolve(kRelationship, g_game.relationship) && Resolve(kBoneIndex, g_game.boneIndex) &&
               Resolve(kBonePosition, g_game.bonePosition) && Resolve(kGraphicClass, g_game.graphicClass) &&
               Resolve(kCountersClass, g_game.countersClass) && Resolve(kAgentClass, g_game.agentClass) &&

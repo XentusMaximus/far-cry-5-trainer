@@ -33,6 +33,18 @@ bool IsGuarded() {
 #endif
 }
 
+bool Begins(const Function& f) {
+    const uint8_t* code = g_game.base + f.at;
+    if (!memcmp(code, f.start, sizeof(f.start))) return true;
+    if (!g_game.plus || f.start[0] != 0xe9 || code[0] != 0xe9 || memcmp(code + 5, f.start + 5, 3)) return false;
+    auto target = [&f](const uint8_t* from) {
+        int32_t jump;
+        memcpy(&jump, from + 1, sizeof(jump));
+        return int64_t(f.at) + 5 + jump;
+    };
+    return target(f.start) >= kProtected && target(code) >= kProtected && target(code) < g_game.size;
+}
+
 bool Is(const Method& m, int index) { return At<uint8_t*>(g_game.base + m.table, index * 8) == g_game.base + m.function; }
 
 }  // namespace entities

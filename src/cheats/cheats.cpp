@@ -32,7 +32,7 @@ static const struct { const char* key; float Settings::*value; } kNumbers[] = {
     {"rapidfire.speed", &Settings::rapidSpeed}, {"speed.times", &Settings::fastSpeed}, {"slowmotion.times", &Settings::slowSpeed},
     {"fov.degrees", &Settings::degrees}, {"viewmodel.degrees", &Settings::handsDegrees},
     {"viewmodel.right", &Settings::right}, {"viewmodel.forward", &Settings::forward}, {"viewmodel.up", &Settings::up},
-    {"third.back", &Settings::thirdBack}, {"third.right", &Settings::thirdRight}, {"third.up", &Settings::thirdUp}, {"third.key", &Settings::thirdKey},
+    {"third.back", &Settings::thirdBack}, {"third.right", &Settings::thirdRight}, {"third.up", &Settings::thirdUp}, {"third.key", &Settings::thirdKey}, {"menu.key", &Settings::menuKey},
     {"aim.mode", &Settings::aimMode}, {"aim.part", &Settings::aimPart}, {"aim.degrees", &Settings::aimDegrees}, {"aim.distance", &Settings::aimDistance},
     {"aim.smooth", &Settings::aimSmooth}, {"aim.key", &Settings::aimKey},
     {"yaw.mode", &Settings::yawMode}, {"yaw.angle", &Settings::yawAngle}, {"yaw.speed", &Settings::yawSpeed}, {"yaw.width", &Settings::yawWidth},
@@ -111,6 +111,17 @@ void Apply() {
     }
     entities::SetSpin(spin);
 }
+
+// Not the mouse buttons that work the menu, End, Escape, and what belongs to the shortcuts of Windows. AltGr also presses the left Ctrl.
+bool CanBeHotkey(int vk) {
+    switch (vk) {
+    case VK_LBUTTON: case VK_RBUTTON: case VK_CANCEL: case VK_ESCAPE: case VK_END: case VK_LWIN: case VK_RWIN: case VK_SNAPSHOT:
+    case VK_SHIFT: case VK_CONTROL: case VK_MENU: case VK_LCONTROL: case VK_LMENU: case VK_RMENU:
+        return false;
+    }
+    return vk > 0 && vk < 255;
+}
+int MenuKey() { return CanBeHotkey(int(settings.menuKey)) ? int(settings.menuKey) : VK_INSERT; }
 
 bool ShowsWatermark() { return settings.watermark && !g_suspended; }
 

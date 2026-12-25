@@ -29,6 +29,7 @@ extern bool fadesChanged;  // a fade was changed, so they have to be saved
 void DraggedColor();  // once per frame, after everything: the color that is being dragged, at the mouse
 bool Choice(const char* name, int* value, const char* const* names, int count);
 bool Tabs(const char* const* names, const bool* marked, int count, int* value);  // the full width, a dot on the marked ones
+bool KeyButton(const char* name, const char* key, bool waits);  // a button with the key of a hotkey
 bool Button(const char* name, bool primary = false, float width = 0);
 void Hint(const char* format, ...) IM_FMTARGS(1);
 
