@@ -94,6 +94,8 @@ int main(int argc, char** argv) {
     float camera[124][4] = {{1 / .75f}, {0, 1}, {0, 0, 0, 1}, {0, 0, 10, 0}, {1, 0, 0, 1000}, {0, 0, 1, 2000}, {0, 1, 0, 51.5f}, {0, 0, 0, 1}};
     const float vp4[4][4] = {{.75f, 0, 0, -750}, {0, 0, 1, -51.5f}, {0, 0, 0, .1f}, {0, 1, 0, -2000}}, eye[4] = {1000, 2000, 51.5f, 0};
     memcpy(camera[16], vp4, sizeof(vp4));
+    // "far" as the third word: the view ends after 40 m, so depth is a little less than 0.1 / distance. In the game it is 10 km.
+    if (argc > 3 && !strcmp(argv[3], "far")) { const float less = 0.1f / 40; camera[16 + 2][1] = -less; camera[16 + 2][3] += less * 2000; camera[3][3] = 10 * less; }
     // "lens" as the third word: the middle of the lens is below the middle of the screen, as in Far Cry 5.
     if (argc > 3 && !strcmp(argv[3], "lens")) for (int i = 0; i < 4; i++) camera[16 + 1][i] -= 0.1f * vp4[3][i]; memcpy(camera[43], eye, sizeof(eye));
     ID3D11Buffer* cameraBuffer = buffer(sizeof(camera), D3D11_BIND_CONSTANT_BUFFER, 0, camera);

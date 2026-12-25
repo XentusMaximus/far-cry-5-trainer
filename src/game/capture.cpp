@@ -1,6 +1,7 @@
 #include "capture.h"
 #include "log.h"
 #include "shaders.h"
+#include "cheats/visuals.h"
 
 #include <d3d11_1.h>
 #include <algorithm>
@@ -156,6 +157,12 @@ void Details(ID3D11DeviceContext* context, uint64_t hash, bool compute) {
     char line[256];
     snprintf(line, sizeof(line), "\n%s %016llx\n", compute ? "cs" : "ps", static_cast<unsigned long long>(hash));
     text += line;
+    ID3D11VertexShader* vertex = nullptr;
+    if (!compute) context->VSGetShader(&vertex, nullptr, nullptr);
+    if (vertex) {
+        text += "  " + shaders::GameNameOf(hash) + ", its vertex shader reads " + visuals::VertexNames(vertex) + "\n";
+        vertex->Release();
+    }
 
     ID3D11ShaderResourceView* views[32] = {};
     compute ? context->CSGetShaderResources(0, 32, views) : context->PSGetShaderResources(0, 32, views);

@@ -35,10 +35,24 @@ struct Relations { int offset; uint32_t table; };
 constexpr Relations kPersonRelations = {0x298, 0x45eac00}, kAnimalRelations = {0x2c70, 0x452dfc8};
 constexpr int kGraphicMatrix = 0x2A0, kGraphicBox = 0xA8;
 constexpr int kSkeletonIndex = 38;  // CGraphicComponent's method that returns its skeleton
-// The job that tests boxes against what hides them. The game calls it through a pointer in its data.
-constexpr Function kHiddenTest = {0x31ecf70, {0x48, 0x8d, 0x15, 0x09, 0x00, 0x00, 0x00, 0xe9}};
-constexpr Function kHiddenTestBody = {0x31ecf80, {0x48, 0x89, 0x5c, 0x24, 0x08, 0x48, 0x89, 0x6c}};
-constexpr uint32_t kHiddenTestPointer = 0x4f71640;
+// The jobs that test what is hidden, for all objects of a view and for far away stand-ins. The game calls them
+// through pointers in its data.
+constexpr Function kHiddenTest = {0x31edb80, {0x48, 0x8d, 0x15, 0x09, 0x00, 0x00, 0x00, 0xe9}};
+constexpr Function kHiddenTestBody = {0x31edb90, {0x48, 0x89, 0x4c, 0x24, 0x08, 0x53, 0x55, 0x56}};
+constexpr uint32_t kHiddenTestPointer = 0x4f717d0;
+constexpr Function kFarTest = {0x31ecf70, {0x48, 0x8d, 0x15, 0x09, 0x00, 0x00, 0x00, 0xe9}};
+constexpr Function kFarTestBody = {0x31ecf80, {0x48, 0x89, 0x5c, 0x24, 0x08, 0x48, 0x89, 0x6c}};
+constexpr uint32_t kFarTestPointer = 0x4f71640;
+// The game's settings for drawing. Two of them switch off what hides things behind walls: DisableAntiPortals (volumes,
+// also for whole areas) and DisableOcclusionMeshes. The functions read the pointer and the two numbers.
+constexpr uint32_t kDrawSettings = 0x4eb73e8;
+// The picture on the screen can have settings of its own: a method of the object at the pointer (mov rax, [rcx+48h])
+// gives the screen, and that has them.
+constexpr uint32_t kScreens = 0x5060728;
+constexpr int kMainScreen = 0x48, kScreenSettings = 0x80;
+constexpr int kNoVolumes = 0x18c, kNoOcclusion = 0x194;
+constexpr Function kReadsSettings[] = {{0x4ec69e, {0x48, 0x8b, 0x05, 0x43, 0xad, 0x9c, 0x04, 0x44}},
+    {0x51ed80, {0x44, 0x39, 0xa0, 0x8c, 0x01, 0x00, 0x00, 0x75}}, {0x51eda0, {0x44, 0x39, 0xa0, 0x94, 0x01, 0x00, 0x00, 0x75}}};
 // Bones are found by the CRC-32 of their name, in the order of Joint.
 constexpr uint32_t kBones[kJoints] = {
     0xded10611, 0x530ec1cb, 0x8f39fa4e, 0x1630abf4, 0x8023796d, 0x07c159a2,
@@ -131,6 +145,9 @@ constexpr uint32_t kGraphicHandlers = 0x4fa09a8, kMoveHandler = 0xc59b30;
 constexpr int kParentLink = 0x28, kParent = 0xC0, kObjectFlags = 0xE8;  // object -> link -> handle of what it hangs on
 constexpr uint8_t kHasParent = 8;
 constexpr Function kSendGraphic = {0xc85e90, {0xb2, 0x01, 0xe9, 0xd9, 0xf9, 0xff, 0xff, 0xcc}};
+// The game stops sending what was not on the screen for 60 frames to the renderer. This function starts that again.
+constexpr Function kWakeGraphic = {0xc57c70, {0x40, 0x53, 0x48, 0x83, 0xec, 0x20, 0x80, 0x89}};
+constexpr int kGraphicAwake = 0x2F0;  // frames left
 constexpr int kGraphicChanged = 0x110, kGraphicFlags = 0x111, kGraphicShift = 0x2E0;
 constexpr uint8_t kPlaceChanged = 1, kPlaceOfObject = 2;  // a bit of each: send again; take the place from the object, plus a shift
 // Bullets. A weapon has a strategy for how it fires, and those for bullets keep a list of the ones in

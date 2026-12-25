@@ -40,7 +40,7 @@ Choose a group at the top: hostiles, friendlies, neutral, animals or vehicles. E
 - **BO3 camo**, the last mode, puts animated camos from Call of Duty: Black Ops 3 on the model: Cherry Fizz and the camos of its Pack-a-Punch machine, by the names they have in that game. The few without one are named after their map and color. **Camo** picks one and **Brightness** changes how much it glows. The trainer reads the images from the files of that game on your PC, so it has to be installed. Nothing in that game is changed, and it does not have to run. The game is looked for in the folders of Steam. If it is somewhere else, write its folder into a text file named `blackops3.txt` next to the trainer's DLL. Without the game the mode is not in the list, and a camo whose images are missing is not either. `FarCry5Trainer.log` names the missing ones.
 - **Fill**: only for Wireframe. It paints the areas between the lines with **Fill color**. Without it you see through them. **Wireframe lines** sets the thickness for all groups. Models have many small triangles, so far away the lines run together.
 - **Glowing outline**: a glow around the models, with its own color, thickness and glow strength for each group. It also works without the chams, and it follows **Show through walls**.
-- **Shape**: Game model draws the character's real model a second time into a layer of the trainer. Simple body follows the bones, and is also used when the game did not draw a person's model.
+- Chams color the character's real model, which is drawn a second time into a layer of the trainer. With **Through walls** on, the game draws everything that is hidden behind walls, which costs performance.
 - **Interactive ESP preview**: a window beside the menu with a made-up person, wolf or pickup truck and your current settings. Drag the health bar and the texts to any side of the box, or past each other to change their order. Drag one out of the picture to remove it. The buttons below switch them on and off, and can be dragged onto the figure. Each group has its own places. **Occluded** puts a wall in front of it. The switch only changes the preview.
 - **Animals** have chams, a box, a health bar, the health and the distance, but no skeleton lines. They only work with the game model.
 - **Vehicles** have chams, a box, the distance, and the health if the game keeps it for them. The one that you are in is left out. A parked vehicle may get chams but no box.
@@ -53,7 +53,7 @@ This part depends on the game's version. If `FC_m64.dll` is not the known build,
 
 The **Local** page has chams for yourself. **Arms**, **Weapon** and **Body** each have their own switch, mode and color, and a preview.
 
-- **Arms** and **Weapon** are the hands and weapon that you see in first person. They need the game model as the shape. The trainer tells them apart by the game's materials and by how close they are to the camera, so somebody who stands right in front of you may be colored too.
+- **Arms** and **Weapon** are the hands and weapon that you see in first person. The trainer tells them apart by the game's materials and by how close they are to the camera, so somebody who stands right in front of you may be colored too.
 - **Body** is your own character, which you only see in third person.
 
 ## Bullet tracers

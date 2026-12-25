@@ -43,7 +43,9 @@ bool Inside(const Person& vehicle, const float (&point)[3], float margin);
 bool PlayerPosition(float (&out)[3]);
 
 // The game does not draw what is fully behind something. What reaches into these boxes is drawn anyway.
-struct Place { float low[3], high[3]; };
+struct Place {
+    float low[3], high[3];
+};
 Place PlaceOf(const Person& p);
 void KeepDrawn(const std::vector<Place>& places);
 

@@ -589,11 +589,28 @@ bool FindSceneView(const void* code, size_t size, int& constants, int& depth) {
 bool IsSkinned(const void* code, size_t size) {
     std::vector<Chunk> chunks;
     if (!Chunks(code, size, chunks)) return false;
+    // BlendMatrices are the bones. BakedVertexBuffer is a model that was already moved by its bones in an earlier step.
+    static const char* const kNames[] = {"BlendMatrices", "BakedVertexBuffer"};
+    static const char* const kInputs[] = {"BLENDINDICES", "BLENDWEIGHT"};
+    auto has = [](const std::string& text, const char* const (&words)[2]) {
+        return text.find(words[0]) != std::string::npos || text.find(words[1]) != std::string::npos;
+    };
     for (const Chunk& c : chunks) {
+        if (c.tag == FourCC("ISGN") && has(std::string(reinterpret_cast<const char*>(c.data), c.size), kInputs)) return true;
         if (c.tag != FourCC("RDEF")) continue;
         Names n(c);
-        for (const Names::Binding& b : n.bindings) if (b.name.find("BlendMatrices") != std::string::npos) return true;
-        for (const Names::Variable& v : n.variables) if (v.name.find("BlendMatrices") != std::string::npos) return true;
+        for (const Names::Binding& b : n.bindings) if (has(b.name, kNames)) return true;
+        for (const Names::Variable& v : n.variables) if (has(v.name, kNames)) return true;
     }
     return false;
+}
+
+std::string Bindings(const void* code, size_t size) {
+    std::vector<Chunk> chunks;
+    std::string all;
+    if (!Chunks(code, size, chunks)) return all;
+    for (const Chunk& c : chunks)
+        if (c.tag == FourCC("RDEF"))
+            for (const Names::Binding& b : Names(c).bindings) all += (all.empty() ? "" : " ") + b.name;
+    return all;
 }

@@ -32,5 +32,6 @@ void ReadWeapon(Object* self, Person& p);
 // ---------------------------------------------------------------- hidden.cpp
 
 void HookHiddenTest();
+void KeepAwake(Object* entity, Object* graphic);  // called after the update of a person or animal
 
 }  // namespace entities

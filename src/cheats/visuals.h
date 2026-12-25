@@ -1,6 +1,8 @@
 #pragma once
 #include <d3d11.h>
 
+#include <string>
+
 // Chams, boxes, skeletons, health bars and texts, drawn over the finished picture.
 namespace visuals {
 
@@ -67,7 +69,6 @@ struct Settings {
     Tracers tracers;
     Throws throws;
     Circle circle;
-    bool model = true;       // color the game's own model instead of a simple body
     float distance = 200;    // meters
     float strength = 0.7f;   // of the chams, 0 to 1
     float wireWidth = 1.5f;  // lines of the wireframe, at a height of 1080 pixels
@@ -100,6 +101,7 @@ void BeforeDispatch(ID3D11DeviceContext* context);
 // When the last draw was a character or a weapon, this points the context at our own layer until it is
 // destroyed. The layer has its own depth, so people behind walls are in it too.
 bool WantsDraws();
+std::string VertexNames(void* shader);  // what a vertex shader reads, for the log
 class ModelDraw {
 public:
     explicit ModelDraw(ID3D11DeviceContext* context);
@@ -112,6 +114,8 @@ private:
     ID3D11RenderTargetView* m_targets[8];
     ID3D11DepthStencilView* m_depth;
     ID3D11DepthStencilState* m_state;
+    ID3D11Predicate* m_predicate = nullptr;
+    BOOL m_predicateValue = FALSE;
     ID3D11RasterizerState* m_raster = nullptr;
     ID3D11RasterizerState* m_wires = nullptr;  // for the lines, when they are wanted
     UINT m_ref;

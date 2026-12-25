@@ -231,7 +231,7 @@ static void StatusCard() {
     case entities::State::kRunning:
         ui::Hint("Nearby: %d people, %d animals, %d vehicles", stats.people, stats.animals, stats.vehicles);
         ui::Hint("%d shown", stats.shown);
-        if (s.Models() && s.model) ui::Hint("%d model parts drawn again", stats.parts);
+        if (s.Models()) ui::Hint("%d model parts drawn again", stats.parts);
         if (!stats.camera) ui::Hint("Waiting for the game to draw the world.");
         break;
     default:
@@ -261,13 +261,6 @@ static void AllGroupsCard(bool chams) {
     visuals::Settings& s = visuals::settings;
     ui::BeginCard("ALL GROUPS");
     if (chams) {
-        static const char* const kShapes[] = {"Game model", "Simple body"};
-        int shape = s.model ? 0 : 1;
-        if (ui::Choice("Shape", &shape, kShapes, 2)) {
-            s.model = shape == 0;
-            g_visualsDirty = true;
-        }
-        if (!s.model) ui::Hint("Animals and vehicles need the game model.");
         g_visualsDirty |= ui::Slider("Strength", &s.strength, 0.1f, 1, "%.2f");
         WidthRow();
     }
@@ -362,10 +355,6 @@ static void LocalPage() {
     ui::BeginCard("ALL CHAMS");
     g_visualsDirty |= ui::Slider("Strength", &s.strength, 0.1f, 1, "%.2f");
     WidthRow();
-    if (!s.model && !body) {
-        ImGui::TextWrapped("Arms and weapon need the game's own model, but the shape is set to a simple body.");
-        if (ui::Button("Use the game model")) s.model = g_visualsDirty = true;
-    }
     ui::EndCard();
     ShowPreview(kWhich[part], body);
     StatusCard();

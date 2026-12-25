@@ -36,5 +36,8 @@ bool FindSceneView(const void* code, size_t size, int& constants, int& depth);
 // Whether a vertex shader moves its model with bones.
 bool IsSkinned(const void* code, size_t size);
 
+// The names of all buffers and textures that a shader reads, for the log.
+std::string Bindings(const void* code, size_t size);
+
 // The checksum that Direct3D expects in bytes 4 to 19 of a compiled shader.
 void DxbcChecksum(const uint8_t* data, size_t size, uint32_t out[4]);

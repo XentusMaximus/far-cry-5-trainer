@@ -58,7 +58,7 @@ struct Fake {
 // A job with two inputs, one output and a count, as the game packs it. Calls the game's own readers on it.
 static uint8_t* g_out;
 static void AllHidden(uint8_t*) { g_out[0] = g_out[1] = g_out[2] = 1; }
-static void TestHidden(uint8_t* base) {
+static void TestFarHidden(uint8_t* base) {
     uint8_t *job = New(256), *args = job + 0x50, *context = New(64);
     Box* boxes = reinterpret_cast<Box*>(New(256));
     g_out = New(16);
@@ -74,21 +74,139 @@ static void TestHidden(uint8_t* base) {
     auto number = reinterpret_cast<uint64_t (*)(uint8_t**, unsigned)>(base + 0x2f1350);
     CHECK(input(&list, 1) == reinterpret_cast<uint8_t*>(boxes) && output(&list, 0) == g_out && number(&list, 0) == 3);
 
+    void** pointer = reinterpret_cast<void**>(base + kFarTestPointer);
+    HookHiddenTest();
+    CHECK(!g_farTried);  // the game has not filled it in yet
+    DWORD old;
+    VirtualProtect(pointer, 8, PAGE_READWRITE, &old);
+    *pointer = base + kFarTest.at;
+    HookHiddenTest();
+    CHECK(*pointer == reinterpret_cast<void*>(&FarTest) && g_farTest == reinterpret_cast<JobFn>(base + kFarTest.at));
+    g_farTest = &AllHidden;
+    FarTest(job);
+    CHECK(g_out[0] == 1 && g_out[1] == 1 && g_out[2] == 1);
+    Person at13 = {}; at13.position[0] = 13; at13.position[1] = 20; at13.position[2] = 30;
+    KeepDrawn({PlaceOf(at13)});
+    FarTest(job);
+    CHECK(g_out[0] == 0 && g_out[1] == 1 && g_out[2] == 1);
+}
+
+// The other job, with the game's own code: everything on the screen counts as behind something.
+static void TestHidden(uint8_t* base) {
+    uint8_t *job = New(256), *args = job + 0x50, *item = New(0x200), *things = New(0x1000), *boxes = New(0x1000), *buffer = New(0x40000);
+    uint32_t *found = reinterpret_cast<uint32_t*>(New(64)), *numbers = reinterpret_cast<uint32_t*>(New(256)), *one = reinterpret_cast<uint32_t*>(New(64));
+    *one = 1;
+    // Its matrix puts everything near the middle of the screen, at half the depth.
+    Put(buffer, 0, 0.001f); Put(buffer, 0x14, 0.001f); Put(buffer, 0x38, 0.5f); Put(buffer, 0x3C, 1.0f);
+    auto thing = [](uint8_t* list, int i, float x, float y, float z, float half, uint32_t number, float farthest = 1000) {
+        uint8_t* t = list + i * 0x40;
+        const float at[3] = {x, y, z};
+        for (int k = 0; k < 3; k++) { Put(t, k * 4, at[k]); Put(t, 0x10 + k * 4, at[k] - half); Put(t, 0x1C + k * 4, at[k] + half); Put(t, 0x30 + k * 4, at[k]); }
+        Put(t, 0xC, half); Put(t, 0x28, farthest); Put(t, 0x2C, number);
+    };
+    const uint32_t precise = 0x40000000, box = 0x80000000;
+    thing(things, 0, 13, 20, 31, 1, 100 | precise);             // the enemy, as a ball
+    thing(things, 1, 13, 20, 31, 1, 101 | precise | box);       // and as a box
+    thing(things, 2, 50, 50, 31, 1, 102 | precise);             // somebody else
+    thing(things, 3, 13, 20, 31, 1, 103 | precise, 1);          // of the enemy, that the game only draws up close
+    thing(things, 4, 13, 20, 31, 60, 104 | precise | box);      // a house around the enemy
+    thing(things, 5, 50, 50, 31, 1, 105);                       // the game never tests this one
+    thing(things, 6, 13, 20, 31, 1, 106);                       // nor this one of the enemy
+    thing(boxes, 0, 13, 20, 31, 1, 200);
+    thing(boxes, 1, 50, 50, 31, 1, 201);
+    static float planes[4] = {1, 0, 0, 1000}, volume[4] = {1, 0, 0, -1000};  // everything is inside of both
+    static uint32_t planeCount = 1;
+    Put(item, 0x00, planes); Put(item, 0x08, uint32_t(1)); Put(item, 0x18, 1.0f);
+    Put(item, 0x20, things); Put(item, 0x28, boxes); Put(item, 0x30, uint32_t(7)); Put(item, 0x34, uint32_t(2)); Put(item, 0x38, 1.0f);
+    Put(item, 0x48, volume); Put(item, 0x50, &planeCount); Put(item, 0x59, uint8_t(1)); Put(item, 0x5C, ~0u);
+    Put(item, 0x68, buffer); Put(item, 0x7C, 1.0f); Put(item, 0x88, found); Put(item, 0x90, numbers);
+    Put(args, 0, uint32_t(2)); Put(args, 8, one); Put(args, 16, item);
+    auto result = [&] { std::vector<uint32_t> all(numbers, numbers + *found); std::sort(all.begin(), all.end()); return all; };
+    using Numbers = std::vector<uint32_t>;
+
     void** pointer = reinterpret_cast<void**>(base + kHiddenTestPointer);
     HookHiddenTest();
-    CHECK(!g_keepTried);  // the game has not filled it in yet
+    CHECK(!g_keepTried);
     DWORD old;
     VirtualProtect(pointer, 8, PAGE_READWRITE, &old);
     *pointer = base + kHiddenTest.at;
     HookHiddenTest();
     CHECK(*pointer == reinterpret_cast<void*>(&HiddenTest) && g_hiddenTest == reinterpret_cast<JobFn>(base + kHiddenTest.at));
-    g_hiddenTest = &AllHidden;
-    HiddenTest(job);
-    CHECK(g_out[0] == 1 && g_out[1] == 1 && g_out[2] == 1);
     Person at13 = {}; at13.position[0] = 13; at13.position[1] = 20; at13.position[2] = 30;
-    KeepDrawn({PlaceOf(at13)});
+    for (int kind = 0; kind < 2; kind++) {  // the game has two versions of the test
+        Put(item, 0x58, uint8_t(kind));
+        KeepDrawn({});
+        Put(item, 0x64, uint8_t(0));
+        HiddenTest(job);
+        CHECK((result() == Numbers{100, 101, 102, 104, 105, 106, 200, 201}));
+        for (int k = 0; k < 3; k++) Put(item, 0x70 + 4 * k, 1e6f);  // the game leaves out what looks small
+        HiddenTest(job);
+        const bool sizes = result().size() < 8;
+        KeepDrawn({PlaceOf(at13)});
+        HiddenTest(job);
+        for (uint32_t n : {100, 101, 103, 200}) { const auto all = result(); CHECK(std::find(all.begin(), all.end(), n) != all.end()); }
+        printf("small things are left out by version %d of the test: %d\n", kind, sizes);
+        for (int k = 0; k < 3; k++) Put(item, 0x70 + 4 * k, 0.0f);
+        KeepDrawn({});
+        Put(item, 0x64, uint8_t(1));
+        HiddenTest(job);
+        CHECK((result() == Numbers{105, 106}));
+        KeepDrawn({PlaceOf(at13)});
+        HiddenTest(job);
+        CHECK((result() == Numbers{100, 101, 103, 105, 106, 200}));
+        // The game also has volumes that hide what is inside of them.
+        Put(item, 0x64, uint8_t(0)); Put(item, 0x3C, uint32_t(1));
+        HiddenTest(job);
+        CHECK((result() == Numbers{100, 101, 103, 105, 106, 200}));
+        KeepDrawn({});
+        HiddenTest(job);
+        CHECK((result() == Numbers{105, 106}));
+        KeepDrawn({PlaceOf(at13)});
+        Put(item, 0x64, uint8_t(1)); Put(item, 0x3C, uint32_t(0));
+        if (kind) continue;                 // this version leaves the edge of the view to the game's other tests
+        planes[3] = -1000;                  // now everything is outside of the view
+        HiddenTest(job);
+        printf("outside of the view: %u\n", *found);
+        CHECK((result().empty() || result() == Numbers{200}));
+        planes[3] = 1000;
+    }
+    Put(args, 16, uint64_t(0x10));          // a broken list ends this feature and not the game
+    g_hiddenTest = [](uint8_t*) {};
     HiddenTest(job);
-    CHECK(g_out[0] == 0 && g_out[1] == 1 && g_out[2] == 1);
+    CHECK(true);
+    KeepDrawn({});
+
+    // The game's own switches for hiding: on while there are people to keep, and then back.
+    uint8_t* settings = New(0x1000);
+    Put(settings, kNoOcclusion, 1);
+    Put(base, kDrawSettings, settings);
+    const LONG state = g_state;
+    InterlockedExchange(&g_state, LONG(State::kRunning));
+    KeepDrawn({PlaceOf(at13)});
+    CHECK(At<int>(settings, kNoVolumes) == 1 && At<int>(settings, kNoOcclusion) == 1);
+    SetWanted(false);
+    CHECK(At<int>(settings, kNoVolumes) == 0 && At<int>(settings, kNoOcclusion) == 1);
+    SetWanted(true);
+    KeepDrawn({PlaceOf(at13)});
+    CHECK(At<int>(settings, kNoVolumes) == 1);
+    KeepDrawn({});
+    CHECK(At<int>(settings, kNoVolumes) == 0);
+    // The screen can have its own, and the game can set them back or load others.
+    uint8_t *screens = New(0x100), *screen = New(0x100), *own = New(0x1000), *other = New(0x1000);
+    Put(base, kScreens, screens); Put(screens, kMainScreen, screen); Put(screen, kScreenSettings, own);
+    CHECK(reinterpret_cast<uint8_t* (*)(uint8_t*)>(base + 0x1819180)(screens) == screen);
+    KeepDrawn({PlaceOf(at13)});
+    CHECK(At<int>(settings, kNoVolumes) == 1 && At<int>(own, kNoVolumes) == 1 && At<int>(own, kNoOcclusion) == 1);
+    Put(own, kNoVolumes, 0);
+    KeepDrawn({PlaceOf(at13)});
+    CHECK(At<int>(own, kNoVolumes) == 1);
+    Put(screen, kScreenSettings, other);
+    KeepDrawn({PlaceOf(at13)});
+    CHECK(At<int>(other, kNoVolumes) == 1);
+    KeepDrawn({});
+    CHECK(At<int>(settings, kNoVolumes) == 0 && At<int>(other, kNoVolumes) == 0 && At<int>(other, kNoOcclusion) == 0);
+    Put(base, kScreens, uint64_t(0));
+    InterlockedExchange(&g_state, state);
 }
 
 // A shot, flame and thrown item of the player, with the game's own code for using up a clip.
@@ -2340,7 +2458,22 @@ int main(int argc, char** argv) {
     CHECK(people.size() == 1 && std::fabs(people[0].joints[kHead][0] - 13) < .001f && std::fabs(people[0].joints[kHead][1] - 20.5f) < .001f &&
           std::fabs(people[0].joints[kHead][2] - 30.5f) < .001f);
 
+    // The game's own function wakes a model that was off the screen, but only while people are to be kept drawn.
+    CHECK(At<int>(enemy.graphic, kGraphicAwake) == 0);
+    enemy.graphic[0x10] = 2 << 2;  // already in the game's list of what is updated, which is not there in this test
+    KeepDrawn({PlaceOf(people[0])});
+    AfterAi(enemy.pawn, kHuman);
+    CHECK(At<int>(enemy.graphic, kGraphicAwake) == 60 && (enemy.graphic[kGraphicChanged] & kPlaceChanged) && (enemy.graphic[0x112] & 4));
+    Put(enemy.graphic, kGraphicAwake, 5);
+    AfterAi(enemy.pawn, kHuman);
+    CHECK(At<int>(enemy.graphic, kGraphicAwake) == 60);
+    KeepDrawn({});
+    Put(enemy.graphic, kGraphicAwake, 5);
+    AfterAi(enemy.pawn, kHuman);
+    CHECK(At<int>(enemy.graphic, kGraphicAwake) == 5 && g_state == LONG(State::kRunning));
+
     TestNames(base, enemy);
+    TestFarHidden(base);
     TestHidden(base);
     TestAnimalAndVehicle(base, player, poses);
     TestCheats(base, player, enemy);

@@ -164,8 +164,10 @@ bool ReadPerson(Object* self, Kind kind, Object* player, Person& p) {
                 if (relation >= kHostile && relation <= kAllied) p.relation = relation;
             }
         }
-    if (Object* graphic = Component(entity, g_game.graphicClass()))
+    if (Object* graphic = Component(entity, g_game.graphicClass())) {
         kind == kHuman ? ReadBones(graphic, p) : kind == kAnimal ? ReadAnimalBones(graphic, p) : ReadVehicleBox(graphic, p);
+        if (kind != kVehicle && player) KeepAwake(entity, graphic);
+    }
     return true;
 }
 
@@ -349,8 +351,7 @@ Place PlaceOf(const Person& p) {
     for (int i = 0; i < 3; i++) {
         place.low[i] = p.position[i] - (i < 2 ? side : 0);
         place.high[i] = p.position[i] + (i < 2 ? side : height);
-        if (p.kind == kHuman) continue;
-        bool first = true;
+        bool first = p.kind != kHuman;  // of a person this adds to the place at the feet, which can be elsewhere in a vehicle
         for (const auto& j : p.joints) {
             if (j[3] == 0) continue;
             place.low[i] = first ? j[i] : std::min(place.low[i], j[i]);
@@ -385,7 +386,10 @@ bool PlayerPosition(float (&out)[3]) {
     return known;
 }
 
-void SetWanted(bool wanted) { InterlockedExchange(&g_wanted, wanted); }
+void SetWanted(bool wanted) {
+    InterlockedExchange(&g_wanted, wanted);
+    if (!wanted) KeepDrawn({});
+}
 bool FirstPerson() { return g_armsShown != 0; }
 State Status() { return State(g_state); }
 

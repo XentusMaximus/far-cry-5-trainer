@@ -68,8 +68,11 @@ Matrices are row vectors: `world = x * right + y * forward + z * up + position`.
 | `0xef8680` | `0x910b790` | class getter: CCountersComponentGO |
 | `0x2586700` | same | class getter: CPawnAgent |
 | `0x2585400` | same | class getter: CAnimalAgentBase |
-| `0x31ecf70` | same | start of the hidden-object test (CPU job) |
+| `0x31edb80` | same | start of the visibility test for all objects of a view (CPU job), body at `0x31edb90`, see section 11 |
+| `0x31ecf70` | same | start of the hidden test for far stand-ins and trees only (`ImpostorOcclusionBufferQuery`) |
 | `0x31ecf80` | same | its body: boxes in, one byte per box out, 1 = hidden |
+| `0xc57c70` | same | WakeGraphic(graphic): sends its model to the renderer again for the next 60 frames |
+| `0xc808a0` | `0x8603be0` | update of one graphic, called for all by the loop at `0x9ecb170` |
 | `0x181b7b0` | `0xb740930` | reads the god mode number |
 | `0xbe8080` | same | RenderCamera(camera component) |
 | `0xad7660` | `0x8066680` | class getter: CMigrationAnimComponent |
@@ -138,7 +141,7 @@ The trainer swaps these pointers instead of patching code. Address of a slot = t
 
 `CGraphicComponent` also gets a `CEntityMoveEvent`: the list of handlers is at `0x4FA09A8` (pointer at `+0x08`, count at `+0x14`, 0x20 bytes each, function at `+0x08`), and the handler is `0xC59B30`.
 
-The test for hidden objects is called through the pointer at `0x4F71640`, which is empty in the file and set while the game runs.
+The game calls its two visibility tests through pointers that are empty in the file and set while it runs: `0x4F717D0` for all objects, `0x4F71640` for far stand-ins.
 
 ## 5. Global data
 
@@ -434,7 +437,7 @@ All of this is used by the trainer and confirmed in the running game: bunnyhop, 
   - **Glow:** a texture called `FlareDiffuseSampler` times a color from the vertex shader, added in a half-size picture with 16 draws a frame. Nothing in the shader says which light it belongs to, so flares of other lights probably use it too (a guess).
 - **Exposure** is the first value in the structured buffer `ExposureBuffer`. The disc and the glow multiply with it and then limit the result to 8192.
 - **Camera:** buffer `CViewportShaderParameterProvider`: inverse projection at byte 0, inverse view at 64, view-projection at 256, camera position at 688. `clip = dot(row, position)`.
-- **Depth** is 0.1 / distance, and 0 for the sky.
+- **Depth** is `0.1 / z - 0.00001`, and 0 for the sky. The view ends at 10 km, and the small part comes from that. Read it from the inverse projection: `[3].w / [3].z`. Leaving it out puts a point at 120 m about 1.4 m too far away and one at 176 m about 3 m. That was why far people had no chams, and it is confirmed fixed in the game.
 - **G-buffer:** target 0 = square root of the color as Y with Co and Cg in a checkerboard, smoothness in z. Target 1 (R10G10B10A2) = world normal * 2.0079 - 1.
 - **Characters** have a `BlendMatrices` buffer in the vertex shader. Material names start with `Character`, `Weapon` or `Vehicle`.
 - The scene's depth texture is `R32G8X24_TYPELESS` (format 19), in one log with 2560x1440.
@@ -452,7 +455,8 @@ This is how the chams, the wireframe and the outline get the exact shape of a mo
 
 - **Weapons come in two kinds:** with bones and without. Both have been seen in first person, with viewport depths from 0 to 1, so the game does not squeeze the weapon into a part of the depth range.
 - **Whose pixel it is** is not in the draw. The trainer gives each pixel to the person whose bones are nearest. For the arms and weapon it uses the material and the distance to the camera (1.2 m and 1.5 m).
-- **Behind walls** the game does not draw people at all, until the answer of the hidden-object test (`0x4F71640`, section 4) is changed for them.
+- **Behind walls** the game does not draw people at all. See "What the game leaves out" below.
+- **Far people** use the same shaders as near ones (material `Character_Clothing` and so on, with `BlendMatrices`), seen in picks at about 176 m.
 
 **Wireframe.** The same draw a third time, with a copy of the game's rasterizer state set to `D3D11_FILL_WIREFRAME`. This shows the real triangles, and needs no change to the shaders.
 
@@ -471,6 +475,29 @@ This is how the chams, the wireframe and the outline get the exact shape of a mo
 - **Which gun belongs to which camera** is measured, because the gun may be placed before or after the camera of a frame. The pair in which the gun moves less while the player looks around is the right one. The log line `Grip: the gun belongs to the camera of ...` tells the answer. In a log of the real game it was the camera of the same frame.
 - Limits: parts that move on the gun, such as the magazine, and hands that let go of it can still slide against the pattern.
 - It is painted on the finished picture, so the light of the world does not change it. The look and that it stays on the gun are confirmed in the real game.
+
+### What the game leaves out
+
+All of this was read from the code. That people behind walls and far away get chams with these changes is confirmed in the game.
+
+1. **Settings.** The pointer at `0x4EB73E8` leads to the settings for drawing. `+0x18C` is `DisableAntiPortals` (volumes that hide what is behind them, also whole sectors) and `+0x194` is `DisableOcclusionMeshes`. The trainer sets both to 1 while people are to be shown behind walls, and puts them back later. The screen can have its own settings at `[[0x5060728]+0x48]+0x80`. In the logs so far it was the same object.
+2. **The test for all objects** (`0x31EDB90`). It gets items of `0x98` bytes, one for each part of the scene in each view:
+
+| Offset in the item | What it is |
+|---|---|
+| `+0x00`, `+0x08` | planes of the view and their number |
+| `+0x0C`, `+0x18` | camera, and a scale for distances |
+| `+0x20`, `+0x28` | two lists of things: with a ball, and with a box only |
+| `+0x30`, `+0x34` | how many things, 256 at most |
+| `+0x3C` | number of hiding volumes |
+| `+0x64`, `+0x68` | whether things behind others are left out, and the buffer for it |
+| `+0x70` | three floats: smallest size on the screen, by the kind of thing (bits 21 and 22 of its flags) |
+| `+0x88`, `+0x90` | output: how many are to be drawn, and their numbers |
+
+   A thing is `0x40` bytes: ball at `+0`, box at `+0x10`, farthest distance at which it is drawn at `+0x28`, number and flags at `+0x2C`.
+   The trainer lets the game's test run a second time for things at people only, without hiding, smallest size and farthest distance, and adds what is new to the output. What is outside of the view stays out.
+3. **Sectors.** `0x51ED50` collects them, `0x534610` goes through them and `0x512030` fills the items. After the test, a function for each kind of node adds the parts. A model made of parts is kind 14 (`0x6AA11F0`).
+4. **Models that were off the screen** are not sent to the renderer any more after 60 frames (`+0x2F0` of the graphic counts down). `0xC57C70` starts it again, and the trainer calls it for people. If this is really needed was not tested alone, because the wrong depth above looked the same.
 
 ### A camo from Black Ops 3 (the Cherry Fizz mode)
 
