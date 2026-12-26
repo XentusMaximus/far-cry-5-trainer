@@ -440,6 +440,18 @@ Part of the same switch, confirmed in the running game.
 - **Aiming down the sights:** weapon `+0x550` goes from 0 to 1. IceWare's crosshair fades with it, but not in third person, where the arms are not shown (`+0x671` of the pawn's state).
 - Confirmed in the game on 2026-12-25: the place, hiding the game's crosshair, hiding ours with the sights up, and the circle.
 
+## 10d. The game's HUD
+
+The UI is made with "Fire", Ubisoft's own player for Flash movies. What is on the screen while playing comes from two places. Hiding both is confirmed in the game, and the game's menus stay.
+
+- **CFCXHudService** (pointer `0x508E798`, table `0x44F37F0`) has a list of players at `+0x60` with their number at `+0x6C` (the highest bit is a flag). An entry has `0x18` bytes, with the player's part of the HUD at `+8`:
+  - `+8` and `+0x28` are two movies. `0x8EDC10(movie)` shows one and `0x8E76D0(movie)` hides it. The byte `+0x28` of a movie says that it is hidden, and `+8` is its player.
+  - `+0x88` starts 18 parts of 16 bytes each, with a 64 bit mask of the reasons to be hidden. Their names are listed at `0x4CCDC90`: interaction, ammo, blood, grenadeindicator, stealthindicator, xpindicators, objective, tutorial, objectiveindicator, weaponswapping, warning, arenaenemycount, floatingpopup, openworldsuccess, centremessage, progressbar, bleedouttimer, tutorialpopup.
+  - Method 29 (`0x244B890(service, visible)`) is the game's own way to hide all of it. It sets reason `0x20` in every part (`0x2472600`) and hides the movies. Method 28 (`0x244B7E0`) does it for one player, and method 68 (`0x244B570`) sets any reason.
+- **CUILayoutFire** (table `0x41E5EA8`) is one layout of the newer UI: `+0x18` visible, `+0x19` active, `+0x0C` state (4 = ready), `+0x30` movie, `+0x38` what draws it (table `0x41E6AB8`). Method 8 (`0x8EBD20`) draws it, also on other threads. Method 9 (`0x8F1AD0`) shows or hides it, and calls method 29 of the drawing part (`0x8ED6E0`) so that the old picture goes away.
+- **Which layout is the HUD:** crosshair, compass, health and the like share one, and each menu has its own. The crosshair leads to it: its clip (`+0x98`), then `+0x18`, `+0`, `+0x30` and `+0x10` is the same object as `[layout +0x30] +8`. The trainer does not draw that layout and calls method 29 of its drawing part instead.
+- The script functions such as `SetHudVisible` do nothing in this build.
+
 ## 11. Rendering
 
 - Direct3D 11 with deferred contexts, so hooks must cover those too.
@@ -539,6 +551,27 @@ All of this was read from the code. That people behind walls and far away get ch
    The trainer lets the game's test run a second time for things at people only, without hiding, smallest size and farthest distance, and adds what is new to the output. What is outside of the view stays out.
 3. **Sectors.** `0x51ED50` collects them, `0x534610` goes through them and `0x512030` fills the items. After the test, a function for each kind of node adds the parts. A model made of parts is kind 14 (`0x6AA11F0`).
 4. **Models that were off the screen** are not sent to the renderer any more after 60 frames (`+0x2F0` of the graphic counts down). `0xC57C70` starts it again, and the trainer calls it for people. If this is really needed was not tested alone, because the wrong depth above looked the same.
+
+### Replacing the sky
+
+Confirmed in the game.
+
+- **The sky is one compute shader**, `cs_6cabfa32faf585f7`. It writes `HDRColorTarget` where `DepthBuffer` is 0. Directly after it, the trainer runs the same dispatch again with a shader of its own, so all buffers are still set.
+- **Other outputs:** `SSLROutputTexture` is a copy in half size for the reflections, and has to be written too. The alpha holds the brightness.
+- **The direction of a pixel** comes from the inverse view-projection in `CBrunetonAtmosphereComputeParameterProvider`, minus the camera's position.
+- **How bright:** the color is multiplied with a value of the viewport buffer (`CViewportShaderParameterProvider`, constant 56, y). How bright the sky would be at this time comes from the game's table for the air (`g_CompressedSSampler`), so a picture can get darker at night.
+- **Sun, moon and clouds are drawn later**, each on its own. They are known by names in the pixel shader: `FlareDiffuseSampler` or `CCelestialBodyShaderParameterProvider` for sun, glow and moon, and `CloudTexture`, `CloudTexture_Layer1` or `CloudHighMipTexture_Layer1` for clouds. That stars use a texture starting with `Star` is a guess.
+- The light on the world is not changed by any of this.
+
+### Replacing textures
+
+Confirmed in the game.
+
+- Textures have no names at run time. The trainer knows one by a checksum of its first mip that is at most 32 pixels wide and high, which stays the same between starts.
+- The game may fill a texture only after making it, so the checksum has to be tried again some frames later.
+- The replacement is put in when the game sets its textures (`PSSetShaderResources`, method 8 of the context). New ones are noticed in `CreateShaderResourceView` (method 7 of the device).
+- The alpha of a texture can hold something else than transparency, so the original's alpha is kept when the new picture has none.
+- Not possible this way: the ground (texture arrays), water, sky and textures of one plain color.
 
 ### A camo from Black Ops 3 (the Cherry Fizz mode)
 

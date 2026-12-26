@@ -129,9 +129,40 @@ The **Crosshair** page puts your own crosshair where the game's is, and hides th
 
 It does not follow the spread of the weapon. **Hide while aiming** takes it away while you look down the sights. In third person it stays, as no sights are on the screen there. **Game's own** decides about the game's crosshair: **Automatic** hides it while yours is on, **Show** always leaves it there, and **Hide** always takes it away, also without one of your own. The settings are saved in `crosshair.ini`.
 
-## Hitmarker
+## Hitmarker and hit sound
 
-The **Hitmarker** page flashes a mark over the crosshair when you hurt somebody, or anything else with health: with bullets, arrows, explosions or your fists. It is an X at first. Draw your own on the field at the right: the left button draws, the right one erases, and **X** brings the first one back. **Stay for** and **Fade out over** set how long it is seen. The settings are saved in `hitmarker.ini`.
+The **Hits** page flashes a mark over the crosshair when you hurt somebody, or anything else with health: with bullets, arrows, explosions or your fists. It is an X at first. Draw your own on the field at the right: the left button draws, the right one erases, and **X** brings the first one back. **Stay for** and **Fade out over** set how long it is seen. The settings are saved in `hitmarker.ini`.
+
+**Hit sound** on the same page plays a sound whenever you hurt an enemy. Tick, Bell and Pop are built in. For your own, put WAV, MP3, M4A or FLAC files into the `sounds` folder beside the DLL and choose one from the list; only the first 10 seconds are used. All pellets of a shotgun make one sound. **Also for animals and others** adds animals, vehicles, neutral people and friends. The settings are saved in `hitsound.ini`.
+
+## Your own textures
+
+1. Put pictures (PNG, JPG, BMP, WebP and others) into the `textures` folder beside the DLL.
+2. On the **Textures** page, press **Click a surface** and click the thing in the game, outside the menu.
+3. The page lists the textures of that surface. Choose a picture for the one you want to change.
+
+**Save as PNG** writes the game's own texture to `textures\originals`, so that you can paint over it. When you save a picture again in an editor, the game shows the change at once.
+
+- The list below shows everything you replaced. It is saved in `textures.ini` and used again at the next start. **Show my pictures** switches all of them on and off.
+- Everything that uses the same texture changes with it.
+- The game keeps things such as gloss in the transparency of some textures. A picture without transparency keeps the game's own.
+- The ground and water are built in other ways and can't be replaced. The sky has a page of its own, see below. Pictures larger than 4096 pixels are made smaller.
+
+## Your own sky
+
+1. Put a panorama into the `sky` folder beside the DLL.
+2. On the **Skybox** page, choose it from the list.
+
+Which files work:
+
+- **Shape:** a 360 degree panorama, exactly twice as wide as high. The usual names are equirectangular panorama, 360 panorama, spherical skybox and HDRI. The middle of the picture is north, its upper edge is straight up, and the middle line is the horizon.
+- **Size:** 4096 x 2048 looks good, 8192 x 4096 is the sharpest. Larger files are made smaller, which takes a few seconds.
+- **Type:** JPG, PNG, BMP, TIFF, WebP, Radiance HDR (`.hdr`) and OpenEXR (`.exr`). HDR and EXR keep a bright sun bright.
+- **Six sides of a cube** work as one picture with 4 by 3 squares in the shape of a cross. Upper row: up in the second square. Middle row: left, front, right, back. Lower row: down in the second square. The corners have to be one plain color. Six separate files have to be joined or converted into a panorama first.
+- **Only the upper half** works too, if it is four times as wide as high.
+- A usual photo works as well, but it is stretched around you.
+
+**Turn** moves the picture around you, for example to put its sun where the light comes from. **Tilt** moves it up and down: the north side rises and the south side sinks, or the other way round. **Rotate by itself** keeps it moving to the right, to the left, up or down, at 0.1 to 90 degrees per second. When you switch it off, the picture goes back to your Turn and Tilt. A picture of only the upper half has nothing below the horizon, so tilting it shows a stretched edge. **Darker at night** gives it the brightness that the game's sky has at that time; without it, it always looks the same. The game's sun, moon and clouds are hidden and can be switched on again. The light and the color of the light on the world stay as they are, see the Lighting page. The settings are saved in `sky.ini`.
 
 ## Field of view and viewmodel
 
@@ -143,6 +174,7 @@ The **Menu** card sets the **hotkey** that shows and hides the menu. Click the b
 
 - **Field of view** replaces the one from the game's options. Aiming down sights still zooms in. It goes up to 170 degrees, past the 120 where the game stops by itself.
 - **Viewmodel** has its own field of view for your hands and weapon, and moves them left or right, back or forward, down or up. The position returns to normal while you aim, so the sights still line up.
+- **Game's HUD** hides everything that the game draws over the world, for screenshots. **F9** switches it, and the **Hotkey** button changes that key. The game's menus stay. What IceWare draws has its own switches, such as the watermark.
 - **Third person** puts the camera behind you, with a distance and a shift to the side and up. **F7** switches it. To set another **hotkey**, click its button and press the new key, or Backspace for none. The camera stops at walls. Shots still go where the game aims them, so at short range they can land a little beside the middle of the screen.
 
 It works in first person. Other cameras, such as in cutscenes, are left alone.

@@ -12,12 +12,14 @@ An internal trainer for the single-player campaign of Far Cry 5. It runs inside 
 |---|---|
 | **Lighting**, **Things** | Recolors the sun, moon, sunlight, sky, lamps, clouds, leaves, grass, fire and smoke. Any color can also fade through the rainbow |
 | **Picker** | Click anything in the game to find what draws it, then give it a color |
+| **Textures** | Show your own pictures in place of the game's textures |
+| **Skybox** | Your own panorama as the sky |
 | **Chams**, **ESP** | Colored models, wireframes, glowing outlines, boxes, skeletons, health, weapon names and distances that you place by drag and drop, set separately for hostiles, friendlies, neutral people, animals and vehicles |
 | **Local** | Chams for your own arms, weapon and body, including a moving dark matter camo |
 | **Tracers** | Lines that follow each bullet and each throw, hitmarkers, and where a throw will land |
 | **Crosshair** | Your own crosshair: a few shapes or one that you draw yourself, with color, outline and rotation |
-| **Hitmarker** | A mark that flashes when you hurt somebody, and that you draw yourself |
-| **View** | Field of view, weapon position, third person and a watermark |
+| **Hits** | A mark that you draw yourself and a sound of your choice when you hurt somebody |
+| **View** | Field of view, weapon position, third person, hiding the game's HUD and a watermark |
 | **Aim** | Aimbot (snap or silent) with autoshoot, and magic bullets, with a choice of targets |
 | **Player** | God mode, infinite ammo, throwables, stamina and oxygen, no spread, recoil, overheat or camera bob, rapid fire, shooting while sprinting, hitscan bullets, super speed, higher jumps, no ragdoll, auto bunnyhop, one hit kill, stealth, jammed enemy weapons |
 | **Items** | Infinite money, perk points, components and homeopathics, free crafting, unlocked shop, slow motion, more time for countdowns, a fishing line that holds |
@@ -48,6 +50,7 @@ The [user guide](docs/guide.md) explains every page.
 | **Insert** | Show or hide the menu. You can set another key on the View page |
 | **End** | Switch everything off. The menu's key brings it back |
 | **F7** | Third person. You can set another key on the View page |
+| **F9** | Hide or show the game's HUD. You can set another key on the View page |
 
 **To play without the trainer**, rename `winmm.dll` in the game's folder to `winmm.dll.off`. Always do this before co-op or Arcade.
 
@@ -70,6 +73,6 @@ To work on the code, start with the [developer notes](docs/development.md) and t
 
 ## Credits
 
-[Dear ImGui](https://github.com/ocornut/imgui) by Omar Cornut and [MinHook](https://github.com/TsudaKageyu/minhook) by Tsuda Kageyu. Their licenses are in `third_party`.
+[Dear ImGui](https://github.com/ocornut/imgui) by Omar Cornut, [MinHook](https://github.com/TsudaKageyu/minhook) by Tsuda Kageyu, [OpenEXR](https://github.com/AcademySoftwareFoundation/openexr) by the Academy Software Foundation and [libdeflate](https://github.com/ebiggers/libdeflate) by Eric Biggers. Their licenses are in `third_party`.
 
 This is a fan project and has no connection to Ubisoft.

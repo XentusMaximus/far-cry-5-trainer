@@ -425,6 +425,13 @@ std::string GameNameOf(uint64_t hash) {
     return it == g_byHash.end() ? "" : it->second->gameName;
 }
 
+std::vector<std::pair<uint32_t, std::string>> TexturesOf(uint64_t hash) {
+    Shared lock;
+    auto it = g_byHash.find(hash);
+    if (it == g_byHash.end()) return {};
+    return TextureNames(it->second->code.data(), it->second->code.size());
+}
+
 int GroupOf(uint64_t hash) {
     Shared lock;
     auto it = g_byHash.find(hash);

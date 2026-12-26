@@ -30,6 +30,9 @@ Without the script: `cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release`, t
 - `memory`: reads the game's memory safely, finds its functions and swaps its methods
 - `vector.h`, `internal.h`: what these files and the cheats share
 - `shaders`: shader tracking and saved colors
+- `textures`: shows your own pictures in place of the game's textures
+- `sky`: paints your own panorama where the game paints its sky
+- `picture`: reads picture files
 - `dxbc`: finds the light values in a compiled shader and adds the recoloring
 - `fade`: the rainbow fade. A new color field needs `fade::Add` where it is loaded and `fade::Now` where it is drawn
 - `capture`: finds the draws behind a clicked point
@@ -62,6 +65,7 @@ Without the script: `cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release`, t
 
 - `menu`: the pages
 - `crosshair`, `hitmarker`: your own crosshair and hitmarker
+- `hitsound`: reads and plays the hit sound
 - `drawing`: the field to draw them on
 - `preview`: the window with the preview, and its drag and drop
 - `widgets`: the look of the menu and its controls
@@ -72,7 +76,9 @@ Without the script: `cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release`, t
 - `tests/dx11_app.cpp`: a small stand-in for the game (`cmake --build build --target dx11_app`)
 - `tests/fake_entities.cpp`: made-up people, an animal and a vehicle for the stand-in (`FarCry5TrainerTest`)
 - `tests/entities_test.cpp`: runs the files that read and change the game against the game's own `FC_m64.dll`
+- `tests/sound_test.cpp`: reads and plays sound files
+- `tests/picture_test.cpp`: reads HDR and EXR files and prints some of their pixels
 - `tests/configs_test.cpp`: saves, loads and undoes sets of colors
 - `tests/dxbc_test.cpp`: checks the recoloring on compiled shaders
 - `tests/patch_test.cpp`: patches the shaders saved in `bin\shaders` and checks the result
-- `third_party`: Dear ImGui 1.92.5 and MinHook 1.3.4
+- `third_party`: Dear ImGui 1.92.5, MinHook 1.3.4, and for EXR pictures the C library of OpenEXR 3.3.5 with libdeflate 1.22 (three small config headers in `openexr/core` are written by hand)

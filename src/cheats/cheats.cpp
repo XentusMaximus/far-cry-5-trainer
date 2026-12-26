@@ -2,6 +2,7 @@
 #include "aim.h"
 #include "classics.h"
 #include "damage.h"
+#include "hud.h"
 #include "moves.h"
 #include "projectiles.h"
 #include "spin.h"
@@ -28,12 +29,12 @@ static const struct { const char* key; bool Settings::*value; } kKeys[] = {
     {"speed", &Settings::fast}, {"jump", &Settings::jump}, {"noragdoll", &Settings::noRagdoll}, {"bunnyhop", &Settings::hop}, {"sprintfire", &Settings::sprintFire}, {"hitscan", &Settings::hitscan}, {"onehit", &Settings::oneHit}, {"slowmotion", &Settings::slow},
     {"fov", &Settings::fov}, {"viewmodel", &Settings::hands}, {"third", &Settings::third},
     {"aim.magic", &Settings::aimMagic}, {"aim.visible", &Settings::aimVisible}, {"aim.enemies", &Settings::aimEnemies}, {"aim.friendlies", &Settings::aimFriendlies}, {"aim.animals", &Settings::aimAnimals}, {"aim.shoot", &Settings::aimShoot},
-    {"pitch.middle", &Settings::pitchMiddle}, {"watermark", &Settings::watermark}};
+    {"pitch.middle", &Settings::pitchMiddle}, {"watermark", &Settings::watermark}, {"hidehud", &Settings::hideHud}};
 static const struct { const char* key; float Settings::*value; } kNumbers[] = {
     {"rapidfire.speed", &Settings::rapidSpeed}, {"speed.times", &Settings::fastSpeed}, {"jump.times", &Settings::jumpTimes}, {"slowmotion.times", &Settings::slowSpeed},
     {"fov.degrees", &Settings::degrees}, {"viewmodel.degrees", &Settings::handsDegrees},
     {"viewmodel.right", &Settings::right}, {"viewmodel.forward", &Settings::forward}, {"viewmodel.up", &Settings::up},
-    {"third.back", &Settings::thirdBack}, {"third.right", &Settings::thirdRight}, {"third.up", &Settings::thirdUp}, {"third.key", &Settings::thirdKey}, {"menu.key", &Settings::menuKey}, {"crosshair.key", &Settings::crosshairKey},
+    {"third.back", &Settings::thirdBack}, {"third.right", &Settings::thirdRight}, {"third.up", &Settings::thirdUp}, {"third.key", &Settings::thirdKey}, {"menu.key", &Settings::menuKey}, {"crosshair.key", &Settings::crosshairKey}, {"hidehud.key", &Settings::hudKey},
     {"aim.mode", &Settings::aimMode}, {"aim.part", &Settings::aimPart}, {"aim.degrees", &Settings::aimDegrees}, {"aim.distance", &Settings::aimDistance},
     {"aim.smooth", &Settings::aimSmooth}, {"aim.key", &Settings::aimKey},
     {"yaw.mode", &Settings::yawMode}, {"yaw.angle", &Settings::yawAngle}, {"yaw.speed", &Settings::yawSpeed}, {"yaw.width", &Settings::yawWidth},
@@ -82,6 +83,7 @@ void Apply() {
     entities::SetClassics(classics);
     entities::SetMoves(!g_suspended && s.hop, !g_suspended && s.sprintFire, !g_suspended && s.noRagdoll);
     entities::SetOneHit(!g_suspended && s.oneHit);
+    entities::SetHudHidden(!g_suspended && s.hideHud);
     entities::SetHitscan(!g_suspended && s.hitscan);
     entities::View v;
     auto fov = [](float degrees) { return degrees < 20 ? 20 : degrees > 170 ? 170 : degrees; };
@@ -130,6 +132,13 @@ bool ShowsWatermark() { return settings.watermark && !g_suspended; }
 void ToggleThird() {
     if (g_suspended) return;
     settings.third = !settings.third;
+    Apply();
+    Save();
+}
+
+void ToggleHud() {
+    if (g_suspended) return;
+    settings.hideHud = !settings.hideHud;
     Apply();
     Save();
 }

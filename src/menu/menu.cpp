@@ -1,6 +1,7 @@
 #include "configs.h"
 #include "crosshair.h"
 #include "hitmarker.h"
+#include "hitsound.h"
 #include "input.h"
 #include "menu.h"
 #include "game/capture.h"
@@ -14,6 +15,7 @@
 #include "cheats/spin.h"
 #include "cheats/throws.h"
 #include "cheats/tracers.h"
+#include "cheats/hud.h"
 #include "cheats/reticle.h"
 #include "cheats/view.h"
 #include "cheats/weapons.h"
@@ -21,11 +23,14 @@
 #include "game/fade.h"
 #include "imgui.h"
 #include "game/shaders.h"
+#include "game/textures.h"
+#include "game/sky.h"
 #include "cheats/visuals.h"
 #include "preview.h"
 #include "widgets.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <string>
@@ -137,7 +142,7 @@ static void SaveWhenDone(bool& dirty, Save save) {
 // ---------------------------------------------------------------- pages
 
 static bool g_lightingDirty, g_visualsDirty, g_cheatsDirty;
-static bool g_crosshairDirty, g_hitmarkerDirty;
+static bool g_crosshairDirty, g_hitmarkerDirty, g_hitsoundDirty, g_skyDirty;
 
 static bool ShadersMissing() {
     shaders::Stats stats = shaders::LastFrame();
@@ -398,10 +403,10 @@ static void ChamsPage() {
 }
 
 // A button that waits for the next key. Escape or a click leaves the key as it is. Only one waits at a time.
-enum Hotkey { kMenuKey, kThirdKey, kCrosshairKey, kHotkeys };
+enum Hotkey { kMenuKey, kThirdKey, kCrosshairKey, kHudKey, kHotkeys };
 static bool KeyRow(cheats::Settings& s, Hotkey which) {
-    static float cheats::Settings::* const kKeys[kHotkeys] = {&cheats::Settings::menuKey, &cheats::Settings::thirdKey, &cheats::Settings::crosshairKey};
-    static const char* const kUsers[kHotkeys] = {"for the menu", "for third person", "for the crosshair"};
+    static float cheats::Settings::* const kKeys[kHotkeys] = {&cheats::Settings::menuKey, &cheats::Settings::thirdKey, &cheats::Settings::crosshairKey, &cheats::Settings::hudKey};
+    static const char* const kUsers[kHotkeys] = {"for the menu", "for third person", "for the crosshair", "for the HUD"};
     static Hotkey waiting;  // which of the buttons waits
     static char problems[kHotkeys][96];
     auto key = [&](int i) { return i == kMenuKey ? cheats::MenuKey() : int(s.*kKeys[i]); };
@@ -514,6 +519,36 @@ static void CrosshairPage() {
     if (changed) g_crosshairDirty = true;
 }
 
+static void HitSoundCard() {
+    hitsound::Settings& s = hitsound::settings;
+    bool changed = false;
+    ui::BeginCard("HIT SOUND");
+    changed |= ui::Switch("Play a sound", &s.on);
+    std::vector<std::string> sounds = hitsound::Sounds();
+    if (std::find(sounds.begin(), sounds.end(), s.sound) == sounds.end()) sounds.push_back(s.sound);
+    std::vector<const char*> names;
+    int chosen = 0;
+    for (const std::string& n : sounds) {
+        if (n == s.sound) chosen = int(names.size());
+        names.push_back(n.c_str());
+    }
+    if (ui::Choice("Sound", &chosen, names.data(), int(names.size()))) {
+        s.sound = names[size_t(chosen)];
+        hitsound::Preview();
+        changed = true;
+    }
+    changed |= ui::Slider("Volume", &s.volume, 0, 1, "%.2f");
+    changed |= ui::Switch("Also for animals and others", &s.others);
+    ImGui::Dummy(ImVec2(0, ui::Px(4)));
+    if (ui::Button("Play")) hitsound::Preview();
+    ImGui::SameLine();
+    if (ui::Button("Open the folder")) hitsound::OpenFolder();
+    const std::string problem = hitsound::Problem();
+    ui::Hint("%s", !problem.empty() ? problem.c_str() : "Your own: put WAV, MP3, M4A or FLAC files into the sounds folder.");
+    ui::EndCard();
+    if (changed) g_hitsoundDirty = true;
+}
+
 static void HitmarkerPage() {
     hitmarker::Settings& s = hitmarker::settings;
     bool changed = false;
@@ -530,11 +565,12 @@ static void HitmarkerPage() {
     changed |= ui::Slider("Stay for", &s.show, 0, 2, "%.2f s");
     changed |= ui::Slider("Fade out over", &s.fade, 0, 2, "%.2f s");
     ui::EndCard();
+    HitSoundCard();
+    ui::NextColumn();
     ui::BeginCard("PREVIEW");
     ImGui::Dummy(ImVec2(0, ui::Px(4)));
     hitmarker::Preview();
     ui::EndCard();
-    ui::NextColumn();
     ui::BeginCard("DRAW");
     ui::Hint("Left button: draw. Right button: erase.");
     changed |= hitmarker::Canvas();
@@ -608,6 +644,11 @@ static void ViewPage() {
         changed = true;
     }
     ui::Hint("The position returns to normal while you aim.");
+    ui::EndCard();
+    ui::BeginCard("GAME'S HUD");
+    changed |= ui::Switch("Hide", &s.hideHud);
+    changed |= KeyRow(s, kHudKey);
+    ui::Hint(entities::HudWorks() ? "For screenshots. The game's menus stay." : "The game's HUD was not found, so it stays.");
     ui::EndCard();
     ui::BeginCard("WATERMARK");
     changed |= ui::Switch("Enabled", &s.watermark);
@@ -982,6 +1023,162 @@ void DrawWatermark() {
     ui::Watermark("IceWare", parts, 2);
 }
 
+// ---------------------------------------------------------------- textures
+
+// A list of the pictures in the folder. Returns true when another one was chosen.
+static bool ImageChoice(std::string& file, const std::vector<std::string>& images) {
+    bool changed = false;
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(ui::Px(9), ui::Px(8)));
+    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(ui::Px(8), ui::Px(8)));
+    if (ImGui::BeginCombo("##image", file.empty() ? "The game's own" : file.c_str())) {
+        if (ImGui::Selectable("The game's own", file.empty()) && !file.empty()) file.clear(), changed = true;
+        for (const std::string& n : images)
+            if (ImGui::Selectable(n.c_str(), n == file) && n != file) file = n, changed = true;
+        ImGui::EndCombo();
+    }
+    ImGui::PopStyleVar(2);
+    return changed;
+}
+
+static void TexturesPage() {
+    static bool waiting = false, asked = false;
+    const std::vector<std::string> images = textures::Images();
+
+    ui::BeginCard("CHANGE A TEXTURE");
+    if (waiting) {
+        ImGui::TextWrapped("Click the surface you want to change, outside this window. The game stops for a moment.");
+        if (ui::Button("Cancel")) waiting = false;
+        else if (ImGui::IsMouseClicked(0) && !ImGui::GetIO().WantCaptureMouse) {
+            const ImVec2 p = ImGui::GetIO().MousePos, size = ImGui::GetIO().DisplaySize;
+            capture::StartTextures(p.x / size.x, p.y / size.y);
+            waiting = false;
+            asked = true;
+        }
+    } else if (capture::Busy() || textures::Looking()) {
+        ImGui::TextUnformatted("Looking at that surface...");
+    } else {
+        if (ui::Button("Click a surface", true, -1)) waiting = true;
+        ui::Hint("%s", images.empty() ? "First put pictures (PNG, JPG and others) into the textures folder. They show up here at once."
+                                      : "Then choose a picture for its texture. The first ones are the most likely, bumps and gloss come last.");
+        if (asked && textures::Picks().empty()) ImGui::TextWrapped("Nothing there can be replaced. The ground and water are built in other ways, and the sky is on the Skybox page.");
+        ImGui::Dummy(ImVec2(0, ui::Px(4)));
+        const float side = ui::Px(72);
+        for (const textures::Found& t : textures::Picks()) {
+            ImGui::PushID(int(t.hash));
+            ImGui::PushID(int(t.hash >> 32));
+            const ImVec2 at = ImGui::GetCursorScreenPos();
+            const float scale = side / float(std::max(t.width, t.height));
+            const ImVec2 size(float(t.width) * scale, float(t.height) * scale), corner(at.x + (side - size.x) / 2, at.y + (side - size.y) / 2);
+            if (t.small) ImGui::GetWindowDrawList()->AddImage(ImTextureID(uintptr_t(t.small)), corner, ImVec2(corner.x + size.x, corner.y + size.y));
+            ImGui::GetWindowDrawList()->AddRect(at, ImVec2(at.x + side, at.y + side), ImGui::GetColorU32(ImGuiCol_Border));
+            ImGui::Dummy(ImVec2(side, side));
+            ImGui::SameLine(0, ui::Px(12));
+            ImGui::BeginGroup();
+            ImGui::TextUnformatted(t.name.empty() ? "Texture" : t.name.c_str());
+            ui::Hint("%u x %u, %s", t.width, t.height, t.color ? "colors" : "other data, such as bumps");
+            const float save = ui::Px(110);
+            ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x - save - ui::Px(8));
+            std::string file = textures::ImageOf(t.hash);
+            if (ImageChoice(file, images)) textures::SetImage(t.hash, t.width, t.height, file);
+            ImGui::SameLine(0, ui::Px(8));
+            if (ui::Button("Save as PNG", false, save)) textures::SaveOriginal(t.hash);
+            ImGui::EndGroup();
+            ImGui::PopID();
+            ImGui::PopID();
+            ImGui::Dummy(ImVec2(0, ui::Px(4)));
+        }
+        const std::string told = textures::Told();
+        if (!told.empty()) ui::Hint("%s", told.c_str());
+    }
+    ui::EndCard();
+
+    ui::BeginCard("REPLACED");
+    bool on = textures::On();
+    if (ui::Switch("Show my pictures", &on)) textures::SetOn(on);
+    const std::vector<textures::Rule> rules = textures::Rules();
+    if (rules.empty()) ui::Hint("%s", "Nothing yet.");
+    for (const textures::Rule& t : rules) {
+        ImGui::PushID(int(t.hash));
+        ImGui::PushID(int(t.hash >> 32));
+        const float remove = ui::Px(80), room = ImGui::GetContentRegionAvail().x;
+        ImGui::SetNextItemWidth(std::floor(room * 0.45f));
+        std::string file = t.file;
+        if (ImageChoice(file, images)) textures::SetImage(t.hash, t.width, t.height, file);
+        ImGui::SameLine(0, ui::Px(10));
+        ImGui::AlignTextToFramePadding();
+        ImGui::TextDisabled("%u x %u, %s", t.width, t.height, !t.found ? "can't read the picture" : t.seen ? "in use" : "not seen yet");
+        ImGui::SameLine();
+        ImGui::SetCursorPosX(ImGui::GetCursorPosX() + std::max(0.0f, ImGui::GetContentRegionAvail().x - remove));
+        if (ui::Button("Remove", false, remove)) textures::SetImage(t.hash, 0, 0, "");
+        ImGui::PopID();
+        ImGui::PopID();
+    }
+    ImGui::Dummy(ImVec2(0, ui::Px(4)));
+    if (ui::Button("Open the folder")) textures::OpenFolder();
+    ui::Hint("%s", "A picture that you save again in an editor changes in the game at once. Everything that shares the texture changes with it.");
+    ui::EndCard();
+}
+
+// ---------------------------------------------------------------- skybox
+
+static void SkyPage() {
+    if (ShadersMissing()) return;
+    sky::Settings& s = sky::settings;
+    bool changed = false;
+    ui::BeginCards();
+    ui::BeginCard("SKYBOX");
+    changed |= ui::Switch("Use my picture", &s.on);
+    std::vector<std::string> images = sky::Images();
+    const bool none = images.empty();
+    if (std::find(images.begin(), images.end(), s.file) == images.end()) images.insert(images.begin(), s.file);
+    std::vector<const char*> names;
+    int chosen = 0;
+    for (const std::string& n : images) {
+        if (n == s.file) chosen = int(names.size());
+        names.push_back(n.empty() ? "Choose one" : n.c_str());
+    }
+    if (ui::Choice("Picture", &chosen, names.data(), int(names.size()))) {
+        s.file = images[size_t(chosen)];
+        s.on = changed = true;
+    }
+    ImGui::Dummy(ImVec2(0, ui::Px(4)));
+    if (ui::Button("Open the folder")) sky::OpenFolder();
+    const std::string told = sky::Told();
+    if (s.on && !told.empty()) ui::Hint("%s", told.c_str());
+    else if (none) ui::Hint("%s", "Put a panorama into the sky folder. It shows up here at once.");
+    ui::EndCard();
+    ui::BeginCard("LOOK");
+    changed |= ui::Slider("Turn", &s.turn, 0, 360, "%.0f\xC2\xB0");
+    changed |= ui::Slider("Tilt", &s.tilt, -180, 180, "%.0f\xC2\xB0");
+    changed |= ui::Slider("Brightness", &s.brightness, 0.05f, 10, "%.2f", true);
+    changed |= ui::Switch("Darker at night", &s.daylight);
+    ui::Hint("%s", s.daylight ? "Your picture is as bright as the game's sky would be at that time." : "Your picture always has the same brightness.");
+    ui::EndCard();
+    ui::BeginCard("ROTATION");
+    changed |= ui::Switch("Rotate by itself", &s.rotates);
+    if (s.rotates) {
+        static const char* const ways[] = {"To the right", "To the left", "Up", "Down"};
+        changed |= ui::Choice("Direction", &s.way, ways, 4);
+        changed |= ui::Slider("Speed", &s.speed, 0.1f, 90, "%.1f\xC2\xB0/s", true);
+        const float minutes = 6 / s.speed;
+        if (minutes >= 1) ui::Hint("Once around in %.0f minutes.", minutes);
+        else ui::Hint("Once around in %.0f seconds.", minutes * 60);
+    }
+    ui::EndCard();
+    ui::NextColumn();
+    ui::BeginCard("KEEP FROM THE GAME");
+    changed |= ui::Switch("Sun, moon and glow", &s.sun);
+    changed |= ui::Switch("Clouds", &s.clouds);
+    ui::Hint("%s", "Without the glow, the flares of other lights are gone too. The light on the world stays the game's own, see the Lighting page.");
+    ui::EndCard();
+    ui::BeginCard("WHICH FILES WORK");
+    ImGui::TextWrapped("A 360 degree panorama, twice as wide as high, for example 4096 x 2048 or 8192 x 4096.");
+    ui::Hint("%s", "Also called equirectangular or HDRI. JPG, PNG, HDR and EXR files work.\n\nA panorama of only the upper half works too (four times as wide as high), and so do the six sides of a cube in the shape of a cross.");
+    ui::EndCard();
+    ui::EndCards();
+    if (changed) g_skyDirty = true;
+}
+
 // ---------------------------------------------------------------- configs
 
 static void ConfigsPage() {
@@ -1065,12 +1262,14 @@ void DrawMenu() {
         {"World", "Lighting", ui::kSun, LightPage},
         {nullptr, "Things", ui::kDrop, ThingsPage},
         {nullptr, "Picker", ui::kTarget, PickerPage},
+        {nullptr, "Textures", ui::kPicture, TexturesPage},
+        {nullptr, "Skybox", ui::kDome, SkyPage},
         {"Visuals", "Chams", ui::kPerson, ChamsPage},
         {nullptr, "ESP", ui::kBox, EspPage},
         {nullptr, "Local", ui::kHand, LocalPage},
         {nullptr, "Tracers", ui::kBullet, TracersPage},
         {nullptr, "Crosshair", ui::kPlus, CrosshairPage},
-        {nullptr, "Hitmarker", ui::kStrokes, HitmarkerPage},
+        {nullptr, "Hits", ui::kStrokes, HitmarkerPage},
         {nullptr, "View", ui::kEye, ViewPage},
         {"Cheats", "Aim", ui::kCross, AimPage},
         {nullptr, "Player", ui::kShield, PlayerPage},
@@ -1084,7 +1283,7 @@ void DrawMenu() {
     g_previewGroup = -1;
 
     ImVec2 screen = ImGui::GetIO().DisplaySize;
-    ImVec2 window(std::min(Px(780), screen.x), std::min(Px(772), screen.y));
+    ImVec2 window(std::min(Px(780), screen.x), std::min(Px(800), screen.y));
     ImGui::SetNextWindowPos(ImVec2(std::min(Px(60), (screen.x - window.x) / 2), std::min(Px(60), (screen.y - window.y) / 2)), ImGuiCond_FirstUseEver);
     ImGui::SetNextWindowSize(window);
     if (ImGui::Begin("IceWare", nullptr, ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse)) {
@@ -1100,7 +1299,7 @@ void DrawMenu() {
         ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(Px(12), Px(16)));
         ImGui::BeginChild("sidebar", ImVec2(side, 0), ImGuiChildFlags_AlwaysUseWindowPadding, ImGuiWindowFlags_NoScrollbar);
         ui::Logo("IceWare", "Far Cry 5");
-        ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(ImGui::GetStyle().ItemSpacing.x, Px(4)));
+        ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(ImGui::GetStyle().ItemSpacing.x, Px(3)));
         for (int i = 0; i < IM_ARRAYSIZE(kPages); i++) {
             if (kPages[i].section) ui::Heading(kPages[i].section);
             if (ui::NavItem(kPages[i].name, kPages[i].icon, i == current)) current = i;
@@ -1137,5 +1336,7 @@ void DrawMenu() {
     SaveWhenDone(g_cheatsDirty, cheats::Save);
     SaveWhenDone(g_crosshairDirty, crosshair::Save);
     SaveWhenDone(g_hitmarkerDirty, hitmarker::Save);
+    SaveWhenDone(g_hitsoundDirty, hitsound::Save);
+    SaveWhenDone(g_skyDirty, sky::Save);
     SaveWhenDone(ui::fadesChanged, fade::Save);
 }

@@ -12,6 +12,7 @@
 #include "../src/cheats/bob.cpp"
 #include "../src/cheats/classics.cpp"
 #include "../src/cheats/damage.cpp"
+#include "../src/cheats/hud.cpp"
 #include "../src/cheats/reticle.cpp"
 #include "../src/cheats/grip.cpp"
 #include "../src/cheats/moves.cpp"
@@ -639,6 +640,69 @@ static void TestReticle(uint8_t* base) {
     SetReticle(false, false);
 }
 
+static int g_cleared, g_rendered;
+static void TestHud(uint8_t* base) {
+    InstallHud();
+    CHECK(HudWorks() && At<void*>(base + kLayoutRender.table, kLayoutRenderIndex * 8) == reinterpret_cast<void*>(&LayoutRender));
+    CHECK(reinterpret_cast<uint8_t*>(g_showMovie) == base + kShowMovie.at && reinterpret_cast<uint8_t*>(g_hideMovie) == base + kHideMovie.at);
+    g_layoutRender = [](uint8_t*) { g_rendered++; };
+    // The game's own functions hide the movies. They also tell the movie's player, which is not there here, so they stop early.
+    g_hideMovie = [](uint8_t* movie) { movie[0x28] = 1; };
+    g_showMovie = [](uint8_t* movie) { movie[0x28] = 0; };
+    uint8_t *service = New(0x200), *entry = New(0x100), *player = New(0x400), *movies[2] = {New(0x40), New(0x40)};
+    Put(service, 0, base + 0x44f37f0);  // CFCXHudService
+    Put(service, kHudPlayers, entry); Put(service, kHudPlayers + 12, 1);
+    Put(entry, 8, player);
+    for (int i = 0; i < 2; i++) { Put(player, size_t(kHudMovies[i]), movies[i]); Put(movies[i], 8, movies[i]); }
+    Put(base, kHudService, service);
+    // A clip as the game makes it, asked by the game's own function whether it is there.
+    uint8_t *logic = New(0x1000), *element = New(0x100), *clip = New(64), *handle = New(64), *node = New(64), *file = New(64), *plays = New(64);
+    Put(logic, kReticleElement, element); Put(element, kElementState, 2); Put(element, kReticleClip, clip);
+    Put(clip, kClipHandle, handle); Put(handle, 0, node); Put(node, kNodeFile, file); Put(node, 0x38, node); Put(file, kFilePlayer, plays);
+    CHECK(reinterpret_cast<bool (*)(uint8_t*)>(base + 0x33cc4f0)(handle));
+    void** picture = reinterpret_cast<void**>(New(0x200));
+    picture[kPictureClear] = reinterpret_cast<void*>(static_cast<void (*)(uint8_t*)>([](uint8_t*) { g_cleared++; }));
+    uint8_t *layouts[2] = {New(0x100), New(0x100)}, *drawn = New(64);
+    Put(drawn, 0, picture);
+    for (int i = 0; i < 2; i++) {
+        uint8_t* movie = New(64);
+        Put(movie, 8, i ? movie : plays);  // the second is a menu
+        Put(layouts[i], kLayoutMovie, movie); Put(layouts[i], kLayoutPicture, drawn);
+    }
+    auto check = [&](int moviesHidden, int cleared, int rendered) {
+        FollowHud(logic);
+        g_cleared = g_rendered = 0;
+        for (auto* l : layouts) LayoutRender(l);
+        CHECK(movies[0][0x28] + movies[1][0x28] == moviesHidden && g_cleared == cleared && g_rendered == rendered);
+    };
+    check(0, 0, 2);
+    SetHudHidden(true);
+    check(2, 1, 1);
+    movies[0][0x28] = 0;  // the game shows it again
+    check(2, 1, 1);
+    SetHudHidden(false);
+    check(0, 0, 2);
+    SetHudHidden(true);
+    check(2, 1, 1);
+    Put(player, kHudReasons, kHudGameHides);  // the game hides it meanwhile, so it must not come back
+    SetHudHidden(false);
+    check(2, 0, 2);
+    // The game's own way to hide all sets that reason.
+    Put(player, kHudReasons, uint64_t(0));
+    uint8_t* test = New(0x100);
+    void* was = At<void*>(base, 0x4f99508);
+    Put(base, 0x4f99508, test);
+    reinterpret_cast<void (*)(uint8_t*, bool)>(base + 0x2472600)(player, false);
+    CHECK(At<uint64_t>(player, kHudReasons) == kHudGameHides);
+    Put(base, 0x4f99508, was);
+    SetHudHidden(true);
+    Put(element, kReticleClip, uint64_t(0x1234));
+    FollowHud(logic);
+    CHECK(!HudWorks());
+    SetHudHidden(false);
+    Put(base, kHudService, uint64_t(0));
+}
+
 static void TestDamage(uint8_t* base, Fake& player, Fake& enemy) {
     const LONG state = g_state, wanted = g_wanted;
     g_state = LONG(State::kRunning); g_wanted = 0;
@@ -661,6 +725,11 @@ static void TestDamage(uint8_t* base, Fake& player, Fake& enemy) {
     CHECK(by(enemy.handle, player.handle) == -12 && by(enemy.handle, enemy.handle) == -12 && by(player.handle, player.handle) == -12 && SinceHit() > 1e8f);
     g_change = 0; by(player.handle, enemy.handle); CHECK(SinceHit() > 1e8f); g_change = -12;
     CHECK(by(player.handle, enemy.handle) == -12 && SinceHit() < 1);
+    CHECK(HitCount(false) == 1 && HitCount(true) == 0);
+    for (int r : {kFriendly, kAllied, kNeutral, kUnknown}) { known.relation = r; by(player.handle, enemy.handle); }
+    CHECK(HitCount(false) == 1 && HitCount(true) == 4);
+    known.relation = kSuspicious; by(player.handle, enemy.handle); known.relation = kHostile; by(player.handle, enemy.handle);
+    CHECK(HitCount(false) == 3 && HitCount(true) == 4);
     WatchHits(false); g_lastHit = 0; CHECK(by(player.handle, enemy.handle) == -12 && SinceHit() > 1e8f);
     SetOneHit(true); CHECK(by(player.handle, enemy.handle) == kDeadly);
     CHECK(by(enemy.handle, player.handle) == -12 && by(enemy.handle, enemy.handle) == -12 && by(player.handle, player.handle) == -12);
@@ -2669,6 +2738,7 @@ int main(int argc, char** argv) {
     TestThrows(base, player);
     TestDamage(base, player, enemy);
     TestReticle(base);
+    TestHud(base);
     TestClassics(base, player, enemy);
     TestMoves(base, player, enemy.pawn);
     printf(g_bad ? "%d FAILED\n" : "all ok\n", g_bad);

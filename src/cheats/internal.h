@@ -3,6 +3,7 @@
 #include "aim.h"
 #include "classics.h"
 #include "grip.h"
+#include "hud.h"
 #include "moves.h"
 #include "projectiles.h"
 #include "spin.h"
@@ -203,6 +204,16 @@ void InstallSpin();
 
 extern volatile LONG g_gripOn, g_gripWorks;
 void FollowGrip(Object* camera);  // after the camera of each frame
+
+// ---------------------------------------------------------------- hud.cpp
+
+extern volatile LONG g_hideHud;
+
+using ReticleUpdateFn = void (*)(Object* logic, float seconds);
+extern ReticleUpdateFn g_reticleUpdate;  // the game's own, once ours is in its place
+
+void InstallHud();  // after InstallReticle
+void FollowHud(Object* logic);
 
 // ---------------------------------------------------------------- reticle.cpp
 

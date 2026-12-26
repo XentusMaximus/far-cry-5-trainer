@@ -360,4 +360,17 @@ constexpr int kClipIsThere = 1, kClipShow = 23;             // methods of the cl
 constexpr int kReticleHolder = 0x48, kReticleExtra = 0x80, kReticleExtraPlace = 0x144;
 constexpr int kWeaponReticle = 0x4E4;                       // in a weapon: the same place, before it is drawn
 
+// The game's HUD. CFCXHudService holds a list of players, each with two movies and 18 parts with their reasons to be hidden.
+// CUILayoutFire draws one layout of the newer UI.
+constexpr uint32_t kHudService = 0x508e798;
+constexpr Method kHudShowAll = {29 * 8, 0x244b890};         // the first number is the place in the table of the service
+constexpr int kHudPlayers = 0x60, kHudPlayerSize = 0x18;
+constexpr int kHudMovies[] = {0x8, 0x28}, kHudReasons = 0x88;
+constexpr uint64_t kHudGameHides = 0x20;                    // the reason that the game sets when it hides everything
+constexpr Function kShowMovie = {0x8edc10, {0xe9, 0x9b, 0x37, 0x05, 0x07, 0xcc, 0xcc, 0xcc}};
+constexpr Function kHideMovie = {0x8e76d0, {0xe9, 0x7b, 0xd0, 0x04, 0x07, 0xcc, 0xcc, 0xcc}};
+constexpr Method kLayoutRender = {0x41e5ea8, 0x8ebd20};
+constexpr int kLayoutRenderIndex = 8, kLayoutMovie = 0x30, kLayoutPicture = 0x38, kPictureClear = 29;
+constexpr int kClipHandle = 0x18, kNodeFile = 0x30, kFilePlayer = 0x10;
+
 }  // namespace entities

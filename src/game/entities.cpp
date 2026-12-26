@@ -413,10 +413,10 @@ void Poll() {
         if (!installed) InstallDamage();
         installed = true;
     }
-    bool reticle = g_followReticle || g_hideReticle;
+    bool reticle = g_followReticle || g_hideReticle || g_hideHud;
     if (reticle && Status() == State::kRunning) {
         static bool installed;
-        if (!installed) InstallReticle();
+        if (!installed) InstallReticle(), InstallHud();
         installed = true;
     }
     if (g_anyMove && Status() == State::kRunning) {

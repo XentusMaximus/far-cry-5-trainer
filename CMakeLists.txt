@@ -16,10 +16,21 @@ endif()
 set(IMGUI third_party/imgui)
 set(MINHOOK third_party/minhook)
 
+# Reads EXR pictures
+file(GLOB OPENEXR third_party/openexr/core/*.c)
+file(GLOB LIBDEFLATE third_party/libdeflate/lib/*.c third_party/libdeflate/lib/x86/*.c)
+add_library(openexr STATIC ${OPENEXR} ${LIBDEFLATE})
+target_include_directories(openexr PUBLIC third_party/openexr/core PRIVATE third_party/libdeflate)
+target_compile_definitions(openexr PRIVATE STRSAFE_NO_DEPRECATE)
+if(MINGW)
+  target_compile_options(openexr PRIVATE -w -ffunction-sections -fdata-sections)
+  target_link_options(openexr INTERFACE -Wl,--gc-sections)
+endif()
+
 set(TRAINER
   src/dllmain.cpp
-  src/game/capture.cpp src/game/dxbc.cpp src/game/fade.cpp src/game/log.cpp src/game/shaders.cpp
-  src/menu/configs.cpp src/menu/crosshair.cpp src/menu/drawing.cpp src/menu/hitmarker.cpp src/menu/input.cpp src/menu/menu.cpp src/menu/preview.cpp src/menu/widgets.cpp
+  src/game/capture.cpp src/game/dxbc.cpp src/game/fade.cpp src/game/log.cpp src/game/picture.cpp src/game/shaders.cpp src/game/sky.cpp src/game/textures.cpp
+  src/menu/configs.cpp src/menu/crosshair.cpp src/menu/drawing.cpp src/menu/hitmarker.cpp src/menu/hitsound.cpp src/menu/input.cpp src/menu/menu.cpp src/menu/preview.cpp src/menu/widgets.cpp
   src/cheats/camo.cpp src/cheats/cheats.cpp src/cheats/labels.cpp src/cheats/visuals.cpp
   ${IMGUI}/imgui.cpp ${IMGUI}/imgui_draw.cpp ${IMGUI}/imgui_tables.cpp ${IMGUI}/imgui_widgets.cpp
   ${IMGUI}/backends/imgui_impl_dx11.cpp ${IMGUI}/backends/imgui_impl_win32.cpp
@@ -27,14 +38,14 @@ set(TRAINER
 # What reads and changes the game itself
 set(INGAME
   src/game/entities.cpp src/game/hidden.cpp src/game/memory.cpp src/game/names.cpp
-  src/cheats/aim.cpp src/cheats/bob.cpp src/cheats/classics.cpp src/cheats/damage.cpp src/cheats/grip.cpp src/cheats/moves.cpp src/cheats/projectiles.cpp src/cheats/reticle.cpp src/cheats/spin.cpp src/cheats/throws.cpp src/cheats/tracers.cpp src/cheats/view.cpp src/cheats/weapons.cpp)
+  src/cheats/aim.cpp src/cheats/bob.cpp src/cheats/classics.cpp src/cheats/damage.cpp src/cheats/grip.cpp src/cheats/hud.cpp src/cheats/moves.cpp src/cheats/projectiles.cpp src/cheats/reticle.cpp src/cheats/spin.cpp src/cheats/throws.cpp src/cheats/tracers.cpp src/cheats/view.cpp src/cheats/weapons.cpp)
 add_library(FarCry5Trainer SHARED ${TRAINER} ${INGAME})
 # The same trainer with made-up people, for the stand-in
 add_library(FarCry5TrainerTest SHARED EXCLUDE_FROM_ALL ${TRAINER} tests/fake_entities.cpp)
 target_compile_definitions(FarCry5TrainerTest PRIVATE FEW_IMAGES)
 foreach(t FarCry5Trainer FarCry5TrainerTest)
   target_include_directories(${t} PRIVATE src ${IMGUI} ${MINHOOK}/include)
-  target_link_libraries(${t} PRIVATE d3d11 dxgi d3dcompiler dwmapi gdi32 user32 psapi shell32)
+  target_link_libraries(${t} PRIVATE d3d11 dxgi d3dcompiler dwmapi gdi32 user32 psapi shell32 ole32 windowscodecs mfuuid openexr)
   set_target_properties(${t} PROPERTIES PREFIX "")
 endforeach()
 
@@ -63,3 +74,11 @@ target_link_libraries(entities_test PRIVATE psapi)
 add_executable(configs_test EXCLUDE_FROM_ALL tests/configs_test.cpp src/game/dxbc.cpp src/game/fade.cpp src/game/log.cpp src/game/shaders.cpp src/menu/configs.cpp)
 target_include_directories(configs_test PRIVATE src ${IMGUI})
 target_link_libraries(configs_test PRIVATE d3d11 shell32)
+
+add_executable(sound_test EXCLUDE_FROM_ALL tests/sound_test.cpp src/game/log.cpp)
+target_include_directories(sound_test PRIVATE src)
+target_link_libraries(sound_test PRIVATE ole32 shell32 mfuuid)
+
+add_executable(picture_test EXCLUDE_FROM_ALL tests/picture_test.cpp src/game/picture.cpp)
+target_include_directories(picture_test PRIVATE src)
+target_link_libraries(picture_test PRIVATE ole32 windowscodecs openexr)

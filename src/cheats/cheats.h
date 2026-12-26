@@ -14,13 +14,14 @@ struct Settings {
     float fastSpeed = 2, slowSpeed = 0.4f;  // how many times as fast the player and the game are
     float jumpTimes = 3;                    // how many times as high
     bool watermark = true;  // name, frames per second and time in the corner of the screen
+    bool hideHud = false;   // the game's own
     // The field of view, and the hands with the weapon: degrees, and centimeters to the right, forward and up.
     bool fov = false, hands = false;
     float degrees = 0, handsDegrees = 0, right = 0, forward = 0, up = 0;  // 0 degrees: not chosen yet
     // The camera behind the player, in meters, and the key that switches it as a Windows key code, or 0.
     bool third = false;
     float thirdBack = 2.5f, thirdRight = 0.5f, thirdUp = 0.2f, thirdKey = VK_F7;
-    float menuKey = VK_INSERT, crosshairKey = VK_F8;
+    float menuKey = VK_INSERT, crosshairKey = VK_F8, hudKey = VK_F9;
     // Aim assistance, see entities::Aim. The key is what has to be held to turn the view, or 0 for always.
     float aimMode = 0, aimPart = 0, aimDegrees = 10, aimDistance = 200, aimSmooth = 0, aimKey = VK_RBUTTON;
     bool aimMagic = false, aimVisible = true, aimEnemies = true, aimFriendlies = false, aimAnimals = false, aimShoot = false;
@@ -44,5 +45,6 @@ bool ShowsWatermark();
 bool CanBeHotkey(int vk);
 int MenuKey();  // shows and hides the menu
 void ToggleThird();  // for the key
+void ToggleHud();
 
 }  // namespace cheats

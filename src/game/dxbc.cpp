@@ -541,6 +541,39 @@ SunPart FindSun(const void* code, size_t size) {
     return SunPart::kNone;
 }
 
+bool FindSkyPass(const void* code, size_t size, SkySlots& slots) {
+    std::vector<Chunk> chunks;
+    if (!Chunks(code, size, chunks)) return false;
+    for (const Chunk& c : chunks) {
+        if (c.tag != FourCC("RDEF")) continue;
+        const Names names(c);
+        const struct { const char* name; int& slot; } wanted[] = {
+            {"CViewportShaderParameterProvider", slots.viewport}, {"CBrunetonAtmosphereComputeParameterProvider", slots.atmosphere},
+            {"CBrunetonSkyParameterProvider", slots.bruneton}, {"ExposureBuffer", slots.exposure}, {"g_CompressedSSampler", slots.scattering},
+            {"DepthBuffer", slots.depth}, {"SSLROutputTextureAlpha", slots.mirrorAlpha}, {"HDRColorTarget", slots.scene}, {"SSLROutputTexture", slots.mirrored}};
+        for (const auto& w : wanted) {
+            const auto it = std::find_if(names.bindings.begin(), names.bindings.end(), [&](const Names::Binding& b) { return b.name == w.name; });
+            if (it == names.bindings.end()) return false;
+            w.slot = int(it->slot);
+        }
+        return true;
+    }
+    return false;
+}
+
+SkyThing FindSkyThing(const void* code, size_t size) {
+    std::vector<Chunk> chunks;
+    if (!Chunks(code, size, chunks)) return SkyThing::kNone;
+    for (const Chunk& c : chunks) {
+        if (c.tag != FourCC("RDEF")) continue;
+        const Names names(c);
+        if (names.Slot("FlareDiffuseSampler", kBindTexture) >= 0 || names.Slot("CCelestialBodyShaderParameterProvider", kBindConstants) >= 0) return SkyThing::kLights;
+        for (const char* n : {"CloudTexture", "CloudTexture_Layer1", "CloudHighMipTexture_Layer1"}) if (names.Slot(n, kBindTexture) >= 0) return SkyThing::kClouds;
+        for (const Names::Binding& b : names.bindings) if (b.type == kBindTexture && !b.name.compare(0, 4, "Star")) return SkyThing::kLights;
+    }
+    return SkyThing::kNone;
+}
+
 std::string GameName(const void* code, size_t size) {
     std::vector<Chunk> chunks;
     if (!Chunks(code, size, chunks)) return {};
@@ -571,6 +604,16 @@ bool HasTexture(const void* code, size_t size, const char* name) {
     for (const Chunk& c : chunks)
         if (c.tag == FourCC("RDEF") && Names(c).Slot(name, kBindTexture) >= 0) return true;
     return false;
+}
+
+std::vector<std::pair<uint32_t, std::string>> TextureNames(const void* code, size_t size) {
+    std::vector<Chunk> chunks;
+    std::vector<std::pair<uint32_t, std::string>> out;
+    if (!Chunks(code, size, chunks)) return out;
+    for (const Chunk& c : chunks)
+        if (c.tag == FourCC("RDEF"))
+            for (const Names::Binding& b : Names(c).bindings) if (b.type == kBindTexture) out.emplace_back(b.slot, b.name);
+    return out;
 }
 
 bool FindSceneView(const void* code, size_t size, int& constants, int& depth) {

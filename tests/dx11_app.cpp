@@ -167,6 +167,45 @@ int main(int argc, char** argv) {
     }
     D3D11_RASTERIZER_DESC both = {}; both.FillMode = D3D11_FILL_SOLID; both.CullMode = D3D11_CULL_NONE; both.DepthClipEnable = TRUE;
     ID3D11RasterizerState* bothSides; dev->CreateRasterizerState(&both, &bothSides);
+    // The sky as the game paints it: a compute shader with the same names, wherever there is no depth. Its colors are made up.
+    ID3DBlob* kb = Compile("cbuffer CViewportShaderParameterProvider:register(b0){float4 v[57];};cbuffer CBrunetonAtmosphereComputeParameterProvider:register(b1){float4 a[5];};"
+        "cbuffer CBrunetonSkyParameterProvider:register(b2){float4 s[26];};StructuredBuffer<float4> ExposureBuffer:register(t0);Texture3D<float4> g_CompressedSSampler:register(t1);"
+        "Texture2D<float> DepthBuffer:register(t8);Texture2D<float> SSLROutputTextureAlpha:register(t9);RWTexture2D<float4> HDRColorTarget:register(u0);RWTexture2D<float4> SSLROutputTexture:register(u1);"
+        "[numthreads(8,8,1)]void main(uint3 i:SV_DispatchThreadID){if(DepthBuffer.Load(int3(i.xy,0))>0)return;"
+        "HDRColorTarget[i.xy]=float4(float3(.2,.45,.9)*(1-i.y*a[4].w*.5)*(ExposureBuffer[0].x*1e-6+1)*v[56].y*(s[16].w+1)+g_CompressedSSampler.Load(int4(0,0,0,0)).a,1);SSLROutputTexture[i.xy/2]=SSLROutputTextureAlpha.Load(int3(i.xy/2,0));}", "cs_5_0");
+    ID3D11ComputeShader* skyPaint; dev->CreateComputeShader(kb->GetBufferPointer(), kb->GetBufferSize(), 0, &skyPaint);
+    float skyCamera[57][4] = {}, atmosphere[5][4] = {{1 / .75f, 0, 10000, .1f}, {0, 0, 20000, 1.2f}, {0, 1, 515, .00515f}, {0, 0, 10, 1e-4f}, {800, 600, 1 / 800.f, 1 / 600.f}};
+    float bruneton[26][4] = {}; const float exposureNow[4] = {.005f, 0, 0, 1};
+    memcpy(skyCamera[43], eye, sizeof(eye)); skyCamera[56][1] = 1;
+    bruneton[16][2] = .5f; for (int i = 0; i < 3; i++) bruneton[17][i] = 60000;
+    skyCamera[56][1] = 1; bruneton[14][2] = -.5f;
+    ID3D11Buffer* skyConstants[3] = {buffer(sizeof(skyCamera), D3D11_BIND_CONSTANT_BUFFER, 0, skyCamera), buffer(sizeof(atmosphere), D3D11_BIND_CONSTANT_BUFFER, 0, atmosphere), buffer(sizeof(bruneton), D3D11_BIND_CONSTANT_BUFFER, 0, bruneton)};
+    ID3D11Buffer* exposureBuffer = buffer(16, D3D11_BIND_SHADER_RESOURCE, 16, exposureNow);
+    unsigned char scattering[4 * 4 * 4 * 4]; for (int i = 0; i < 256; i++) scattering[i] = i % 4 == 3 ? 0 : 150;
+    D3D11_TEXTURE3D_DESC vd = {4, 4, 4, 1, DXGI_FORMAT_R8G8B8A8_UNORM, D3D11_USAGE_DEFAULT, D3D11_BIND_SHADER_RESOURCE, 0, 0};
+    D3D11_SUBRESOURCE_DATA vi = {scattering, 16, 64};
+    ID3D11Texture3D* scatteringTexture; dev->CreateTexture3D(&vd, &vi, &scatteringTexture);
+    D3D11_TEXTURE2D_DESC md = {400, 300, 1, 1, DXGI_FORMAT_R8G8B8A8_UNORM, {1, 0}, D3D11_USAGE_DEFAULT, D3D11_BIND_SHADER_RESOURCE | D3D11_BIND_UNORDERED_ACCESS, 0, 0};
+    ID3D11Texture2D *mirror, *mirrorAlpha; dev->CreateTexture2D(&md, 0, &mirror); md.Format = DXGI_FORMAT_R8_UNORM; dev->CreateTexture2D(&md, 0, &mirrorAlpha);
+    ID3D11ShaderResourceView* skyViews[10] = {}; ID3D11UnorderedAccessView* mirrorUav;
+    dev->CreateShaderResourceView(exposureBuffer, 0, &skyViews[0]); dev->CreateShaderResourceView(scatteringTexture, 0, &skyViews[1]);
+    dev->CreateShaderResourceView(mirrorAlpha, 0, &skyViews[9]); dev->CreateUnorderedAccessView(mirror, 0, &mirrorUav); skyViews[8] = sceneSrv;
+    // A compressed texture with mips on a strip at the left edge, for replacing it.
+    std::string bc[9]; D3D11_SUBRESOURCE_DATA mips[9];
+    for (int m = 0; m < 9; m++) {
+        const int side = 256 >> m, across = (side + 3) / 4;
+        for (int y = 0; y < across; y++) for (int x = 0; x < across; x++) {
+            const bool light = (x * 8 / across + y * 8 / across) & 1;
+            const unsigned char block[8] = {(unsigned char)(light ? 0xff : 0x10), (unsigned char)(light ? 0x87 : 0x42), 0, 0, 0, 0, 0, 0};
+            bc[m].append(reinterpret_cast<const char*>(block), 8);
+        }
+        mips[m] = {bc[m].data(), UINT(across * 8), 0};
+    }
+    D3D11_TEXTURE2D_DESC wd = {256, 256, 9, 1, DXGI_FORMAT_BC1_UNORM_SRGB, {1, 0}, D3D11_USAGE_DEFAULT, D3D11_BIND_SHADER_RESOURCE, 0, 0};
+    ID3D11Texture2D* wallTexture; dev->CreateTexture2D(&wd, mips, &wallTexture);
+    ID3D11ShaderResourceView* wallView; dev->CreateShaderResourceView(wallTexture, 0, &wallView);
+    ID3DBlob* wb = Compile("Texture2D WallDiffuse:register(t3);SamplerState s:register(s0);float4 main(float4 p:SV_Position):SV_Target{if(p.x>60||p.y<100||p.y>400)discard;return float4(WallDiffuse.Sample(s,(p.xy-float2(0,100))/60).rgb,1);}", "ps_5_0");
+    ID3D11PixelShader* wallPs; dev->CreatePixelShader(wb->GetBufferPointer(), wb->GetBufferSize(), 0, &wallPs);
     const float exposure[4] = {0.5f, 0, 0, 0};
     D3D11_BUFFER_DESC cd = {16, D3D11_USAGE_DEFAULT, D3D11_BIND_CONSTANT_BUFFER, 0, 0, 0}; D3D11_SUBRESOURCE_DATA init = {exposure, 0, 0};
     ID3D11Buffer* constants; dev->CreateBuffer(&cd, &init, &constants);
@@ -199,7 +238,15 @@ int main(int argc, char** argv) {
             dc->OMSetBlendState(i >= 2 ? blend : 0, 0, ~0u); dc->PSSetShader(ps[i], 0, 0);
             dc->ClearDepthStencilView(dsv, D3D11_CLEAR_DEPTH, 1, 0);
             if (i == 1) dc->DrawInstanced(3, 1, 0, 0); else dc->Draw(3, 0);
+            if (i) continue;
+            ID3D11UnorderedAccessView *skyTargets[2] = {hdr[0].uav, mirrorUav}, *noTargets[2] = {}; ID3D11ShaderResourceView* noViews[10] = {};
+            dc->OMSetRenderTargets(0, 0, 0); dc->CSSetShader(skyPaint, 0, 0); dc->CSSetConstantBuffers(0, 3, skyConstants);
+            dc->CSSetShaderResources(0, 10, skyViews); dc->CSSetUnorderedAccessViews(0, 2, skyTargets, 0); dc->Dispatch(100, 75, 1);
+            dc->CSSetUnorderedAccessViews(0, 2, noTargets, 0); dc->CSSetShaderResources(0, 10, noViews);
+            dc->OMSetRenderTargets(1, &hdr[0].rtv, dsv);
         }
+        dc->OMSetBlendState(0, 0, ~0u); dc->ClearDepthStencilView(dsv, D3D11_CLEAR_DEPTH, 1, 0);
+        dc->PSSetShader(wallPs, 0, 0); dc->PSSetShaderResources(3, 1, &wallView); dc->Draw(3, 0);
         dc->OMSetRenderTargets(0, 0, sceneDsv); dc->OMSetDepthStencilState(alwaysState, 0); dc->OMSetBlendState(0, 0, ~0u);
         dc->PSSetShader(depthPs, 0, 0); dc->Draw(3, 0);
         dc->OMSetRenderTargets(3, gbuffer, sceneDsv); dc->OMSetDepthStencilState(nearState, 0); dc->RSSetState(bothSides);

@@ -17,6 +17,7 @@ struct Hit {
 
 void Load(HMODULE self);
 void Start(float u, float v);          // position on the screen, from 0 to 1
+void StartTextures(float u, float v);  // the same, but the result is the textures of that surface, for textures::Picked
 bool Busy();
 bool Done();                           // a result is there
 const std::vector<Hit>& Hits();

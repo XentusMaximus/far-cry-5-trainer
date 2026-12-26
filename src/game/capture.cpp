@@ -1,6 +1,7 @@
 #include "capture.h"
 #include "log.h"
 #include "shaders.h"
+#include "textures.h"
 #include "cheats/visuals.h"
 
 #include <d3d11_1.h>
@@ -38,6 +39,7 @@ struct Record {
     int views = 0;
     Pixel view[kMaxViews];
     bool changed = false;
+    std::vector<ID3D11ShaderResourceView*> textures;  // by slot, only in a pick of textures
 };
 
 struct Constant {
@@ -64,7 +66,7 @@ std::vector<Hit> g_hits;
 std::vector<uint64_t> g_wanted;       // shaders whose details are still missing
 std::vector<Constant> g_constants;
 std::string g_details;
-bool g_done;
+bool g_done, g_textures;
 int g_saved = -1;
 std::wstring g_folder;
 
@@ -253,6 +255,34 @@ void Analyze() {
     for (const Hit& h : g_hits) g_wanted.push_back(h.hash);
 }
 
+// Hands over the textures of the surface that is seen in the end, and after them those of what was drawn around it.
+void GiveTextures() {
+    int last = -1;
+    std::vector<int> order;
+    for (int i = 0; i < int(g_records.size()); i++) {
+        if (!g_records[i].changed || g_records[i].textures.empty()) continue;
+        order.push_back(i);
+        if (!g_records[i].blend) last = i;
+    }
+    std::stable_sort(order.begin(), order.end(), [&](int a, int b) {
+        auto rank = [&](int i) { return i == last ? 0 : i > last ? i : 1000000 - i; };  // then what lies on it, then what it hides
+        return rank(a) < rank(b);
+    });
+    std::vector<textures::Clicked> found;
+    for (int i : order) {
+        auto& views = g_records[i].textures;
+        for (const auto& t : shaders::TexturesOf(g_records[i].hash)) {
+            if (t.first >= views.size() || !views[t.first]) continue;
+            if (std::any_of(found.begin(), found.end(), [&](const textures::Clicked& c) { return c.view == views[t.first]; })) continue;
+            views[t.first]->AddRef();
+            found.push_back({views[t.first], t.second});
+        }
+    }
+    Log("Pick of textures: %d draws recorded, %d solid ones changed the pixel", int(g_records.size()), int(order.size()));
+    for (Record& r : g_records) for (auto*& view : r.textures) Drop(view);
+    textures::Picked(std::move(found));
+}
+
 void Write(ID3D11DeviceContext* context) {
     g_saved = -1;
     if (g_folder.empty()) return;
@@ -319,8 +349,14 @@ void Start(float u, float v) {
     if (Busy()) return;
     g_u = u;
     g_v = v;
-    g_done = false;
+    g_done = g_textures = false;
     g_state = State::Armed;
+}
+
+void StartTextures(float u, float v) {
+    if (Busy()) return;
+    Start(u, v);
+    g_textures = true;
 }
 
 bool Busy() { return g_state != State::Idle; }
@@ -367,6 +403,13 @@ void Frame(ID3D11Device* device, ID3D11DeviceContext* context) {
         if (g_frames < 4) break;
         ReadPixels(context);
         Analyze();
+        if (g_textures) {
+            GiveTextures();
+            g_records.clear();
+            g_pools.clear();
+            next(State::Idle, 0);
+            break;
+        }
         next(State::Details, 2);
         break;
     case State::Details: if (g_frames >= 2) next(State::WaitDetails, 0); break;
@@ -457,7 +500,12 @@ Probe BeforeDraw(ID3D11DeviceContext* context, int vertices) {
                 r.srcBlend = bd.RenderTarget[0].SrcBlend;
                 r.destBlend = bd.RenderTarget[0].DestBlend;
             }
+            if (g_textures && r.depthTest) {
+                r.textures.resize(32);
+                context->PSGetShaderResources(0, 32, r.textures.data());
+            }
             probe = Begin(context, r);
+            if (probe.record < 0) for (auto*& view : r.textures) Drop(view);
         }
         resource->Release();  // the context still holds the target
         target->Release();

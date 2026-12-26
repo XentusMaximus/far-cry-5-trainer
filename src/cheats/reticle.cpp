@@ -6,7 +6,6 @@
 
 namespace entities {
 
-using ReticleUpdateFn = void (*)(Object* logic, float seconds);
 using ShowReticleFn = void (*)(Object* element, bool shown);
 using ClipShowFn = void (*)(Object* clip, bool shown);
 using ClipIsThereFn = bool (*)(Object* clip);
@@ -78,6 +77,7 @@ void ReticleUpdate(Object* logic, float seconds) {
     g_reticleUpdate(logic, seconds);
     auto follow = [&] { FollowReticle(logic); };
     if (g_reticleWorks && !Guarded(follow)) ReticleFailed();
+    FollowHud(logic);
 }
 
 void ShowReticle(Object* element, bool shown) {

@@ -2,6 +2,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <utility>
 #include <vector>
 
 // Patches compiled SM4/SM5 shaders so that chosen colors in them follow the trainer's own constant buffer.
@@ -26,9 +27,20 @@ std::string GameName(const void* code, size_t size);
 // Whether the shader reads a texture that the game's developers gave this name.
 bool HasTexture(const void* code, size_t size, const char* name);
 
+// The textures that a shader reads, by slot, with the names of the game's developers.
+std::vector<std::pair<uint32_t, std::string>> TextureNames(const void* code, size_t size);
+
 // Which part of the sun this pixel shader draws, if any. The glow is also used for the flares of other lights.
 enum class SunPart { kNone, kDisc, kGlow };
 SunPart FindSun(const void* code, size_t size);
+
+// Whether this compute shader paints the game's sky. Gives the slots of what it uses.
+struct SkySlots { int viewport, atmosphere, bruneton, exposure, scattering, depth, mirrorAlpha, scene, mirrored; };
+bool FindSkyPass(const void* code, size_t size, SkySlots& slots);
+
+// What else a pixel shader draws into the sky. kLights: the sun with its glow, the moon and stars.
+enum class SkyThing { kNone, kLights, kClouds };
+SkyThing FindSkyThing(const void* code, size_t size);
 
 // Whether this is one of the game's lighting shaders. Gives the slots of its camera constants and scene depth.
 bool FindSceneView(const void* code, size_t size, int& constants, int& depth);

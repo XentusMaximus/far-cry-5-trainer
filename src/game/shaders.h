@@ -57,6 +57,7 @@ uint64_t Pink();
 std::string Label(uint64_t hash);
 void SetLabel(uint64_t hash, const char* label);
 std::string GameNameOf(uint64_t hash);
+std::vector<std::pair<uint32_t, std::string>> TexturesOf(uint64_t hash);  // slot and name
 
 void Assign(uint64_t hash, int group);  // -1 takes the shader out of its group
 int GroupOf(uint64_t hash);             // -1 when it has none

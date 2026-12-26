@@ -101,6 +101,18 @@ void DrawIcon(ImDrawList* d, Icon icon, ImVec2 c, ImU32 color) {
         d->PathStroke(color, ImDrawFlags_Closed, line);
         for (float y : {0.5f, 3.5f}) d->AddLine(c + ImVec2(-2.2f * u, y * u), c + ImVec2(2.2f * u, y * u), color, line);
         break;
+    case kDome:  // the sky over the horizon
+        d->AddLine(c + ImVec2(-8 * u, 4 * u), c + ImVec2(8 * u, 4 * u), color, line);
+        d->PathArcTo(c + ImVec2(0, 4 * u), 6.5f * u, -IM_PI, 0);
+        d->PathStroke(color, 0, line);
+        d->AddCircleFilled(c + ImVec2(1.5f * u, 0), 1.3f * u, color);
+        break;
+    case kPicture:  // a landscape in a frame
+        d->AddRect(c - ImVec2(7 * u, 6 * u), c + ImVec2(7 * u, 6 * u), color, 1.5f * u, 0, line);
+        for (ImVec2 p : {ImVec2(-6.5f, 4), ImVec2(-2, -1), ImVec2(1, 2.5f), ImVec2(3, 0.5f), ImVec2(6.5f, 4)}) d->PathLineTo(c + p * u);
+        d->PathStroke(color, 0, line);
+        d->AddCircleFilled(c + ImVec2(3 * u, -2.5f * u), 1.3f * u, color);
+        break;
     case kPerson:
         d->AddCircle(c - ImVec2(0, 3.5f * u), 3 * u, color, 0, line);
         d->PathArcTo(c + ImVec2(0, 7 * u), 6 * u, -IM_PI, 0);
@@ -282,7 +294,7 @@ void Heading(const char* text) {
 }
 
 bool NavItem(const char* name, Icon icon, bool selected) {
-    ImVec2 at = ImGui::GetCursorScreenPos(), size(ImGui::GetContentRegionAvail().x, Px(30));
+    ImVec2 at = ImGui::GetCursorScreenPos(), size(ImGui::GetContentRegionAvail().x, Px(29));
     bool clicked = ImGui::InvisibleButton(name, size, kOpensOnDrag);
     float on = Ease(ImGui::GetItemID(), selected ? 1.0f : ImGui::IsItemHovered() ? 0.4f : 0.0f);
     ImDrawList* d = ImGui::GetWindowDrawList();

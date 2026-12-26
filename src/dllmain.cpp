@@ -21,6 +21,9 @@
 #include "menu/hitmarker.h"
 #include "menu/input.h"
 #include "game/log.h"
+#include "game/textures.h"
+#include "game/sky.h"
+#include "menu/hitsound.h"
 #include "menu/menu.h"
 #include "game/shaders.h"
 #include "cheats/visuals.h"
@@ -58,6 +61,7 @@ HWND g_hwnd;
 ID3D11Device* g_device;
 void* volatile g_gamePSSetShader;  // from the game's own context, hooked by the main thread
 void* volatile g_gameCSSetShader;
+void* volatile g_gamePSSetViews;
 ID3D11DeviceContext* g_context;
 bool g_failed;
 
@@ -183,6 +187,9 @@ void PollInput() {
         cheats::SetSuspended(false);
         crosshair::SetSuspended(false);
         hitmarker::SetSuspended(false);
+        hitsound::SetSuspended(false);
+        textures::SetSuspended(false);
+        sky::SetSuspended(false);
         SetOpen(!g_open);
     }
     static bool thirdWas = false;
@@ -190,6 +197,11 @@ void PollInput() {
     bool third = thirdKey > 0 && down(thirdKey);
     if (third && !thirdWas && !typing && !waits && !waited && thirdKey != menuKey) cheats::ToggleThird();
     thirdWas = third;
+    static bool hudWas = false;
+    int hudKey = int(cheats::settings.hudKey);
+    bool hud = hudKey > 0 && down(hudKey);
+    if (hud && !hudWas && !typing && !waits && !waited && hudKey != menuKey) cheats::ToggleHud();
+    hudWas = hud;
     static bool crossWas = false;
     int crossKey = int(cheats::settings.crosshairKey);
     bool cross = crossKey > 0 && down(crossKey);
@@ -199,7 +211,8 @@ void PollInput() {
     entities::AllowJumps(!g_open, down(VK_SPACE));
     entities::WatchSights(crosshair::Shown());
     entities::SetReticle(crosshair::Shown() || hitmarker::Wanted(), crosshair::HidesGamesOwn());
-    entities::WatchHits(hitmarker::Wanted());
+    entities::WatchHits(hitmarker::Wanted() || hitsound::Wanted());
+    hitsound::Poll();
     entities::AllowShooting(focused && !g_open);
     entities::HoldAim(focused && !g_open && (aimKey <= 0 || down(aimKey)));
     if (off && !offWas && !typing) {
@@ -211,6 +224,9 @@ void PollInput() {
         cheats::SetSuspended(true);
         crosshair::SetSuspended(true);
         hitmarker::SetSuspended(true);
+        hitsound::SetSuspended(true);
+        textures::SetSuspended(true);
+        sky::SetSuspended(true);
         Log("Switched off with End");
     }
     waited = waits;
@@ -235,6 +251,8 @@ void ShutdownUi() {
     shaders::SetPink(0);
     shaders::Reset();
     visuals::Reset();
+    textures::Reset();
+    sky::Reset();
     ImGui_ImplDX11_Shutdown();
     ImGui_ImplWin32_Shutdown();
     ImGui::DestroyContext();
@@ -273,6 +291,7 @@ bool InitUi(IDXGISwapChain* chain, HWND hwnd) {
     void** table = *reinterpret_cast<void***>(g_context);
     g_gamePSSetShader = table[9];
     g_gameCSSetShader = table[69];
+    g_gamePSSetViews = table[8];
     Log("ImGui is ready on window %p", static_cast<void*>(hwnd));
     return true;
 }
@@ -308,6 +327,8 @@ void Render(IDXGISwapChain* chain) {
     PollInput();
     shaders::Frame(g_device, g_context);
     capture::Frame(g_device, g_context);
+    textures::Frame(g_device, g_context);
+    sky::Frame(g_device, g_context);
     visuals::Frame(chain, g_device, g_context);
     bool watermark = cheats::ShowsWatermark();
     if (!g_open && !watermark && !crosshair::Shown() && !hitmarker::Wanted()) return;
@@ -366,6 +387,9 @@ using CreateCSFn = HRESULT(STDMETHODCALLTYPE*)(ID3D11Device*, const void*, SIZE_
 using PSSetFn = void(STDMETHODCALLTYPE*)(ID3D11DeviceContext*, ID3D11PixelShader*, ID3D11ClassInstance* const*, UINT);
 using CSSetFn = void(STDMETHODCALLTYPE*)(ID3D11DeviceContext*, ID3D11ComputeShader*, ID3D11ClassInstance* const*, UINT);
 CreatePSFn g_createPS;
+using CreateSRVFn = HRESULT(STDMETHODCALLTYPE*)(ID3D11Device*, ID3D11Resource*, const D3D11_SHADER_RESOURCE_VIEW_DESC*, ID3D11ShaderResourceView**);
+using SetViewsFn = void(STDMETHODCALLTYPE*)(ID3D11DeviceContext*, UINT, UINT, ID3D11ShaderResourceView* const*);
+CreateSRVFn g_createSRV;
 using CreateVSFn = HRESULT(STDMETHODCALLTYPE*)(ID3D11Device*, const void*, SIZE_T, ID3D11ClassLinkage*, ID3D11VertexShader**);
 CreateCSFn g_createCS;
 CreateVSFn g_createVS;
@@ -378,6 +402,7 @@ HRESULT STDMETHODCALLTYPE HookedCreatePS(ID3D11Device* device, const void* code,
     if (SUCCEEDED(hr) && out && !linkage && !InPresent()) {
         shaders::OnCreatePixel(*out, code, size);
         visuals::OnCreatePixel(*out);
+        sky::OnCreatePixel(*out, code, size);
     }
     return hr;
 }
@@ -387,6 +412,7 @@ HRESULT STDMETHODCALLTYPE HookedCreateCS(ID3D11Device* device, const void* code,
     if (SUCCEEDED(hr) && out && !linkage && !InPresent()) {
         shaders::OnCreateCompute(*out, code, size);
         visuals::OnCreateCompute(*out, code, size);
+        sky::OnCreateCompute(*out, code, size);
     }
     return hr;
 }
@@ -397,12 +423,20 @@ HRESULT STDMETHODCALLTYPE HookedCreateVS(ID3D11Device* device, const void* code,
     return hr;
 }
 
+HRESULT STDMETHODCALLTYPE HookedCreateSRV(ID3D11Device* device, ID3D11Resource* resource, const D3D11_SHADER_RESOURCE_VIEW_DESC* desc, ID3D11ShaderResourceView** out) {
+    HRESULT hr = g_createSRV(device, resource, desc, out);
+    if (SUCCEEDED(hr) && out && *out && !InPresent()) textures::OnView(*out);
+    return hr;
+}
+
 // Immediate and deferred contexts can use different functions, so each one gets its own slot.
 constexpr int kSlots = 4;
 void* g_psTarget[kSlots];
 void* g_csTarget[kSlots];
 PSSetFn g_psSet[kSlots];
 CSSetFn g_csSet[kSlots];
+void* g_viewsTarget[kSlots];
+SetViewsFn g_setViews[kSlots];
 
 template <int N>
 void STDMETHODCALLTYPE HookedPSSet(ID3D11DeviceContext* context, ID3D11PixelShader* shader, ID3D11ClassInstance* const* classes, UINT count) {
@@ -422,6 +456,13 @@ void STDMETHODCALLTYPE HookedCSSet(ID3D11DeviceContext* context, ID3D11ComputeSh
     });
 }
 
+template <int N>
+void STDMETHODCALLTYPE HookedSetViews(ID3D11DeviceContext* context, UINT start, UINT count, ID3D11ShaderResourceView* const* views) {
+    if (InPresent()) return g_setViews[N](context, start, count, views);
+    textures::OnBind(count, views, [&](ID3D11ShaderResourceView* const* use) { g_setViews[N](context, start, count, use); });
+}
+
+constexpr SetViewsFn kViewsDetour[kSlots] = {HookedSetViews<0>, HookedSetViews<1>, HookedSetViews<2>, HookedSetViews<3>};
 constexpr PSSetFn kPSDetour[kSlots] = {HookedPSSet<0>, HookedPSSet<1>, HookedPSSet<2>, HookedPSSet<3>};
 constexpr CSSetFn kCSDetour[kSlots] = {HookedCSSet<0>, HookedCSSet<1>, HookedCSSet<2>, HookedCSSet<3>};
 
@@ -451,7 +492,13 @@ struct DrawHook {
         constexpr bool kDispatch = Index == 41 || Index == 42;
         if (kDispatch && visuals::WantsDispatches() && !InPresent()) visuals::BeforeDispatch(context);
         if (!capture::Recording() || InPresent()) {
+            if (!kDispatch && sky::Active() && !InPresent() && sky::Hides(context)) return;
             original(context, args...);
+            if (kDispatch && sky::Active() && !InPresent()) {
+                PresentScope ours;  // our shader is no business of the other hooks
+                sky::Repaint again(context);
+                if (again) original(context, args...);
+            }
             if (!kDispatch && visuals::WantsDraws() && !InPresent()) {
                 visuals::ModelDraw again(context);  // the same model once more, into our own layer
                 if (again) original(context, args...);
@@ -496,7 +543,7 @@ void HookDraws(void** table) {
 // ---------------------------------------------------------------- setup
 
 struct Targets {
-    void *present, *present1, *createVS, *createPS, *createCS, *psSet[2], *csSet[2];
+    void *present, *present1, *createVS, *createPS, *createCS, *createSRV, *psSet[2], *csSet[2];
     void* context[2][115];  // copies of the context tables, empty when there is no such context
 };
 
@@ -531,6 +578,7 @@ bool FindTargets(Targets& t) {
             chain1->Release();
         }
         void** deviceTable = *reinterpret_cast<void***>(device);
+        t.createSRV = deviceTable[7];
         t.createVS = deviceTable[12];
         t.createPS = deviceTable[15];
         t.createCS = deviceTable[18];
@@ -579,6 +627,7 @@ bool Install() {
               Hook("GetRawInputData", address("GetRawInputData"), &HookedGetRawInputData, &g_getRawInputData) &&
               Hook("GetRawInputBuffer", address("GetRawInputBuffer"), &HookedGetRawInputBuffer, &g_getRawInputBuffer);
     if (t.present1) Hook("Present1", t.present1, &HookedPresent1, &g_present1);  // optional
+    Hook("CreateShaderResourceView", t.createSRV, &HookedCreateSRV, &g_createSRV);
     Hook("CreateVertexShader", t.createVS, &HookedCreateVS, &g_createVS);
     Hook("CreatePixelShader", t.createPS, &HookedCreatePS, &g_createPS);
     Hook("CreateComputeShader", t.createCS, &HookedCreateCS, &g_createCS);
@@ -590,6 +639,7 @@ bool Install() {
     for (int i = 0; i < 2; i++) {
         HookSet("PSSetShader", t.psSet[i], g_psTarget, g_psSet, kPSDetour);
         HookSet("CSSetShader", t.csSet[i], g_csTarget, g_csSet, kCSDetour);
+        HookSet("PSSetShaderResources", t.context[i][8], g_viewsTarget, g_setViews, kViewsDetour);
     }
     HookDraws<0>(t.context[0]);
     HookDraws<1>(t.context[1]);
@@ -607,6 +657,9 @@ DWORD WINAPI Main(LPVOID) {
     visuals::Load(g_self);
     crosshair::Load(g_self);
     hitmarker::Load(g_self);
+    hitsound::Load(g_self);
+    textures::Load(g_self);
+    sky::Load(g_self);
     fade::Load(g_self);
     cheats::Load(g_self);
     configs::Load(g_self);
@@ -615,6 +668,7 @@ DWORD WINAPI Main(LPVOID) {
     for (;;) {
         HookSet("game PSSetShader", g_gamePSSetShader, g_psTarget, g_psSet, kPSDetour);
         HookSet("game CSSetShader", g_gameCSSetShader, g_csTarget, g_csSet, kCSDetour);
+        HookSet("game PSSetShaderResources", g_gamePSSetViews, g_viewsTarget, g_setViews, kViewsDetour);
         entities::Poll();
         Sleep(50);
     }

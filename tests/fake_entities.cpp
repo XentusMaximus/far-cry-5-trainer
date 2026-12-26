@@ -4,6 +4,7 @@
 #include "cheats/classics.h"
 #include "cheats/damage.h"
 #include "cheats/grip.h"
+#include "cheats/hud.h"
 #include "cheats/moves.h"
 #include "cheats/projectiles.h"
 #include "cheats/reticle.h"
@@ -32,6 +33,7 @@ void SetOneHit(bool) {}
 static bool g_watchHits;
 void WatchHits(bool wanted) { g_watchHits = wanted; }
 float SinceHit() { return g_watchHits ? float(GetTickCount64() % 2000) / 1000 : 1e9f; }
+long HitCount(bool others) { return others ? 0 : long(GetTickCount64() / 2000); }
 bool OneHitWorks() { return true; }
 void SetHitscan(bool) {}
 bool HitscanWorks() { return true; }
@@ -43,6 +45,8 @@ bool ThirdWorks() { return true; }
 bool FirstPerson() { return !g_third; }
 GameView GamesView() { return {75, 55}; }
 void SetReticle(bool, bool) {}
+void SetHudHidden(bool) {}
+bool HudWorks() { return true; }
 bool ReticleWorks() { return true; }
 ReticlePlace PlaceOfReticle(float, float height) { return {0, height * 0.05f}; }
 static bool g_watch;
