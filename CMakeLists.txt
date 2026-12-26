@@ -27,9 +27,16 @@ if(MINGW)
   target_link_options(openexr INTERFACE -Wl,--gc-sections)
 endif()
 
+# Reads the files of models
+add_library(modelreaders STATIC src/game/model_readers.c)
+if(MINGW)
+  target_compile_options(modelreaders PRIVATE -w -ffunction-sections -fdata-sections)
+  target_link_options(modelreaders INTERFACE -Wl,--gc-sections)
+endif()
+
 set(TRAINER
   src/dllmain.cpp
-  src/game/capture.cpp src/game/dxbc.cpp src/game/fade.cpp src/game/log.cpp src/game/picture.cpp src/game/shaders.cpp src/game/sky.cpp src/game/textures.cpp
+  src/game/capture.cpp src/game/avatar.cpp src/game/dxbc.cpp src/game/fade.cpp src/game/log.cpp src/game/model.cpp src/game/picture.cpp src/game/pose.cpp src/game/rigger.cpp src/game/shaders.cpp src/game/sky.cpp src/game/textures.cpp
   src/menu/configs.cpp src/menu/crosshair.cpp src/menu/drawing.cpp src/menu/hitmarker.cpp src/menu/hitsound.cpp src/menu/input.cpp src/menu/menu.cpp src/menu/preview.cpp src/menu/widgets.cpp
   src/cheats/camo.cpp src/cheats/cheats.cpp src/cheats/labels.cpp src/cheats/visuals.cpp
   ${IMGUI}/imgui.cpp ${IMGUI}/imgui_draw.cpp ${IMGUI}/imgui_tables.cpp ${IMGUI}/imgui_widgets.cpp
@@ -38,14 +45,14 @@ set(TRAINER
 # What reads and changes the game itself
 set(INGAME
   src/game/entities.cpp src/game/hidden.cpp src/game/memory.cpp src/game/names.cpp
-  src/cheats/aim.cpp src/cheats/bob.cpp src/cheats/classics.cpp src/cheats/damage.cpp src/cheats/grip.cpp src/cheats/hud.cpp src/cheats/moves.cpp src/cheats/projectiles.cpp src/cheats/reticle.cpp src/cheats/spin.cpp src/cheats/throws.cpp src/cheats/tracers.cpp src/cheats/view.cpp src/cheats/weapons.cpp)
+  src/cheats/aim.cpp src/cheats/bob.cpp src/cheats/body.cpp src/cheats/classics.cpp src/cheats/damage.cpp src/cheats/grip.cpp src/cheats/hud.cpp src/cheats/moves.cpp src/cheats/projectiles.cpp src/cheats/reticle.cpp src/cheats/spin.cpp src/cheats/throws.cpp src/cheats/tracers.cpp src/cheats/view.cpp src/cheats/weapons.cpp)
 add_library(FarCry5Trainer SHARED ${TRAINER} ${INGAME})
 # The same trainer with made-up people, for the stand-in
 add_library(FarCry5TrainerTest SHARED EXCLUDE_FROM_ALL ${TRAINER} tests/fake_entities.cpp)
 target_compile_definitions(FarCry5TrainerTest PRIVATE FEW_IMAGES)
 foreach(t FarCry5Trainer FarCry5TrainerTest)
   target_include_directories(${t} PRIVATE src ${IMGUI} ${MINHOOK}/include)
-  target_link_libraries(${t} PRIVATE d3d11 dxgi d3dcompiler dwmapi gdi32 user32 psapi shell32 ole32 windowscodecs mfuuid openexr)
+  target_link_libraries(${t} PRIVATE d3d11 dxgi d3dcompiler dwmapi gdi32 user32 psapi shell32 ole32 windowscodecs mfuuid openexr modelreaders)
   set_target_properties(${t} PROPERTIES PREFIX "")
 endforeach()
 
@@ -82,3 +89,24 @@ target_link_libraries(sound_test PRIVATE ole32 shell32 mfuuid)
 add_executable(picture_test EXCLUDE_FROM_ALL tests/picture_test.cpp src/game/picture.cpp)
 target_include_directories(picture_test PRIVATE src)
 target_link_libraries(picture_test PRIVATE ole32 windowscodecs openexr)
+
+add_executable(model_test EXCLUDE_FROM_ALL tests/model_test.cpp src/game/model.cpp src/game/picture.cpp src/game/rigger.cpp)
+target_include_directories(model_test PRIVATE src)
+target_link_libraries(model_test PRIVATE ole32 windowscodecs openexr modelreaders)
+if(MINGW)
+  target_link_options(model_test PRIVATE -municode)
+endif()
+
+add_executable(pose_test EXCLUDE_FROM_ALL tests/pose_test.cpp src/game/model.cpp src/game/picture.cpp src/game/pose.cpp src/game/rigger.cpp)
+target_include_directories(pose_test PRIVATE src)
+target_link_libraries(pose_test PRIVATE ole32 windowscodecs openexr modelreaders)
+if(MINGW)
+  target_link_options(pose_test PRIVATE -municode)
+endif()
+
+add_executable(rigger_test EXCLUDE_FROM_ALL tests/rigger_test.cpp src/game/model.cpp src/game/picture.cpp src/game/rigger.cpp)
+target_include_directories(rigger_test PRIVATE src)
+target_link_libraries(rigger_test PRIVATE ole32 windowscodecs openexr modelreaders)
+if(MINGW)
+  target_link_options(rigger_test PRIVATE -municode)
+endif()

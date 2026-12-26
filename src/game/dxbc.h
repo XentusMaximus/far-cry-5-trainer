@@ -45,6 +45,12 @@ SkyThing FindSkyThing(const void* code, size_t size);
 // Whether this is one of the game's lighting shaders. Gives the slots of its camera constants and scene depth.
 bool FindSceneView(const void* code, size_t size, int& constants, int& depth);
 
+// The slot of the camera's constants in a shader, or -1.
+int FindCamera(const void* code, size_t size);
+
+// Where a vertex shader has the place of its model: the slot of the constants, or -1, and the offset in bytes.
+int FindPlace(const void* code, size_t size, unsigned& offset);
+
 // Whether a vertex shader moves its model with bones.
 bool IsSkinned(const void* code, size_t size);
 

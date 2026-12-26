@@ -4,6 +4,7 @@
 #include <windows.h>
 #include <d3d11.h>
 #include <d3dcompiler.h>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <string>
@@ -66,9 +67,11 @@ int main(int argc, char** argv) {
         "Texture2D<float4> t:register(t0);StructuredBuffer<ComputedSkyParameters> SkyParamBuffer:register(t1);StructuredBuffer<LightingData> LightsLightingData:register(t2);"
         "RWTexture2D<float4> o:register(u0);cbuffer CTileLightingParameterProvider:register(b0){float4 Params;float4 SunColor;};"
         "cbuffer CBrunetonSkyParameterProvider:register(b1){float4 pad[10];float4 TintAndMultiply;};"
-        "cbuffer CViewportShaderParameterProvider:register(b2){float4 camera[124];};Texture2D<float> Depth:register(t3);"
+        "cbuffer CViewportShaderParameterProvider:register(b2){float4 camera[124];};Texture2D<float> Depth:register(t3);Texture2D<float4> G0:register(t4),G1:register(t5);Texture2D<float> Lamp:register(t6);"
         "[numthreads(8,8,1)]void main(uint3 i:SV_DispatchThreadID){float3 c=t.Load(int3(i.xy,0)).rgb*2;"
         "if(Depth.Load(int3(i.xy,0))>camera[123].x)c*=0.4;"
+        "if(camera[122].x>0){float4 n=G1.Load(int3(i.xy,0)),g=G0.Load(int3(i.xy,0));float3 d=n.xyz*2-1;if(n.w>0){float q=g.y-.498;c=(g.x+((i.x&1)==(i.y&1)?float3(q,-q,-q):float3(-q,q,-q))*.8);c=c*c*(.4+1.4*saturate(dot(normalize(d),normalize(float3(-.5,-.7,.6)))));}"
+        "if(i.x>=540&&i.y<260)c=saturate(Lamp.Load(int3((i.xy-uint2(540,0))*2,0))*25)*float3(1,.8,.5);}"
         "if(i.y>=500&&i.x<400){uint k=i.x/100;LightingData l=LightsLightingData[i.y/600];ComputedSkyParameters s=SkyParamBuffer[0];"
         "c=k==0?SunColor.rgb*(1+Params.x):k==1?float3(.2,.4,.8)*(1+i.y/600)*TintAndMultiply.rgb:k==2?l.color*l.att+l.pos:float3(s.r[0],s.g[0],s.b[0]);}"
         "o[i.xy]=float4(c,1);}";
@@ -98,6 +101,17 @@ int main(int argc, char** argv) {
     if (argc > 3 && !strcmp(argv[3], "far")) { const float less = 0.1f / 40; camera[16 + 2][1] = -less; camera[16 + 2][3] += less * 2000; camera[3][3] = 10 * less; }
     // "lens" as the third word: the middle of the lens is below the middle of the screen, as in Far Cry 5.
     if (argc > 3 && !strcmp(argv[3], "lens")) for (int i = 0; i < 4; i++) camera[16 + 1][i] -= 0.1f * vp4[3][i]; memcpy(camera[43], eye, sizeof(eye));
+    // The same without the camera's place, now and in the last frame, and the size of the picture.
+    for (int i = 0; i < 4; i++) {
+        memcpy(camera[20 + i], camera[16 + i], 16);
+        for (int k = 0; k < 3; k++) camera[20 + i][3] += camera[16 + i][k] * eye[k];
+        memcpy(camera[24 + i], camera[20 + i], 16);
+    }
+    memcpy(camera[44], eye, sizeof(eye));
+    camera[40][0] = 800; camera[40][1] = 600; camera[40][2] = 1 / 800.f; camera[40][3] = 1 / 600.f;
+    // "shade" as the third word: shows what was prepared for the lighting, and what the lamp's shadow map got.
+    const bool shade = argc > 3 && !strcmp(argv[3], "shade");
+    camera[122][0] = shade;
     ID3D11Buffer* cameraBuffer = buffer(sizeof(camera), D3D11_BIND_CONSTANT_BUFFER, 0, camera);
     D3D11_TEXTURE2D_DESC sd = {800, 600, 1, 1, DXGI_FORMAT_R32G8X24_TYPELESS, {1, 0}, D3D11_USAGE_DEFAULT, D3D11_BIND_DEPTH_STENCIL | D3D11_BIND_SHADER_RESOURCE, 0, 0};
     ID3D11Texture2D* sceneDepth; dev->CreateTexture2D(&sd, 0, &sceneDepth);
@@ -112,7 +126,7 @@ int main(int argc, char** argv) {
     ID3D11PixelShader* depthPs; dev->CreatePixelShader(zb->GetBufferPointer(), zb->GetBufferSize(), 0, &depthPs);
     // Two people made of balls, drawn like the game draws characters: a vertex shader with bones and three targets for the
     // lighting. The one on the right gets no model, as if the game had skipped it.
-    ID3DBlob* mv = Compile("cbuffer CBlendMatricesCurrentParameterProvider:register(b0){float4 bone[4];};cbuffer V:register(b1){float4 camera[124];};"
+    ID3DBlob* mv = Compile("cbuffer CBlendMatricesCurrentParameterProvider:register(b0){float4 bone[4];};cbuffer CViewportShaderParameterProvider:register(b1){float4 camera[124];};"
         "struct O{float4 p:SV_Position;float3 n:NORMAL;float3 l:LOCAL;};static const float4 kBall[5]={float4(0,0,1.15,.45),float4(0,0,1.68,.13),float4(.12,0,.5,.45),float4(-.12,0,.5,.45),float4(.35,0,1.2,.3)};"
         "O main(uint i:SV_VertexID,uint k:SV_InstanceID){O o;uint q=i/6,c=i%6;float u=(q%24+(c==1||c==2||c==4))/24.*6.2832,v=(q/24+(c==2||c==4||c==5))/12.*3.1416;"
         "float3 n=float3(sin(v)*cos(u),sin(v)*sin(u),cos(v));float4 b=kBall[k%5];float3 r=k%5==1?b.www:k%5==0?float3(.24,.18,.45):float3(.1,.1,b.w);"
@@ -122,12 +136,12 @@ int main(int argc, char** argv) {
     ID3D11VertexShader* modelVs; dev->CreateVertexShader(mv->GetBufferPointer(), mv->GetBufferSize(), 0, &modelVs);
     ID3D11PixelShader* modelPs; dev->CreatePixelShader(mp->GetBufferPointer(), mp->GetBufferSize(), 0, &modelPs);
     // An animal (the balls again, around other places) and a vehicle, which has no bones and another material.
-    ID3DBlob* av = Compile("cbuffer CBlendMatricesCurrentParameterProvider:register(b0){float4 bone[4];};cbuffer V:register(b1){float4 camera[124];};"
+    ID3DBlob* av = Compile("cbuffer CBlendMatricesCurrentParameterProvider:register(b0){float4 bone[4];};cbuffer CViewportShaderParameterProvider:register(b1){float4 camera[124];};"
         "struct O{float4 p:SV_Position;float3 n:NORMAL;float3 l:LOCAL;};"
         "O main(uint i:SV_VertexID,uint k:SV_InstanceID){O o;uint q=i/6,c=i%6;float u=(q%24+(c==1||c==2||c==4))/24.*6.2832,v=(q/24+(c==2||c==4||c==5))/12.*3.1416;"
         "float3 n=float3(sin(v)*cos(u),sin(v)*sin(u),cos(v));o.l=n;o.n=n;float4 w=float4(float3(1001+.15*k,2007,50.6)+n*.22+bone[0].w,1);"
         "o.p=float4(dot(camera[16],w),dot(camera[17],w),dot(camera[18],w),dot(camera[19],w));return o;}", "vs_5_0");
-    ID3DBlob* cv = Compile("cbuffer V:register(b1){float4 camera[124];};struct O{float4 p:SV_Position;float3 n:NORMAL;float3 l:LOCAL;};"
+    ID3DBlob* cv = Compile("cbuffer CViewportShaderParameterProvider:register(b1){float4 camera[124];};struct O{float4 p:SV_Position;float3 n:NORMAL;float3 l:LOCAL;};"
         "O main(uint i:SV_VertexID){O o;uint f=i/6,c=i%6;float2 q=float2(c==1||c==2||c==4,c==2||c==4||c==5)*2-1;float s=f%2?1:-1;float3 n=0,p;"
         "if(f<2){n.x=s;p=float3(s,q);}else if(f<4){n.y=s;p=float3(q.x,s,q.y);}else{n.z=s;p=float3(q,s);}"
         "o.l=p;o.n=n;float4 w=float4(p*float3(2,1,.8)+float3(996,2014,50.8),1);o.p=float4(dot(camera[16],w),dot(camera[17],w),dot(camera[18],w),dot(camera[19],w));return o;}", "vs_5_0");
@@ -138,15 +152,15 @@ int main(int argc, char** argv) {
     dev->CreateVertexShader(cv->GetBufferPointer(), cv->GetBufferSize(), 0, &carVs);
     dev->CreatePixelShader(cp->GetBufferPointer(), cp->GetBufferSize(), 0, &carPs);
     // The player's arms and a weapon, close to the camera.
-    ID3DBlob* hv = Compile("cbuffer CBlendMatricesCurrentParameterProvider:register(b0){float4 bone[4];};cbuffer V:register(b1){float4 camera[124];};"
+    ID3DBlob* hv = Compile("cbuffer CBlendMatricesCurrentParameterProvider:register(b0){float4 bone[4];};cbuffer CViewportShaderParameterProvider:register(b1){float4 camera[124];};"
         "struct O{float4 p:SV_Position;float3 n:NORMAL;float3 l:LOCAL;};"
         "O main(uint i:SV_VertexID,uint k:SV_InstanceID){O o;uint q=i/6,c=i%6;float u=(q%24+(c==1||c==2||c==4))/24.*6.2832,v=(q/24+(c==2||c==4||c==5))/12.*3.1416;"
         "float3 n=float3(sin(v)*cos(u),sin(v)*sin(u),cos(v)),r=float3(.05,.3,.05);o.l=n;o.n=normalize(n/r);float4 w=float4(float3(k?1000.32:999.9,2000.55,51.28)+n*r+bone[3].w,1);"
         "o.p=float4(dot(camera[16],w),dot(camera[17],w),dot(camera[18],w),dot(camera[19],w));return o;}", "vs_5_0");
-    ID3DBlob* gv = Compile("cbuffer Swing:register(b0){float4 swing;};cbuffer V:register(b1){float4 camera[124];};struct O{float4 p:SV_Position;float3 n:NORMAL;float3 l:LOCAL;};"
+    ID3DBlob* gv = Compile("cbuffer Swing:register(b0){float4 swing;};cbuffer CSceneTransformParameterProvider:register(b3){row_major float4x4 WorldMatrix;};cbuffer CViewportShaderParameterProvider:register(b1){float4 camera[124];};struct O{float4 p:SV_Position;float3 n:NORMAL;float3 l:LOCAL;};"
         "O main(uint i:SV_VertexID){O o;uint f=i/6,c=i%6;float2 q=float2(c==1||c==2||c==4,c==2||c==4||c==5)*2-1;float s=f%2?1:-1;float3 n=0,p;"
         "if(f<2){n.x=s;p=float3(s,q);}else if(f<4){n.y=s;p=float3(q.x,s,q.y);}else{n.z=s;p=float3(q,s);}"
-        "o.l=p;o.n=n;float3 g=p*float3(.03,.35,.05);float a=swing.x;g=float3(g.x*cos(a)-g.y*sin(a),g.x*sin(a)+g.y*cos(a),g.z);o.n=float3(n.x*cos(a)-n.y*sin(a),n.x*sin(a)+n.y*cos(a),n.z);float4 w=float4(g+float3(1000.15-swing.y,2000.85,51.33+swing.z),1);o.p=float4(dot(camera[16],w),dot(camera[17],w),dot(camera[18],w),dot(camera[19],w));return o;}", "vs_5_0");
+        "o.l=p;o.n=n;float3 g=p*float3(.03,.35,.05);float a=swing.x;g=float3(g.x*cos(a)-g.y*sin(a),g.x*sin(a)+g.y*cos(a),g.z);o.n=float3(n.x*cos(a)-n.y*sin(a),n.x*sin(a)+n.y*cos(a),n.z);float4 w=float4(g+float3(1000.15-swing.y,2000.85,51.33+swing.z),1);w.xyz+=float3(WorldMatrix[0].w,WorldMatrix[1].w,WorldMatrix[2].w)-float3(1000.15,2000.85,51.33);o.p=float4(dot(camera[16],w),dot(camera[17],w),dot(camera[18],w),dot(camera[19],w));return o;}", "vs_5_0");
     ID3DBlob* gp = Compile("cbuffer Weapon_Metal:register(b1){float4 shade;};struct O{float4 p:SV_Position;float3 n:NORMAL;float3 l:LOCAL;};"
         "void main(O i,out float4 a:SV_Target0,out float4 b:SV_Target1,out float4 c:SV_Target2){a=float4(.4,.5,.5,0)+shade;b=float4(normalize(i.n)*.498+.498,1);c=0;}", "ps_5_0");
     ID3D11VertexShader *handsVs, *gunVs; ID3D11PixelShader* gunPs;
@@ -156,15 +170,30 @@ int main(int argc, char** argv) {
     const float bones[16] = {998, 2006, 50, 0, 1000, 2008, 50, 0, 999.4f, 2002.5f, 50, 0}, none[4] = {};
     ID3D11Buffer* modelBuffers[2] = {buffer(sizeof(bones), D3D11_BIND_CONSTANT_BUFFER, 0, bones), cameraBuffer};
     ID3D11Buffer* swingBuffer = buffer(16, D3D11_BIND_CONSTANT_BUFFER, 0, none);
+    // Like the game, the gun has a camera of its own with the hands' field of view, whose 1 / tan is 1 / tan(.5) here.
+    // It zooms, as it does when the player aims.
+    const float held[16] = {1, 0, 0, 1000.15f, 0, 1, 0, 2000.85f, 0, 0, 1, 51.33f, 0, 0, 0, 1};
+    ID3D11Buffer* gunCamera = buffer(sizeof(camera), D3D11_BIND_CONSTANT_BUFFER, 0, camera);
+    ID3D11Buffer* heldBuffer = buffer(sizeof(held), D3D11_BIND_CONSTANT_BUFFER, 0, held);
     ID3D11Buffer* shadeBuffer = buffer(16, D3D11_BIND_CONSTANT_BUFFER, 0, none);
     always.DepthFunc = D3D11_COMPARISON_GREATER_EQUAL;
     ID3D11DepthStencilState* nearState; dev->CreateDepthStencilState(&always, &nearState);
     ID3D11RenderTargetView* gbuffer[3];
+    ID3D11ShaderResourceView* gviews[3] = {};
     D3D11_TEXTURE2D_DESC gd = {800, 600, 1, 1, DXGI_FORMAT_R8G8B8A8_UNORM, {1, 0}, D3D11_USAGE_DEFAULT, D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE, 0, 0};
     for (int i = 0; i < 3; i++) {
         gd.Format = i == 1 ? DXGI_FORMAT_R10G10B10A2_UNORM : DXGI_FORMAT_R8G8B8A8_UNORM;
         ID3D11Texture2D* g; dev->CreateTexture2D(&gd, 0, &g); dev->CreateRenderTargetView(g, 0, &gbuffer[i]);
+        if (i < 2) dev->CreateShaderResourceView(g, 0, &gviews[i]);
     }
+    // A lamp to the right, looking along -X at the player's body.
+    float lamp2[124][4] = {}; const float lampAt[4] = {1004, 2002.5f, 51.2f, 0}, lampRows[4][4] = {{0, 2, 0, 0}, {0, 0, 2, 0}, {0, 0, 0, .1f}, {-1, 0, 0, 0}};
+    memcpy(lamp2[20], lampRows, sizeof(lampRows)); memcpy(lamp2[43], lampAt, sizeof(lampAt));
+    for (int i = 0; i < 4; i++) { memcpy(lamp2[16 + i], lampRows[i], 16); for (int k = 0; k < 3; k++) lamp2[16 + i][3] -= lampRows[i][k] * lampAt[k]; }
+    ID3D11Buffer* lampCamera = buffer(sizeof(lamp2), D3D11_BIND_CONSTANT_BUFFER, 0, lamp2);
+    D3D11_TEXTURE2D_DESC ld = {520, 520, 1, 1, DXGI_FORMAT_R32G8X24_TYPELESS, {1, 0}, D3D11_USAGE_DEFAULT, D3D11_BIND_DEPTH_STENCIL | D3D11_BIND_SHADER_RESOURCE, 0, 0};
+    ID3D11Texture2D* lampDepth; dev->CreateTexture2D(&ld, 0, &lampDepth); ID3D11DepthStencilView* lampDsv; dev->CreateDepthStencilView(lampDepth, &dd, &lampDsv);
+    dev->CreateShaderResourceView(lampDepth, &rd, &gviews[2]);
     D3D11_RASTERIZER_DESC both = {}; both.FillMode = D3D11_FILL_SOLID; both.CullMode = D3D11_CULL_NONE; both.DepthClipEnable = TRUE;
     ID3D11RasterizerState* bothSides; dev->CreateRasterizerState(&both, &bothSides);
     // The sky as the game paints it: a compute shader with the same names, wherever there is no depth. Its colors are made up.
@@ -249,23 +278,35 @@ int main(int argc, char** argv) {
         dc->PSSetShader(wallPs, 0, 0); dc->PSSetShaderResources(3, 1, &wallView); dc->Draw(3, 0);
         dc->OMSetRenderTargets(0, 0, sceneDsv); dc->OMSetDepthStencilState(alwaysState, 0); dc->OMSetBlendState(0, 0, ~0u);
         dc->PSSetShader(depthPs, 0, 0); dc->Draw(3, 0);
+        if (shade) {
+            D3D11_VIEWPORT lv = {0, 0, 520, 520, 0, 1};
+            const float nothing[4] = {};
+            for (auto* g : gbuffer) dc->ClearRenderTargetView(g, nothing);
+            dc->ClearDepthStencilView(lampDsv, D3D11_CLEAR_DEPTH, 0, 0);
+            dc->OMSetRenderTargets(0, 0, lampDsv); dc->OMSetDepthStencilState(nearState, 0); dc->RSSetViewports(1, &lv); dc->PSSetShader(0, 0, 0);
+            dc->VSSetShader(carVs, 0, 0); dc->VSSetConstantBuffers(1, 1, &lampCamera); dc->Draw(36, 0); dc->Draw(36, 0);
+            dc->RSSetViewports(1, &sv);
+        }
         dc->OMSetRenderTargets(3, gbuffer, sceneDsv); dc->OMSetDepthStencilState(nearState, 0); dc->RSSetState(bothSides);
         dc->VSSetShader(modelVs, 0, 0); dc->VSSetConstantBuffers(0, 2, modelBuffers); dc->PSSetShader(modelPs, 0, 0); dc->PSSetConstantBuffers(1, 1, &shadeBuffer);
-        dc->DrawInstanced(24 * 12 * 6, 15, 0, 0);  // the third is the player's own body
+        dc->DrawInstanced(24 * 12 * 6, shade ? 10 : 15, 0, 0);  // the third is the player's own body
         dc->VSSetShader(animalVs, 0, 0); dc->DrawInstanced(24 * 12 * 6, 6, 0, 0);
         dc->VSSetShader(handsVs, 0, 0); dc->DrawInstanced(24 * 12 * 6, 2, 0, 0);
         // Every three seconds the gun is held in another way, see CurrentGrip in fake_entities.cpp.
         bool other = GetTickCount64() / 3000 % 2;
         const float swing[4] = {other ? .5f : 0, other ? .1f : 0, other ? .08f : 0};
-        dc->UpdateSubresource(swingBuffer, 0, 0, swing, 0, 0); dc->VSSetConstantBuffers(0, 1, &swingBuffer);
-        dc->VSSetShader(gunVs, 0, 0); dc->PSSetShader(gunPs, 0, 0); dc->Draw(36, 0);
+        dc->UpdateSubresource(swingBuffer, 0, 0, swing, 0, 0); dc->VSSetConstantBuffers(0, 1, &swingBuffer); dc->VSSetConstantBuffers(3, 1, &heldBuffer);
+        float gunView[124][4]; memcpy(gunView, camera, sizeof(gunView));
+        for (int row : {16, 17, 20, 21, 24, 25}) for (float& v : gunView[row]) v *= (other ? 1.6f : 1) / std::tan(.5f) / .75f;
+        dc->UpdateSubresource(gunCamera, 0, 0, gunView, 0, 0); dc->VSSetConstantBuffers(1, 1, &gunCamera);
+        dc->VSSetShader(gunVs, 0, 0); dc->PSSetShader(gunPs, 0, 0); dc->Draw(36, 0); dc->VSSetConstantBuffers(1, 1, &cameraBuffer);
         dc->VSSetShader(carVs, 0, 0); dc->PSSetShader(carPs, 0, 0); dc->Draw(36, 0);
         dc->OMSetDepthStencilState(0, 0); dc->RSSetState(0); dc->VSSetShader(vs, 0, 0);
         dc->OMSetRenderTargets(0, 0, 0);
         dc->CSSetShader(skyLight, 0, 0); dc->CSSetConstantBuffers(0, 1, &constants); dc->CSSetUnorderedAccessViews(0, 1, &skyUav, 0); dc->Dispatch(1, 1, 1);
         dc->CSSetShader(cs, 0, 0); dc->CSSetConstantBuffers(0, 2, light0); dc->CSSetConstantBuffers(2, 1, &cameraBuffer); dc->CSSetShaderResources(3, 1, &sceneSrv);
-        dc->CSSetShaderResources(0, 1, &hdr[0].srv); dc->CSSetUnorderedAccessViews(0, 1, &hdr[1].uav, 0); dc->CSSetShaderResources(1, 2, lightSrv); dc->Dispatch(100, 75, 1);
-        ID3D11ShaderResourceView* noSrv = 0, *noLight[2] = {}; ID3D11UnorderedAccessView* noUav = 0;
+        dc->CSSetShaderResources(0, 1, &hdr[0].srv); dc->CSSetUnorderedAccessViews(0, 1, &hdr[1].uav, 0); dc->CSSetShaderResources(1, 2, lightSrv); dc->CSSetShaderResources(4, 3, gviews); dc->Dispatch(100, 75, 1);
+        ID3D11ShaderResourceView* noSrv = 0, *noLight[3] = {}; dc->CSSetShaderResources(4, 3, noLight); ID3D11UnorderedAccessView* noUav = 0;
         dc->CSSetShaderResources(0, 1, &noSrv); dc->CSSetShaderResources(3, 1, &noSrv); dc->CSSetShaderResources(1, 2, noLight); dc->CSSetUnorderedAccessViews(0, 1, &noUav, 0);
         dc->RSSetViewports(1, &vp); dc->OMSetRenderTargets(1, &v, 0); dc->OMSetBlendState(0, 0, ~0u);
         dc->PSSetShader(tone, 0, 0); dc->PSSetConstantBuffers(0, 1, &constants); dc->PSSetShaderResources(0, 1, &hdr[1].srv); dc->Draw(3, 0);

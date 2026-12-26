@@ -447,9 +447,9 @@ void Poll() {
         if (!installed) InstallAim();
         installed = true;
     }
-    if (g_spinOn && v.third && Status() == State::kRunning) {  // needs the view, which is there with third person
+    if ((g_spinOn || g_followBody) && v.third && Status() == State::kRunning) {  // needs the view, which is there with third person
         static bool installed;
-        if (!installed) InstallSpin();
+        if (!installed) { InstallSpin(); InstallBody(); }
         installed = true;
     }
     bool throws = g_predictThrows || g_traceThrows || g_traceOthersThrows;

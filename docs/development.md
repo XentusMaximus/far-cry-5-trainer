@@ -33,6 +33,10 @@ Without the script: `cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release`, t
 - `textures`: shows your own pictures in place of the game's textures
 - `sky`: paints your own panorama where the game paints its sky
 - `picture`: reads picture files
+- `model`: reads the files of player models and finds their bones by name
+- `rigger`: finds the joints of a model without bones, and ties its surface to them
+- `pose`: moves a model's bones like the game's body
+- `avatar`: draws the model where the game draws, with its light and shadow. The arms are drawn with the camera of the gun
 - `dxbc`: finds the light values in a compiled shader and adds the recoloring
 - `fade`: the rainbow fade. A new color field needs `fade::Add` where it is loaded and `fade::Now` where it is drawn
 - `capture`: finds the draws behind a clicked point
@@ -54,6 +58,7 @@ Without the script: `cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release`, t
 - `projectiles`: hitscan bullets, and arrows and rockets that go to the target
 - `classics`: stamina, oxygen, speed, stealth, slow motion, jammed weapons, countdowns, money, perks, crafting, the shop and fishing. Each part ends by itself when something is not as expected
 - `spin`: the spinbot
+- `body`: reads the bones of the player's own body for the model, and hides what the game draws
 - `tracers`: follows bullets for tracers and hitmarkers
 - `throws`: works out where a throw will land, and follows what is thrown
 - `visuals`: draws chams, boxes, skeletons, health bars, tracers and the preview
@@ -78,7 +83,10 @@ Without the script: `cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release`, t
 - `tests/entities_test.cpp`: runs the files that read and change the game against the game's own `FC_m64.dll`
 - `tests/sound_test.cpp`: reads and plays sound files
 - `tests/picture_test.cpp`: reads HDR and EXR files and prints some of their pixels
+- `tests/rigger_test.cpp`: takes the bones of models away, makes new ones and tells how far they are from the old
+- `tests/model_test.cpp`: checks the names of bones, and tells what was understood of the models it is given
+- `tests/pose_test.cpp`: moves these models like a made-up body (`fake_body.h`) and compares the limbs
 - `tests/configs_test.cpp`: saves, loads and undoes sets of colors
 - `tests/dxbc_test.cpp`: checks the recoloring on compiled shaders
 - `tests/patch_test.cpp`: patches the shaders saved in `bin\shaders` and checks the result
-- `third_party`: Dear ImGui 1.92.5, MinHook 1.3.4, and for EXR pictures the C library of OpenEXR 3.3.5 with libdeflate 1.22 (three small config headers in `openexr/core` are written by hand)
+- `third_party`: Dear ImGui 1.92.5, MinHook 1.3.4, and for EXR pictures the C library of OpenEXR 3.3.5 with libdeflate 1.22 (three small config headers in `openexr/core` are written by hand). ufbx and cgltf read the files of models

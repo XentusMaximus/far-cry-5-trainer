@@ -126,6 +126,28 @@ void ChangeFov(Object* camera, const View& view) {
     }
 }
 
+// The game draws nothing that is nearer than this. In a wide view the back of the gun is, and then the hand behind it
+// can be seen. The value stays in the render camera, and the game copies it to its second one, so it is put back there too.
+void ChangeStart(Object* camera, bool wanted) {
+    constexpr float kCloser = 0.03f;
+    static float own;
+    if (!camera[kCameraActive]) return;
+    Object* pawn = g_pawnOf ? g_pawnOf(camera) : nullptr;
+    Object* state = pawn ? At<Object*>(pawn, kPawnState) : nullptr;
+    Object* render = g_renderCamera(camera);
+    if (!render) return;
+    const float now = At<float>(render, kStart);
+    if (wanted && state && At<uint8_t>(state, kArmsShown)) {
+        if (!(now > kCloser * 1.01f && now < 0.5f)) return;
+        own = now;
+        memcpy(render + kStart, &kCloser, 4);
+        static volatile LONG logged;
+        if (!InterlockedExchange(&logged, 1)) Log("View: things are now drawn from %.2f m on, it was %.2f m", kCloser, now);
+    } else if (own > 0 && now == kCloser) {
+        memcpy(render + kStart, &own, 4);
+    }
+}
+
 using ShowArmsFn = void (*)(Object* pawn, bool arms);
 
 PawnOfFn g_pawnOf;
@@ -227,6 +249,12 @@ void CameraUpdate(Object* camera, float seconds, uint64_t phase, uint64_t unused
         auto change = [&] { ChangeFov(camera, view); };
         if (!Guarded(change)) return ViewFailed("the camera");
     }
+    static int closer;  // a few times more after it was switched off, for both render cameras
+    if (view.closer || closer) {
+        auto start = [&] { ChangeStart(camera, view.closer); };
+        if (!Guarded(start)) return ViewFailed("the camera");
+        closer = view.closer ? 100 : closer - 1;
+    }
     auto aim = [&] { AimView(camera); };
     if (AimRuns() && g_aimReady && g_aimWorks && !Guarded(aim)) AimFailed("the way the player looks");
     auto third = [&] { ThirdPerson(camera, view); };
@@ -235,6 +263,7 @@ void CameraUpdate(Object* camera, float seconds, uint64_t phase, uint64_t unused
         Log("View: third person did not work as expected, so it is off until the next start");
     }
     if (g_spinReady && g_spinWorks) SpinBody(camera, view);
+    if (g_followBody && g_bodyWorks) FollowBody(camera, view);
     if (g_traceMine) {
         auto keep = [&] { KeepEye(camera); };
         if (!Guarded(keep)) ViewFailed("the camera");

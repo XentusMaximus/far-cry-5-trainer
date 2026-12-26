@@ -1916,6 +1916,14 @@ std::string VertexNames(void* shader) {
 
 bool WantsDraws() { return g_drawModels && g_viewSize; }
 
+bool IsWeapon(void* shader) {
+    AcquireSRWLockShared(&g_modelLock);
+    auto it = g_materials.find(shader);
+    const bool is = it != g_materials.end() && it->second == kWeaponMaterial;
+    ReleaseSRWLockShared(&g_modelLock);
+    return is;
+}
+
 ModelDraw::ModelDraw(ID3D11DeviceContext* context) : m_context(context) {
     ID3D11VertexShader* vs = nullptr;
     ID3D11PixelShader* ps = nullptr;

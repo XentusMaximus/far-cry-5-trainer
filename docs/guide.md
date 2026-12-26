@@ -164,6 +164,29 @@ Which files work:
 
 **Turn** moves the picture around you, for example to put its sun where the light comes from. **Tilt** moves it up and down: the north side rises and the south side sinks, or the other way round. **Rotate by itself** keeps it moving to the right, to the left, up or down, at 0.1 to 90 degrees per second. When you switch it off, the picture goes back to your Turn and Tilt. A picture of only the upper half has nothing below the horizon, so tilting it shows a stretched edge. **Darker at night** gives it the brightness that the game's sky has at that time; without it, it always looks the same. The game's sun, moon and clouds are hidden and can be switched on again. The light and the color of the light on the world stay as they are, see the Lighting page. The settings are saved in `sky.ini`.
 
+## Your own player model
+
+The [player model guide](player-model.md) goes through this step by step.
+
+You see all of it in third person, and its arms in first person. **Arms in first person** switches those back to the game's.
+
+1. Put the model into the `models` folder beside the DLL. Its textures can be inside of the file or in the same folder.
+2. On the **Model** page, choose it from the list. The page also says what is wrong with a file that does not work.
+3. Turn on third person, on the same page or with its key (F7).
+
+Which files work:
+
+- **Type:** FBX, GLB, GLTF, VRM and OBJ.
+- **Bones:** the names of Mixamo, VRoid, Unreal, Valve, 3ds Max Biped, Character Creator, Rigify and most others are known. A model without bones, or with unknown names, gets new ones from IceWare, see below.
+- **Blender files** (`.blend`) have to be exported first, and the `blender` folder does that for you. Drop the file on `Export for IceWare.bat`. Or open it in Blender, click **Scripting**, **Open**, choose `export_for_iceware.py` and press the play button. It takes the character without floor, lights and cameras, simplifies its materials to their color textures, and saves a GLB in the `models` folder. The `.blend` file itself is not changed.
+- **Textures** are looked for in the folder of the model and in `textures` inside of it. Each one needs the name that the model has for it, or the name of its material. The type doesn't matter, so `Skin.tga.png` is found for `Skin.tga`. The Model page lists the ones that are missing, and a texture that is added later shows up by itself.
+- **Size and direction** don't matter, it is turned upright and made as tall as the game's body.
+- Files up to 256 MB and 2 million triangles. GLB files with Draco or Meshopt compression have to be exported again without it.
+
+The model moves like the player, its feet stand on the ground, and its hands hold the weapon. It is lit by the game and has a shadow. The spinbot turns it, and the chams of your own body work on it. Hair, clothes and faces don't move by themselves. **Hands on the weapon** can be switched off when the arms look strange, which can happen with very short or long ones. The settings are saved in `model.ini`.
+
+**Models without bones.** IceWare finds the joints from the shape of the model and ties its surface to them. This works for something that is built like a person, stands upright and holds its arms away from the body, straight to the side or half down. The **Bones** card shows what it found. Drag a dot to where the joint really is if something bends in the wrong place. **Turn** and **Upside down** help when the model faces another way or stands on its head, and **Start over** goes back to what IceWare found by itself. This is saved beside the model, in a file that ends with `.bones`. The fingers only bend together. If the result is not good enough, [mixamo.com](https://www.mixamo.com) can add bones too: upload the model there and download it as FBX Binary, with skin.
+
 ## Field of view and viewmodel
 
 The **View** page changes your camera. The settings are saved in `cheats.ini`.
@@ -173,7 +196,7 @@ It also has the switch for the **watermark** at the top right: the name, your fr
 The **Menu** card sets the **hotkey** that shows and hides the menu. Click the button, then press the new key or mouse button. Escape or a click cancels. End, Escape, the left Ctrl, Alt and the Windows key are not possible, and neither are keys that the trainer already uses for something else. Pick a key that the game does not use, because the game notices it too. If you forget the key, look for it in the lower left of the menu, or delete the line `menu.key` in `cheats.ini` to get Insert back.
 
 - **Field of view** replaces the one from the game's options. Aiming down sights still zooms in. It goes up to 170 degrees, past the 120 where the game stops by itself.
-- **Viewmodel** has its own field of view for your hands and weapon, and moves them left or right, back or forward, down or up. The position returns to normal while you aim, so the sights still line up.
+- **Viewmodel** has its own field of view for your hands and weapon, and moves them left or right, back or forward, down or up. The position returns to normal while you aim, so the sights still line up. **Show the back of the gun** draws what is nearer than 10 cm to your eyes, which the game cuts off. It only acts while one of the two fields of view is on. Turn it off if shadows or other effects look odd.
 - **Game's HUD** hides everything that the game draws over the world, for screenshots. **F9** switches it, and the **Hotkey** button changes that key. The game's menus stay. What IceWare draws has its own switches, such as the watermark.
 - **Third person** puts the camera behind you, with a distance and a shift to the side and up. **F7** switches it. To set another **hotkey**, click its button and press the new key, or Backspace for none. The camera stops at walls. Shots still go where the game aims them, so at short range they can land a little beside the middle of the screen.
 

@@ -101,6 +101,7 @@ void BeforeDispatch(ID3D11DeviceContext* context);
 // When the last draw was a character or a weapon, this points the context at our own layer until it is
 // destroyed. The layer has its own depth, so people behind walls are in it too.
 bool WantsDraws();
+bool IsWeapon(void* pixelShader);
 std::string VertexNames(void* shader);  // what a vertex shader reads, for the log
 class ModelDraw {
 public:

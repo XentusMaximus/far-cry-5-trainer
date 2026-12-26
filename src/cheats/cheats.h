@@ -16,7 +16,7 @@ struct Settings {
     bool watermark = true;  // name, frames per second and time in the corner of the screen
     bool hideHud = false;   // the game's own
     // The field of view, and the hands with the weapon: degrees, and centimeters to the right, forward and up.
-    bool fov = false, hands = false;
+    bool fov = false, hands = false, closer = true;
     float degrees = 0, handsDegrees = 0, right = 0, forward = 0, up = 0;  // 0 degrees: not chosen yet
     // The camera behind the player, in meters, and the key that switches it as a Windows key code, or 0.
     bool third = false;

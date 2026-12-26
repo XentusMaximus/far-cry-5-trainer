@@ -99,6 +99,7 @@ constexpr Function kRenderCamera = {0xbe8080, {0x48, 0x8d, 0x51, 0x1c, 0x41, 0xb
 constexpr int kBaseFov = 0x5C, kBaseNearFov = 0x60, kHasNearFov = 0xD0;  // in the camera, radians
 // What the update worked out last, before it was handed over. The third is used for both when it is above 0.
 constexpr int kOwnFov = 0x11C, kOwnNearFov = 0x120, kForcedFov = 0x124;  // in the camera, radians
+constexpr int kStart = 0x0C;  // in the render camera: nothing nearer than this is drawn, in meters
 constexpr int kFov = 0x14, kNearFov = 0x1C;  // in the render camera, each twice. Near is for hands and weapon
 // The projection (0x43f460) draws the world with kFov * kFovScale while both bytes of kFovScaled are set (0x34fd60, at most
 // 120 degrees). The scale is the player's field of view in the game's own options. While the first byte is set, the world
@@ -120,6 +121,12 @@ constexpr Function kAddShift = {0xb3ead0, {0xe9, 0xfb, 0xef, 0x6d, 0x07, 0xcc, 0
 constexpr Function kRigOf = {0xb6d540, {0xe9, 0x8b, 0xe3, 0x73, 0x07, 0xcc, 0xcc, 0xcc}};
 constexpr Function kRigBone = {0x7dc670, {0xe9, 0x3b, 0x56, 0xa6, 0x06, 0xcc, 0xcc, 0xcc}};
 constexpr Function kBoneTurn = {0x7e0da0, {0xe9, 0x1b, 0x86, 0xa7, 0x06, 0xcc, 0xcc, 0xcc}};
+// The turn and place of a bone in its body, from the pose at kPoseBones of a skeleton. Then where a graphic has its
+// models, and what the renderer knows each one by, with a function that shows or hides that.
+constexpr Function kBonePlace = {0x7dfd10, {0xe9, 0xfb, 0x35, 0xa7, 0x06, 0xcc, 0xcc, 0xcc}};
+constexpr Function kShowModel = {0x4dafe0, {0xe9, 0xcb, 0x40, 0x53, 0x06, 0xcc, 0xcc, 0xcc}};
+constexpr int kModels = 0xC0, kModelDrawn = 0xC8, kModelFlags = 0xD0;  // flags: 1 shown, 8 left out
+constexpr int kPoseParent = 0x24, kRigParent = 0x22, kRigName = 0x28;  // in a bone of the skeleton, and of the rig
 // What the pawn's camera is worked out from, besides that bone's turn: how high it is above the pawn, and in the
 // pawn's state a turn around right, forward and up that is added.
 constexpr int kEyeHeight = 0x98, kAddedTurn = 0x534;

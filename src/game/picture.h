@@ -19,8 +19,12 @@ struct Pixels {
 std::wstring Wide(const std::string& text);
 std::string Narrow(const std::wstring& text);
 
+bool Contents(const std::wstring& path, std::vector<uint8_t>& out);  // all of a file, at most 256 MB
+
 // Whatever Windows can read. A picture with a side above "largest" is made smaller.
 bool Read(IWICImagingFactory* factory, const std::wstring& path, UINT largest, Pixels& out);
+bool ReadFrom(IWICImagingFactory* factory, const void* data, size_t size, UINT largest, Pixels& out);  // a file in memory
+bool ReadTga(const void* data, size_t size, Pixels& out);  // TGA files, which Windows can't read
 // Radiance (.hdr) and OpenEXR (.exr) files. The upper half gets a usual brightness, as each file has its own scale.
 bool ReadHdr(const std::wstring& path, UINT largest, Pixels& out);
 bool ReadExr(const std::wstring& path, UINT largest, Pixels& out);

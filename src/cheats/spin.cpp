@@ -320,8 +320,6 @@ void SpinBody(Object* camera, const View& view) {
 }
 
 using AddShiftFn = void (*)(Object* component, const void* entry);
-using RigOfFn = Object* (*)(Object* component);
-using RigBoneFn = int16_t (*)(Object* rig, uint32_t name);
 
 AddShiftFn g_addShift;
 RigOfFn g_rigOf;

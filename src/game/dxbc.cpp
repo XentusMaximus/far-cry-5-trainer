@@ -629,6 +629,29 @@ bool FindSceneView(const void* code, size_t size, int& constants, int& depth) {
     return false;
 }
 
+int FindCamera(const void* code, size_t size) {
+    std::vector<Chunk> chunks;
+    if (!Chunks(code, size, chunks)) return -1;
+    for (const Chunk& c : chunks)
+        if (c.tag == FourCC("RDEF")) return Names(c).Slot("CViewportShaderParameterProvider", kBindConstants);
+    return -1;
+}
+
+int FindPlace(const void* code, size_t size, unsigned& offset) {
+    std::vector<Chunk> chunks;
+    if (!Chunks(code, size, chunks)) return -1;
+    for (const Chunk& c : chunks) {
+        if (c.tag != FourCC("RDEF")) continue;
+        Names n(c);
+        for (const Names::Variable& v : n.variables)
+            if (v.buffer == "CSceneTransformParameterProvider" && v.name == "WorldMatrix") {
+                offset = v.offset;
+                return n.Slot(v.buffer.c_str(), kBindConstants);
+            }
+    }
+    return -1;
+}
+
 bool IsSkinned(const void* code, size_t size) {
     std::vector<Chunk> chunks;
     if (!Chunks(code, size, chunks)) return false;

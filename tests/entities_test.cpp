@@ -12,7 +12,9 @@
 #include "../src/cheats/bob.cpp"
 #include "../src/cheats/classics.cpp"
 #include "../src/cheats/damage.cpp"
+#include "../src/cheats/body.cpp"
 #include "../src/cheats/hud.cpp"
+#include "fake_body.h"
 #include "../src/cheats/reticle.cpp"
 #include "../src/cheats/grip.cpp"
 #include "../src/cheats/moves.cpp"
@@ -1394,6 +1396,21 @@ static void TestView(uint8_t* base, Fake& player) {
     CameraUpdate(camera, 0, 0, 0);
     CHECK(near_(fov(0x14), 100) && near_(fov(0x1C), 100));
 
+    {   // What is near the eye is drawn too, but only while the arms are shown, and the game's own value comes back.
+        uint8_t *pawn = New(0x3000), *state = New(0x2000);
+        auto before = g_pawnOf;
+        static uint8_t* shown; shown = pawn;
+        g_pawnOf = [](uint8_t*) { return shown; };
+        Put(pawn, kPawnState, state); Put(state, kArmsShown, uint8_t(1)); Put(camera, kCameraActive, uint8_t(1));
+        Put(g_render, kStart, 0.1f);
+        auto start = [&](bool closer) { View v; v.closer = closer; SetView(v); CameraUpdate(camera, 0, 0, 0); return At<float>(g_render, kStart); };
+        CHECK(start(false) == 0.1f && start(true) == 0.03f && start(true) == 0.03f && start(false) == 0.1f);
+        start(true); Put(state, kArmsShown, uint8_t(0));
+        CHECK(start(true) == 0.1f);
+        g_pawnOf = before; Put(camera, kCameraActive, uint8_t(0));
+        SetView({true, 100});
+    }
+
     // Two render cameras in turns, like in the game. The slider goes over the game's own value and must not stay there.
     uint8_t* both[2] = {g_render, New(0x1000)};
     Put(camera, 0xD0, uint8_t(1));
@@ -2221,6 +2238,137 @@ static void TestPitch(uint8_t* base, Fake& player, uint8_t* state, uint8_t* came
 // The drawn body turns, and nothing else does.
 static struct { uint8_t* graphic; float m[4][4]; uint8_t changed, flags; int count; } g_sent[2];
 static int g_movedCalls;
+// The player's body for a model of the person: its bones through the game's own functions, the pose they began with
+// from each place where it may be, and what is hidden.
+static std::vector<std::pair<uint8_t*, bool>> g_shown;
+static uint8_t* g_bodyRig;
+static void TestBody(uint8_t* base, Fake& player, uint8_t* state, uint8_t* camera, const View& view) {
+    InstallBody();
+    CHECK(BodyWorks() && g_bodyWorks && g_showModel == reinterpret_cast<void (*)(uint8_t*, bool)>(base + kShowModel.at));
+    g_showModel = [](uint8_t* drawn, bool shown) { g_shown.push_back({drawn, shown}); };
+    constexpr int kCount = model::kBones;
+    uint8_t *old = g_skeletonNow, *skeleton = New(0x1000), *bones = New(0x2000), *place = New(0x2000), *flags = New(256), *sorted = New(0x1000), *render = New(0x1000), *rig = New(64), *rigBones = New(0x2000);
+    const auto rigOf = g_rigOf; const auto animation = g_animationClass; const auto renderCamera = g_renderCamera;
+    static uint8_t* s_render;
+    s_render = render; g_bodyRig = rig;
+    g_renderCamera = [](uint8_t*) { return s_render; };
+    g_rigOf = [](uint8_t*) { return g_bodyRig; };
+    g_animationClass = [] { return g_countersType; };
+    Put(render, kEye, Vector{9, 17, 32});
+    static const char* const kText[] = {"Hips", "Spine", "Spine1", "Spine2", "Neck", "Head", "LeftShoulder", "LeftArm", "LeftForeArm", "LeftHand", "LeftUpLeg", "LeftLeg", "LeftFoot", "LeftToeBase",
+                                        "RightShoulder", "RightArm", "RightForeArm", "RightHand", "RightUpLeg", "RightLeg", "RightFoot", "RightToeBase"};
+    static const char* const kFinger[] = {"Thumb", "Index", "Middle", "Ring", "Pinky"};
+    std::vector<std::pair<uint32_t, int>> pairs;
+    for (int i = 0; i < kCount; i++) {
+        const int f = i - model::kLeftFingers;
+        const std::string name = f < 0 ? kText[i] : std::string(f < 15 ? "Left" : "Right") + "Hand" + kFinger[f % 15 / 3] + char('1' + f % 3);
+        pairs.push_back({NameOf(name.c_str()), i});
+        Put(rigBones, (kCount - 1 - i) * 0x30 + kRigName, pairs[size_t(i)].first);
+    }
+    CHECK(pairs[0].first == kBones[kHips] && pairs[model::kRightFoot].first == kBones[kRightFoot]);
+    std::sort(pairs.begin(), pairs.end());
+    memcpy(sorted, pairs.data(), pairs.size() * 8);
+    g_skeletonNow = skeleton;
+    Put(skeleton, kPoseBones, bones); Put(skeleton, 0x2C, uint32_t(kCount)); Put(skeleton, kPoseNames, sorted); Put(skeleton, kPoseNames + 0xC, uint32_t(kCount));
+    Put(skeleton, 0xA8, place); Put(skeleton, 0xB0, flags); Put(skeleton, 0xBC, 1.0f);
+    const Body fake = FakeBody(.4f, true, true);
+    for (int i = 0; i < kCount; i++) { Put(place, size_t(i) * 32, fake.bones[i].turn); Put(place, size_t(i) * 32 + 16, fake.bones[i].at); }
+    uint8_t *models = New(64), *one = New(0x200), *two = New(0x200), *drawn = New(64);
+    Put(one, kModelDrawn, drawn); Put(two, kModelDrawn, drawn + 16); one[kModelFlags] = 1; two[kModelFlags] = 9;
+    Put(models, 0, one); Put(models, 16, two);
+    Put(player.graphic, kModels, models); Put(player.graphic, kModels + 0xC, 0x80000003u);
+    Put(state, kArmsShown, uint8_t(0));
+    static Body all[kKeptBodies];
+
+    // Where the pose may be: in the rig or the skeleton, each bone relative to the one before or not. Also with another way up.
+    for (int way = 0; way < 6; way++) {
+        const bool chained = way % 2 == 0, inRig = way < 2 || way >= 4, lies = way >= 4;
+        if (!inRig) { skeleton = New(0x1000); memcpy(skeleton, g_skeletonNow, 0x1000); g_skeletonNow = skeleton; }
+        Put(rig, 0, inRig ? rigBones : nullptr); Put(rig, 0xC, inRig ? uint32_t(kCount) : 0u);
+        const Turn lie = lies ? fake::Times(fake::Around({1, 0, 0}, -1.5708f), fake::Around({0, 0, 1}, 3.1416f)) : Turn{0, 0, 0, 1};
+        for (int i = 0; i < kCount; i++) {
+            const int parent = model::kParentOf(i);
+            uint8_t* entry = inRig ? rigBones + (kCount - 1 - i) * 0x30 : bones + i * 0x30;
+            const auto& r = fake.rest.bones[i];
+            Turn turn = fake::Times(lie, r.turn);
+            Vector at = fake::Turned(lie, r.at);
+            if (chained && parent >= 0) {
+                const Turn p = fake::Times(lie, fake.rest.bones[parent].turn), back = {-p.x, -p.y, -p.z, p.w};
+                turn = fake::Times(back, turn);
+                at = fake::Turned(back, at - fake::Turned(lie, fake.rest.bones[parent].at));
+            }
+            Put(entry, 0, turn); Put(entry, 0x10, at);
+            Put(entry, inRig ? size_t(kRigParent) : size_t(kPoseParent), int16_t(parent < 0 ? -1 : inRig ? kCount - 1 - parent : parent));
+        }
+        g_skeletonNow = New(0x1000); memcpy(g_skeletonNow, skeleton, 0x1000); skeleton = g_skeletonNow;  // another one, so that it looks again
+        SetBody(true, false, true);
+        FollowBody(camera, view);
+        CHECK(CurrentBodies(all) >= 1 && NewestBody() == all[0].id && all[0].rest.known);
+        float worst = 0;
+        for (int i = 0; i < kCount; i++) {
+            const Vector a = all[0].bones[i].at - fake.bones[i].at, b = all[0].rest.bones[i].at - all[0].rest.bones[0].at - (fake.rest.bones[i].at - fake.rest.bones[0].at);
+            const Turn &q = all[0].rest.bones[i].turn, &r = fake.rest.bones[i].turn;
+            worst = std::max(worst, std::max(std::sqrt(Dot(a, a)), std::sqrt(Dot(b, b))) + 1 - std::fabs(q.x * r.x + q.y * r.y + q.z * r.z + q.w * r.w));
+        }
+        printf("rest pose %d differs by %.4f\n", way, worst);
+        CHECK(worst < .06f);
+    }
+    CHECK(all[0].eye.y == 17 && all[0].bones[model::kRightFingers + 14].known);
+    // A pose that does not fit the body is not used.
+    Put(rigBones, (kCount - 1 - model::kLeftArm) * 0x30 + 0x10, Vector{3, 0, 0});
+    for (int i = 0; i < kCount; i++) Put(bones, i * 0x30, Turn{});
+    g_skeletonNow = New(0x1000); memcpy(g_skeletonNow, skeleton, 0x1000);
+    FollowBody(camera, view); CurrentBodies(all);
+    CHECK(!all[0].rest.known && all[0].bones[0].known);
+
+    // It is hidden only when that is wanted, and in third person. Afterwards everything is as the game wants it.
+    CHECK(g_shown.empty());
+    SetBody(true, true, false); FollowBody(camera, view);
+    CHECK(g_shown.size() == 2 && !g_shown[0].second && !g_shown[1].second && g_shown[0].first == drawn);
+    g_shown.clear(); Put(state, kArmsShown, uint8_t(1)); FollowBody(camera, view); Put(state, kArmsShown, uint8_t(0));
+    CHECK(g_shown.size() == 2 && g_shown[0].second && !g_shown[1].second);
+    FollowBody(camera, view); g_shown.clear(); SetBody(false, false, false);
+    CHECK(g_followBody == 2);
+    FollowBody(camera, view);
+    CHECK(g_shown.size() == 2 && g_shown[0].second && g_followBody == 0);
+
+    // First person: the arms are followed even without legs, only when that is wanted, and not when the game shows none.
+    View first = view; first.third = false;
+    Put(state, kArmsShown, uint8_t(1)); g_shown.clear();
+    SetBody(true, true, false); FollowBody(camera, first);
+    CHECK(g_shown.empty());
+    for (auto& p : pairs) if (p.second == model::kLeftUpLeg || p.second == model::kRightFoot) p.first ^= 1;
+    memcpy(sorted, pairs.data(), pairs.size() * 8);
+    camera[kHasNearFov] = 1; Put(render, kNearFov, 1.0f);
+    SetBody(true, true, true); FollowBody(camera, first);
+    CHECK(g_shown.size() == 2 && CurrentBodies(all) == 1 && all[0].arms && !all[0].bones[model::kLeftUpLeg].known && std::fabs(all[0].handsView - 1 / std::tan(.5f)) < 1e-4f);
+    one[kModelFlags] = 9; const uint64_t before = NewestBody(); FollowBody(camera, first);
+    CHECK(NewestBody() == before);
+    one[kModelFlags] = 1; camera[kHasNearFov] = 0; Put(state, kArmsShown, uint8_t(0));
+    for (auto& p : pairs) if (p.second == model::kLeftUpLeg || p.second == model::kRightFoot) p.first ^= 1;
+    memcpy(sorted, pairs.data(), pairs.size() * 8);
+    FollowBody(camera, view);
+    CHECK(CurrentBodies(all) == 1 && !all[0].arms);
+
+    // The spinbot turns the model like the body that the game draws.
+    SetBody(true, false, false);
+    Spin spin; spin.yaw.mode = kSpinStatic; spin.yaw.angle = 90; spin.tilt.mode = kSpinStatic; spin.tilt.angle = 40;
+    SetSpin(spin); SpinBody(camera, view); FollowBody(camera, view); CurrentBodies(all);
+    float off = 0;
+    for (auto& s : g_sent) if (s.graphic == player.graphic) for (int i = 0; i < 4; i++) for (int k = 0; k < 3; k++) off = std::max(off, std::fabs(s.m[i][k] - all[0].place[i][k]));
+    CHECK(off < .001f && std::fabs(all[0].place[2][2] - std::cos(40 * .0174533f)) < .001f);
+    SetSpin({}); SpinBody(camera, view); FollowBody(camera, view); CurrentBodies(all);
+    CHECK(!memcmp(all[0].place, player.graphic + kGraphicMatrix, 48));
+
+    // A broken body only ends this.
+    SetBody(true, true, false); FollowBody(camera, view);
+    Put(player.graphic, kModels, reinterpret_cast<uint8_t*>(16)); FollowBody(camera, view);
+    CHECK(!BodyWorks() && g_state == LONG(State::kRunning));
+    Put(player.graphic, kModels, nullptr); Put(player.graphic, kModels + 0xC, 0u);
+    SetBody(false, false, false); InterlockedExchange(&g_followBody, 0);
+    g_skeletonNow = old; g_rigOf = rigOf; g_animationClass = animation; g_renderCamera = renderCamera;
+}
+
 static uint8_t* g_spinWeapon;
 static void TestSpin(uint8_t* base, Fake& player) {
     InterlockedExchange(&g_state, LONG(State::kRunning));
@@ -2412,6 +2560,8 @@ static void TestSpin(uint8_t* base, Fake& player) {
     SpinBody(camera, view);
     CHECK(g_sent[1].count == count && g_spinWorks);
     Put(gun.graphic, kGraphicMatrix + 0x30, 10.5f);
+    TestBody(base, player, state, camera, view);
+    SetSpin(spin); SpinBody(camera, view);
     // A fault while it is sent: the numbers are still put back, and only this feature ends.
     g_sendGraphic = [](uint8_t*) { *reinterpret_cast<volatile int*>(uintptr_t(0x1234)) = 1; };
     player.graphic[kGraphicChanged] = 0; gun.graphic[kGraphicChanged] = 0;

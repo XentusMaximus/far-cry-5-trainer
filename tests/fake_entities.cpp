@@ -1,6 +1,8 @@
 // Stands in for the files that read and change the game (INGAME in CMakeLists.txt): three people, an animal and a vehicle that stand still in front of the
 // test camera. The stand-in for the game (dx11_app) puts a wall in front of the second one.
 #include "cheats/aim.h"
+#include "cheats/body.h"
+#include "fake_body.h"
 #include "cheats/classics.h"
 #include "cheats/damage.h"
 #include "cheats/grip.h"
@@ -58,6 +60,29 @@ bool WeaponsWork() { return true; }
 void SetAim(const Aim&) {}
 void SetSpin(const Spin&) {}
 bool SpinWorks() { return true; }
+// The player stands to the left in front of the camera and moves a little. In first person the camera is in the head. What the bones began with is known every other time.
+static bool g_bodyFollowed, g_armsToo;
+void SetBody(bool follow, bool, bool arms) { g_bodyFollowed = follow; g_armsToo = arms; }
+bool BodyWorks() { return true; }
+uint64_t NewestBody() { return g_bodyFollowed && (g_third || g_armsToo) ? GetTickCount64() / 16 : 0; }
+int CurrentBodies(Body (&out)[kKeptBodies]) {
+    const uint64_t id = NewestBody();
+    for (int i = 0; id && i < kKeptBodies; i++) {
+        const double t = double(id - i) * .016;
+        out[i] = FakeBody(float(std::sin(t)), GetTickCount64() / 4000 % 2 == 0);
+        out[i].id = id - i;
+        out[i].eye = {1000, 2000, 51.5f};
+        const float a = float(std::fmod(t, 6.2831853)), c = std::cos(a), s = std::sin(a);
+        const float place[4][4] = {{c, s, 0, 0}, {-s, c, 0, 0}, {0, 0, 1, 0}, {999.4f, 2002.5f, 50.2f, 1}};
+        memcpy(out[i].place, place, sizeof(place));
+        if (g_third) continue;
+        const float inside[4][4] = {{1, 0, 0, 0}, {0, 1, 0, 0}, {0, 0, 1, 0}, {1000, 1999.95f, 49.95f, 1}};
+        memcpy(out[i].place, inside, sizeof(inside));
+        out[i].arms = true;
+        out[i].handsView = 1 / std::tan(.5f);
+    }
+    return id ? kKeptBodies : 0;
+}
 void HoldAim(bool) {}
 void AllowShooting(bool) {}
 bool AimWorks() { return true; }

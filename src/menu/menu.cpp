@@ -4,8 +4,10 @@
 #include "hitsound.h"
 #include "input.h"
 #include "menu.h"
+#include "game/avatar.h"
 #include "game/capture.h"
 #include "cheats/aim.h"
+#include "cheats/body.h"
 #include "cheats/camo.h"
 #include "cheats/cheats.h"
 #include "cheats/classics.h"
@@ -142,7 +144,7 @@ static void SaveWhenDone(bool& dirty, Save save) {
 // ---------------------------------------------------------------- pages
 
 static bool g_lightingDirty, g_visualsDirty, g_cheatsDirty;
-static bool g_crosshairDirty, g_hitmarkerDirty, g_hitsoundDirty, g_skyDirty;
+static bool g_crosshairDirty, g_hitmarkerDirty, g_hitsoundDirty, g_skyDirty, g_modelDirty;
 
 static bool ShadersMissing() {
     shaders::Stats stats = shaders::LastFrame();
@@ -639,6 +641,7 @@ static void ViewPage() {
     changed |= ui::Slider("Left / right", &s.right, -30, 30, "%.1f cm");
     changed |= ui::Slider("Back / forward", &s.forward, -30, 30, "%.1f cm");
     changed |= ui::Slider("Down / up", &s.up, -30, 30, "%.1f cm");
+    changed |= ui::Switch("Show the back of the gun", &s.closer);
     if (ui::Button("Back to the middle")) {
         s.right = s.forward = s.up = 0;
         changed = true;
@@ -1179,6 +1182,126 @@ static void SkyPage() {
     if (changed) g_skyDirty = true;
 }
 
+// ---------------------------------------------------------------- model
+
+// The model from the front with its joints, which can be dragged. Only for one whose bones were made here.
+static void BonesCard() {
+    using rigger::Marks;
+    static Marks marks;
+    static rigger::Outline outline;
+    static int side = -1, held;    // the joint that is being dragged
+    static bool both = true;
+    static DWORD changed;          // what was changed stays until the model was read again
+    Marks read;
+    if (side < 0) {
+        static rigger::Outline now;
+        const bool has = avatar::HasMarks(read, now), waited = GetTickCount() - changed > 5000;
+        bool same = has && read.own == marks.own && read.tip == marks.tip && read.turn == marks.turn;
+        for (int s = 0; same && marks.own && s < 2; s++)
+            for (int i = 0; i < Marks::kCount; i++) same = same && std::fabs(read.sides[s][i].x - marks.sides[s][i].x) + std::fabs(read.sides[s][i].z - marks.sides[s][i].z) < .001f;
+        if (!has && waited) return;
+        if (has && (same || waited)) { marks = read; outline = now; }
+    }
+    ui::BeginCard("BONES");
+    ImGui::TextWrapped("This model had no usable bones, so IceWare made some. Drag the dots to its joints if something bends in the wrong place.");
+    const float wide = ImGui::GetContentRegionAvail().x, high = std::min(wide, ui::Px(300));
+    const ImVec2 at = ImGui::GetCursorScreenPos();
+    ImGui::InvisibleButton("##bones", ImVec2(wide, high));
+    const bool pressed = ImGui::IsItemActivated(), active = ImGui::IsItemActive();
+    float most = .3f;
+    for (const auto& r : outline.runs) most = std::max(most, std::max(-r.from, r.to));
+    const float scale = std::min(high * .97f, wide / 2 / most * .97f);
+    auto place = [&](const rigger::Point& p) { return ImVec2(at.x + wide / 2 + p.x * scale, at.y + high / 2 - (p.z - .5f) * scale); };
+    ImDrawList* d = ImGui::GetWindowDrawList();
+    d->AddRectFilled(at, ImVec2(at.x + wide, at.y + high), IM_COL32(8, 14, 23, 255), ui::Px(6));
+    for (const auto& r : outline.runs) d->AddRectFilled(place({r.from, r.z + outline.cell}), place({r.to, r.z}), IM_COL32(58, 74, 96, 255));
+    const ImVec2 mouse = ImGui::GetIO().MousePos;
+    if (pressed) {
+        float least = ui::Px(14) * ui::Px(14);
+        for (int s = 0; s < 2; s++)
+            for (int i = 0; i < Marks::kCount; i++) {
+                const ImVec2 p = place(marks.sides[s][i]);
+                const float away = (p.x - mouse.x) * (p.x - mouse.x) + (p.y - mouse.y) * (p.y - mouse.y);
+                if (away < least) { least = away; side = s; held = i; }
+            }
+    }
+    if (side >= 0 && active) {
+        rigger::Point p = {std::clamp((mouse.x - at.x - wide / 2) / scale, -most, most), std::clamp(.5f - (mouse.y - at.y - high / 2) / scale, .0f, 1.0f)};
+        if (held == Marks::kNeck) p.x = 0;
+        marks.sides[side][held] = p;
+        if (both || held == Marks::kNeck) marks.sides[!side][held] = {-p.x, p.z};
+    }
+    auto send = [&] { avatar::SetMarks(marks); changed = GetTickCount(); };
+    if (side >= 0 && !active) { side = -1; marks.own = true; send(); }
+    for (int s = 0; s < 2; s++) {
+        const rigger::Point* p = marks.sides[s];
+        const ImU32 line = IM_COL32(255, 255, 255, 150);
+        for (auto [a, b] : {std::pair{Marks::kNeck, Marks::kShoulder}, {Marks::kShoulder, Marks::kElbow}, {Marks::kElbow, Marks::kWrist}, {Marks::kNeck, Marks::kHip}, {Marks::kHip, Marks::kKnee}, {Marks::kKnee, Marks::kAnkle}})
+            d->AddLine(place(p[a]), place(p[b]), line, ui::Px(1.5f));
+        for (int i = 0; i < Marks::kCount; i++) {
+            const bool on = side >= 0 && i == held && (s == side || both);
+            d->AddCircleFilled(place(p[i]), ui::Px(on ? 6.0f : 4.5f), ImGui::GetColorU32(on ? ImGuiCol_Text : ImGuiCol_SliderGrab));
+        }
+    }
+    ui::Switch("Move both sides", &both);
+    ui::Hint("%s", "Seen from the front. Only use these if the model looks to the wrong side or stands on its head.");
+    const float half = (wide - ui::Px(6)) / 2;
+    if (ui::Button("Turn", false, half)) { marks.turn = (marks.turn + 1) & 3; marks.own = false; send(); }
+    ImGui::SameLine(0, ui::Px(6));
+    if (ui::Button("Upside down", false, half)) { marks.tip = (marks.tip + 1) & 3; marks.own = false; send(); }
+    if ((marks.own || marks.tip || marks.turn) && ui::Button("Start over", false, wide)) { marks = Marks{}; send(); }
+    ui::EndCard();
+}
+
+static void ModelPage() {
+    avatar::Settings& s = avatar::settings;
+    bool changed = false;
+    ui::BeginCards();
+    ui::BeginCard("PLAYER MODEL");
+    changed |= ui::Switch("Use my model", &s.on);
+    std::vector<std::string> files = avatar::Files();
+    const bool none = files.empty();
+    if (std::find(files.begin(), files.end(), s.file) == files.end()) files.insert(files.begin(), s.file);
+    std::vector<const char*> names;
+    int chosen = 0;
+    for (const std::string& n : files) {
+        if (n == s.file) chosen = int(names.size());
+        names.push_back(n.empty() ? "Choose one" : n.c_str());
+    }
+    if (ui::Choice("Model", &chosen, names.data(), int(names.size())) && !files[size_t(chosen)].empty()) {
+        s.file = files[size_t(chosen)];
+        s.on = changed = true;
+    }
+    ImGui::Dummy(ImVec2(0, ui::Px(4)));
+    if (ui::Button("Open the folder")) avatar::OpenFolder();
+    const std::string told = avatar::Told();
+    if (s.on && !s.file.empty() && !told.empty()) ui::Hint("%s", told.c_str());
+    else if (none) ui::Hint("%s", "Put a model into the models folder. It shows up here at once.");
+    if (!entities::BodyWorks() && entities::Status() == entities::State::kRunning) ui::Hint("%s", "The game's body could not be found, so this does not work now.");
+    else if (s.on && !cheats::settings.third) {
+        ImGui::TextWrapped(s.arms ? "In first person you see its arms. All of it is in third person." : "You only see it in third person.");
+        if (ui::Button("Turn on third person")) cheats::ToggleThird();
+    }
+    ui::EndCard();
+    ui::BeginCard("FIT");
+    changed |= ui::Slider("Size", &s.size, 0.3f, 3, "%.2f", true);
+    changed |= ui::Slider("Height", &s.height, -1, 1, "%.2f m");
+    changed |= ui::Slider("Brightness", &s.brightness, 0.1f, 3, "%.2f", true);
+    changed |= ui::Switch("Arms in first person", &s.arms);
+    changed |= ui::Switch("Hands on the weapon", &s.hands);
+    changed |= ui::Switch("Close the fingers", &s.curl);
+    ui::Hint("%s", "It is as tall as the game's body when the size is 1. The spinbot turns it too.");
+    ui::EndCard();
+    ui::NextColumn();
+    if (s.on && !s.file.empty()) BonesCard();
+    ui::BeginCard("WHICH FILES WORK");
+    ImGui::TextWrapped("A character as FBX, GLB, GLTF, VRM or OBJ file, with or without bones.");
+    ui::Hint("%s", "Characters from Mixamo and VRoid work right away, and most others with usual names for their bones. Textures can be inside of the file or in the same folder.\n\nWithout bones, IceWare makes them. The model has to stand upright with its arms away from the body.");
+    ui::EndCard();
+    ui::EndCards();
+    if (changed) g_modelDirty = true;
+}
+
 // ---------------------------------------------------------------- configs
 
 static void ConfigsPage() {
@@ -1267,6 +1390,7 @@ void DrawMenu() {
         {"Visuals", "Chams", ui::kPerson, ChamsPage},
         {nullptr, "ESP", ui::kBox, EspPage},
         {nullptr, "Local", ui::kHand, LocalPage},
+        {nullptr, "Model", ui::kPerson, ModelPage},
         {nullptr, "Tracers", ui::kBullet, TracersPage},
         {nullptr, "Crosshair", ui::kPlus, CrosshairPage},
         {nullptr, "Hits", ui::kStrokes, HitmarkerPage},
@@ -1338,5 +1462,6 @@ void DrawMenu() {
     SaveWhenDone(g_hitmarkerDirty, hitmarker::Save);
     SaveWhenDone(g_hitsoundDirty, hitsound::Save);
     SaveWhenDone(g_skyDirty, sky::Save);
+    SaveWhenDone(g_modelDirty, avatar::Save);
     SaveWhenDone(ui::fadesChanged, fade::Save);
 }

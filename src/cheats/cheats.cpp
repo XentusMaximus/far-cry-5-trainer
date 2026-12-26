@@ -27,7 +27,7 @@ static const struct { const char* key; bool Settings::*value; } kKeys[] = {
     {"stamina", &Settings::stamina}, {"oxygen", &Settings::oxygen}, {"buffs", &Settings::buffs}, {"stealth", &Settings::stealth}, {"jam", &Settings::jam}, {"fishingline", &Settings::line},
     {"money", &Settings::money}, {"perks", &Settings::perks}, {"components", &Settings::components}, {"homeopathics", &Settings::potions}, {"crafting", &Settings::crafting}, {"shop", &Settings::shop},
     {"speed", &Settings::fast}, {"jump", &Settings::jump}, {"noragdoll", &Settings::noRagdoll}, {"bunnyhop", &Settings::hop}, {"sprintfire", &Settings::sprintFire}, {"hitscan", &Settings::hitscan}, {"onehit", &Settings::oneHit}, {"slowmotion", &Settings::slow},
-    {"fov", &Settings::fov}, {"viewmodel", &Settings::hands}, {"third", &Settings::third},
+    {"fov", &Settings::fov}, {"viewmodel", &Settings::hands}, {"viewmodel.closer", &Settings::closer}, {"third", &Settings::third},
     {"aim.magic", &Settings::aimMagic}, {"aim.visible", &Settings::aimVisible}, {"aim.enemies", &Settings::aimEnemies}, {"aim.friendlies", &Settings::aimFriendlies}, {"aim.animals", &Settings::aimAnimals}, {"aim.shoot", &Settings::aimShoot},
     {"pitch.middle", &Settings::pitchMiddle}, {"watermark", &Settings::watermark}, {"hidehud", &Settings::hideHud}};
 static const struct { const char* key; float Settings::*value; } kNumbers[] = {
@@ -88,7 +88,7 @@ void Apply() {
     entities::View v;
     auto fov = [](float degrees) { return degrees < 20 ? 20 : degrees > 170 ? 170 : degrees; };
     if (!g_suspended) v = {s.fov && s.degrees > 0, fov(s.degrees), s.hands && s.handsDegrees > 0, fov(s.handsDegrees), {s.right / 100, s.forward / 100, s.up / 100},
-                             s.third, s.thirdBack, s.thirdRight, s.thirdUp};
+                             s.third, s.thirdBack, s.thirdRight, s.thirdUp, s.closer && (s.fov || s.hands)};
     entities::SetView(v);
     entities::Aim a;
     auto in = [](float v, float low, float high) { return v < low ? low : v > high ? high : v; };

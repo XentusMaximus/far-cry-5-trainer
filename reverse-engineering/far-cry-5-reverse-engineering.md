@@ -1,6 +1,6 @@
 # Far Cry 5: reverse engineering notes
 
-What was found out about the game while building the trainer, for continuing the work later. Last updated 2026-12-25.
+What was found out about the game while building the trainer, for continuing the work later. Last updated 2026-12-26.
 
 - **Build:** `FC_m64.dll` with time stamp 1743608884, 250,234,888 bytes, SHA-256 `00833fae4d5d70213158a146ca98439b28a8e962b934885ecccd906204880af2` (Ubisoft Connect). **Every address below is only right for this build and the Ubisoft+ one, see section 1.**
 - **Addresses** are offsets from the start of `FC_m64.dll` in memory. In a disassembler add the image base `0x180000000`.
@@ -184,11 +184,19 @@ Add entries with `0xB3EAD0`. They are used by `0x85A000` (step type 11) one afte
 
 The rig has its bones at `+0x00`, count at `+0x0C`, 0x30 bytes each with the name at `+0x28`.
 
+**Where a bone is.** `0x7DFD10(skeleton + 0x98, index)` returns its transform in the body, quaternion then position, and works it out first when needed (seen).
+
+**The pose that the bones began with** is in the rig: each entry starts with a quaternion and a position relative to its parent, so go up the parents and add them up. This was checked against the body in the real game: the distance and direction from one bone to the next never change, seen from the first. The skeleton's own list was not needed.
+
+The player's body has 570 bones. All 30 of the fingers and 2 toes are found by their names.
+
 ## 7. The player
 
 - **Pawn:** `0xF285E0(camera)`. Its state object is at `+0x2A68`: byte `+0x671` = the arms are shown and not the whole body; int `+0x30` = the bone whose turn the camera takes over (read in `0x1BA3010`).
 - **How the weapon is held:** method 51 of the pawn calls `0x1AB40F0`, which works out the offset and adds it as the last entry of the bone-change list. The offsets for each stance are chosen in `0x1AA13A0`.
 - **Third person:** `0x1BE0830(pawn, false)` shows the whole body, then the trainer moves the eye of the render camera back.
+
+- **The arms are the same graphic as the body.** In first person the game shows only the arms, but all bones, the legs included, are still in the pawn's skeleton. So one model can be moved from there in both views (seen).
 
 **Look angles.** `look = 0x1BA2070(pawn)`, read with `0x1A562E0`, turned into the pawn's own frame with `0x1A94D80`, set with `0x1A76920`. In radians: x = pitch, y = roll, z = yaw. In the look object they are at `+0x10`, `+0x14`, `+0x18`.
 `forward = (-sin(yaw) cos(pitch), cos(yaw) cos(pitch), sin(pitch))`
@@ -204,6 +212,8 @@ The rig has its bones at `+0x00`, count at `+0x0C`, 0x30 bytes each with the nam
 **Camera bob.** In the logs `+0x534` and the height did not swing at all, while the bone swung by up to 5 degrees. (In one later log `+0x534` moved by 2.3 degrees once, before any shot. Why is not known.) So the bob comes from the bone, which means from the animation. The trainer measures how the bone swings around the look angles, writes the opposite turn to `+0x534` before method 38, and puts the old value back afterwards. It leaves out the extra turn for 0.4 seconds after a shot, because recoil uses it too.
 
 **Render camera** (`0xBE8080(camera)`): `+0x14`, `+0x18` field of view, `+0x1C`, `+0x20` the same for the hands, `+0x7C` eye, `+0x94` forward, `+0xA0` up, `+0xAC` right. All angles are in radians. Change it after method 38 of the camera has run.
+
+**Where the picture starts.** `+0x0C` of the render camera is the distance of the near plane, 0.10 m, and `+0x10` the far one. The arms and the gun use it too. With a wide view of the hands, the back of a gun is nearer than that and is cut off. The trainer writes 0.03 m after method 38 while the arms are shown, and the cut is gone (seen). The value stays there and is copied to the second render camera, so it has to be put back.
 
 **How the field of view reaches the picture**
 
@@ -551,6 +561,16 @@ All of this was read from the code. That people behind walls and far away get ch
    The trainer lets the game's test run a second time for things at people only, without hiding, smallest size and farthest distance, and adds what is new to the output. What is outside of the view stays out.
 3. **Sectors.** `0x51ED50` collects them, `0x534610` goes through them and `0x512030` fills the items. After the test, a function for each kind of node adds the parts. A model made of parts is kind 14 (`0x6AA11F0`).
 4. **Models that were off the screen** are not sent to the renderer any more after 60 frames (`+0x2F0` of the graphic counts down). `0xC57C70` starts it again, and the trainer calls it for people. If this is really needed was not tested alone, because the wrong depth above looked the same.
+
+### Showing another player model
+
+Confirmed in the game.
+
+- **Hiding the game's body:** the graphic has a list of its models at `+0xC0`, count at `+0xCC`. Each one has the renderer's object at `+0xC8` and flags at `+0xD0` (1 = shown, 8 = left out). `0x4DAFE0(renderer's object, bool)` shows or hides it. The body of the player has 11 models. The flags stay as they are, so they tell what the game wants to show, for example no arms behind some scopes.
+- **Drawing the model:** after a draw of the game into the buffers for the lighting (the second target is `R10G10B10A2`), with the game's targets and depth still set. Then the game lights it. The shadow comes from drawing it into the depth-only passes too.
+- **More rows of `CViewportShaderParameterProvider`:** 20 to 23 view-projection without the camera's place, 24 to 27 the one of the frame before, 40 the size, 43 the camera, 44 the camera of the frame before, 51 offsets for the motion. The depth is reversed and has no end: 1 at the near plane, and near plane / distance behind it.
+- **The gun has a viewport buffer of its own.** Its field of view starts as the one of the hands, and then changes by itself, for example while aiming, when the value in the render camera stays. So arms that hold the gun have to be drawn with the buffer that is set while the gun is drawn, or they slide over it. The trainer knows the gun as the weapon that is nearest to the camera.
+- **The gun's place** is `WorldMatrix` in `CSceneTransformParameterProvider`: turn and place in the world, without any stretching.
 
 ### Replacing the sky
 

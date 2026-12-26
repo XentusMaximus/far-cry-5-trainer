@@ -212,20 +212,60 @@ bool Line(FILE* f, uint8_t* out, int width) {
 
 }  // namespace
 
-bool Read(IWICImagingFactory* factory, const std::wstring& path, UINT largest, Pixels& out) {
-    // Into memory first, so that the file is not locked while an editor wants to save it.
+bool Contents(const std::wstring& path, std::vector<uint8_t>& out) {
     HANDLE f = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, 0, nullptr);
     if (f == INVALID_HANDLE_VALUE) return false;
     LARGE_INTEGER size = {};
-    std::vector<uint8_t> bytes;
     DWORD got = 0;
-    if (GetFileSizeEx(f, &size) && size.QuadPart > 0 && size.QuadPart < (256 << 20)) {
-        bytes.resize(size_t(size.QuadPart));
-        if (!ReadFile(f, bytes.data(), DWORD(bytes.size()), &got, nullptr)) got = 0;
+    out.clear();
+    if (GetFileSizeEx(f, &size) && size.QuadPart > 0 && size.QuadPart <= (256 << 20)) {
+        out.resize(size_t(size.QuadPart));
+        if (!ReadFile(f, out.data(), DWORD(out.size()), &got, nullptr)) got = 0;
     }
     CloseHandle(f);
-    if (!got || got != bytes.size()) return false;
+    return got && got == out.size();
+}
 
+bool ReadTga(const void* data, size_t size, Pixels& out) {
+    const uint8_t* in = static_cast<const uint8_t*>(data);
+    if (size < 18) return false;
+    const int kind = in[2] & 7, depth = in[16] / 8;  // kind: 2 is colors and 3 is gray
+    const bool packed = (in[2] & 8) != 0;
+    const UINT width = UINT(in[12] | in[13] << 8), height = UINT(in[14] | in[15] << 8);
+    if (in[1] || (in[2] & ~8) != kind || !((kind == 2 && (depth == 3 || depth == 4)) || (kind == 3 && depth == 1))) return false;
+    if (!width || !height || width > 8192 || height > 8192) return false;
+    out.width = width;
+    out.height = height;
+    out.alpha = false;
+    out.rgba.assign(size_t(width) * height * 4, 255);
+    const uint8_t *at = in + 18 + in[0], *end = in + size;
+    int left = 0;         // pixels of the current run
+    bool same = false;    // whether they are all the same one
+    for (size_t i = 0; i < size_t(width) * height; i++) {
+        if (packed && !left) {
+            if (at >= end) return false;
+            same = (*at & 0x80) != 0;
+            left = (*at++ & 0x7f) + 1;
+        }
+        if (end - at < depth) return false;
+        const size_t line = i / width, x = i % width;
+        uint8_t* p = &out.rgba[((in[17] & 0x20 ? line : height - 1 - line) * width + (in[17] & 0x10 ? width - 1 - x : x)) * 4];
+        for (int c = 0; c < 3; c++) p[c] = depth == 1 ? at[0] : at[2 - c];
+        if (depth == 4) p[3] = at[3];
+        out.alpha |= p[3] != 255;
+        if (packed) left--;
+        if (!packed || !same || !left) at += depth;
+    }
+    return true;
+}
+
+bool Read(IWICImagingFactory* factory, const std::wstring& path, UINT largest, Pixels& out) {
+    // Into memory first, so that the file is not locked while an editor wants to save it.
+    std::vector<uint8_t> bytes;
+    return Contents(path, bytes) && ReadFrom(factory, bytes.data(), bytes.size(), largest, out);
+}
+
+bool ReadFrom(IWICImagingFactory* factory, const void* data, size_t size, UINT largest, Pixels& out) {
     IWICStream* stream = nullptr;
     IWICBitmapDecoder* decoder = nullptr;
     IWICBitmapFrameDecode* frame = nullptr;
@@ -233,7 +273,7 @@ bool Read(IWICImagingFactory* factory, const std::wstring& path, UINT largest, P
     IWICFormatConverter* converter = nullptr;
     IWICBitmapSource* source = nullptr;
     UINT w = 0, h = 0;
-    bool ok = SUCCEEDED(factory->CreateStream(&stream)) && SUCCEEDED(stream->InitializeFromMemory(bytes.data(), DWORD(bytes.size()))) &&
+    bool ok = SUCCEEDED(factory->CreateStream(&stream)) && SUCCEEDED(stream->InitializeFromMemory(static_cast<BYTE*>(const_cast<void*>(data)), DWORD(size))) &&
               SUCCEEDED(factory->CreateDecoderFromStream(stream, nullptr, WICDecodeMetadataCacheOnDemand, &decoder)) &&
               SUCCEEDED(decoder->GetFrame(0, &frame)) && SUCCEEDED(frame->GetSize(&w, &h)) && w && h;
     if (ok) source = frame;

@@ -5,6 +5,7 @@
 #include <initializer_list>
 
 #include "MinHook.h"
+#include "game/avatar.h"
 #include "game/capture.h"
 #include "game/fade.h"
 #include "cheats/aim.h"
@@ -190,6 +191,7 @@ void PollInput() {
         hitsound::SetSuspended(false);
         textures::SetSuspended(false);
         sky::SetSuspended(false);
+        avatar::SetSuspended(false);
         SetOpen(!g_open);
     }
     static bool thirdWas = false;
@@ -227,6 +229,7 @@ void PollInput() {
         hitsound::SetSuspended(true);
         textures::SetSuspended(true);
         sky::SetSuspended(true);
+        avatar::SetSuspended(true);
         Log("Switched off with End");
     }
     waited = waits;
@@ -253,6 +256,7 @@ void ShutdownUi() {
     visuals::Reset();
     textures::Reset();
     sky::Reset();
+    avatar::Reset();
     ImGui_ImplDX11_Shutdown();
     ImGui_ImplWin32_Shutdown();
     ImGui::DestroyContext();
@@ -329,6 +333,7 @@ void Render(IDXGISwapChain* chain) {
     capture::Frame(g_device, g_context);
     textures::Frame(g_device, g_context);
     sky::Frame(g_device, g_context);
+    avatar::Frame(g_device, g_context);
     visuals::Frame(chain, g_device, g_context);
     bool watermark = cheats::ShowsWatermark();
     if (!g_open && !watermark && !crosshair::Shown() && !hitmarker::Wanted()) return;
@@ -419,7 +424,10 @@ HRESULT STDMETHODCALLTYPE HookedCreateCS(ID3D11Device* device, const void* code,
 
 HRESULT STDMETHODCALLTYPE HookedCreateVS(ID3D11Device* device, const void* code, SIZE_T size, ID3D11ClassLinkage* linkage, ID3D11VertexShader** out) {
     HRESULT hr = g_createVS(device, code, size, linkage, out);
-    if (SUCCEEDED(hr) && out && !InPresent()) visuals::OnCreateVertex(*out, code, size);
+    if (SUCCEEDED(hr) && out && !InPresent()) {
+        visuals::OnCreateVertex(*out, code, size);
+        avatar::OnCreateVertex(*out, code, size);
+    }
     return hr;
 }
 
@@ -462,6 +470,16 @@ void STDMETHODCALLTYPE HookedSetViews(ID3D11DeviceContext* context, UINT start, 
     textures::OnBind(count, views, [&](ID3D11ShaderResourceView* const* use) { g_setViews[N](context, start, count, use); });
 }
 
+using ClearDepthFn = void(STDMETHODCALLTYPE*)(ID3D11DeviceContext*, ID3D11DepthStencilView*, UINT, FLOAT, UINT8);
+void* g_clearTarget[kSlots];
+ClearDepthFn g_clearDepth[kSlots];
+template <int N>
+void STDMETHODCALLTYPE HookedClearDepth(ID3D11DeviceContext* context, ID3D11DepthStencilView* view, UINT flags, FLOAT depth, UINT8 stencil) {
+    if (avatar::Active() && view && !InPresent()) avatar::OnClear(view);
+    g_clearDepth[N](context, view, flags, depth, stencil);
+}
+constexpr ClearDepthFn kClearDetour[kSlots] = {HookedClearDepth<0>, HookedClearDepth<1>, HookedClearDepth<2>, HookedClearDepth<3>};
+
 constexpr SetViewsFn kViewsDetour[kSlots] = {HookedSetViews<0>, HookedSetViews<1>, HookedSetViews<2>, HookedSetViews<3>};
 constexpr PSSetFn kPSDetour[kSlots] = {HookedPSSet<0>, HookedPSSet<1>, HookedPSSet<2>, HookedPSSet<3>};
 constexpr CSSetFn kCSDetour[kSlots] = {HookedCSSet<0>, HookedCSSet<1>, HookedCSSet<2>, HookedCSSet<3>};
@@ -503,6 +521,10 @@ struct DrawHook {
                 visuals::ModelDraw again(context);  // the same model once more, into our own layer
                 if (again) original(context, args...);
                 if (again && again.Wires()) original(context, args...);
+            }
+            if (!kDispatch && avatar::Active() && !InPresent()) {
+                PresentScope ours;
+                avatar::AfterDraw(context);
             }
             return;
         }
@@ -640,6 +662,7 @@ bool Install() {
         HookSet("PSSetShader", t.psSet[i], g_psTarget, g_psSet, kPSDetour);
         HookSet("CSSetShader", t.csSet[i], g_csTarget, g_csSet, kCSDetour);
         HookSet("PSSetShaderResources", t.context[i][8], g_viewsTarget, g_setViews, kViewsDetour);
+        HookSet("ClearDepthStencilView", t.context[i][53], g_clearTarget, g_clearDepth, kClearDetour);
     }
     HookDraws<0>(t.context[0]);
     HookDraws<1>(t.context[1]);
@@ -660,6 +683,7 @@ DWORD WINAPI Main(LPVOID) {
     hitsound::Load(g_self);
     textures::Load(g_self);
     sky::Load(g_self);
+    avatar::Load(g_self);
     fade::Load(g_self);
     cheats::Load(g_self);
     configs::Load(g_self);

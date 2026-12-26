@@ -1,6 +1,7 @@
 #pragma once
 #include "game/internal.h"
 #include "aim.h"
+#include "body.h"
 #include "classics.h"
 #include "grip.h"
 #include "hud.h"
@@ -187,7 +188,13 @@ struct Turned {
     ULONGLONG time;
 };
 
+using RigOfFn = Object* (*)(Object* component);
+using RigBoneFn = int16_t (*)(Object* rig, uint32_t name);
+extern RigOfFn g_rigOf;
+extern RigBoneFn g_rigBone;
+
 bool IsTurned(Turned& out);
+void TurnBy(const float (&turn)[3][3], float* v);
 void TurnAround(const Turned& t, const float* feet, float* point);
 
 // Attached things stay turned until the player's next pose, as the game sends them again when their own pose
@@ -199,6 +206,12 @@ void PutBackLeft();
 void SpinBody(Object* camera, const View& view);
 void BendWhenTurned(Object* pawn);
 void InstallSpin();
+
+// ---------------------------------------------------------------- body.cpp
+
+extern volatile LONG g_followBody, g_bodyWorks;
+void FollowBody(Object* camera, const View& view);  // after SpinBody
+void InstallBody();                                 // after InstallSpin
 
 // ---------------------------------------------------------------- grip.cpp
 
