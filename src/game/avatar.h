@@ -42,4 +42,17 @@ void SetMarks(const rigger::Marks& marks);  // reads the model again
 std::string Told();                // about the chosen one: its size, or what is wrong
 void OpenFolder();
 
+// A picture of the model alone for the menu. Ask for it in every frame in which it is shown, also while the model is
+// off in the game.
+struct Pose { enum { kWalking, kResting, kGame }; };
+struct Wish {
+    UINT width = 0, height = 0;
+    int pose = Pose::kWalking;
+    float yaw = 0, pitch = 0;       // where it is seen from, in radians. 0 is the front
+    float zoom = 1, x = 0, z = 0;   // and what is in the middle, in meters
+};
+void WantPreview(const Wish& wish);
+ID3D11ShaderResourceView* Preview();  // null until it has been drawn
+bool GamePose();                      // whether the player can be seen in the game now, so that it can be shown like that
+
 }  // namespace avatar

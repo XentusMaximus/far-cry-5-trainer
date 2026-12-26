@@ -9,4 +9,7 @@ namespace preview {
 // Returns true when something was changed.
 bool Draw(int group, bool walls, ImVec2 menu, ImVec2 size);
 
+// The same with the person's own model: drag to turn it, wheel to come closer, right button to move it.
+void DrawModel(ImVec2 menu, ImVec2 size);
+
 }  // namespace preview

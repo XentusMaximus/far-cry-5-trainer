@@ -17,6 +17,20 @@ int wmain(int argc, wchar_t** argv) {
         Model m;
         std::string told;
         if (!Read(factory, argv[i], m, told)) continue;
+        // Walking for the preview: one foot is on the ground, the hands hang down, and the knees bend to the back only.
+        for (float step = 0; step < 1; step += .05f) {
+            std::vector<Affine> nodes;
+            pose::Walk(m, step, nodes);
+            for (const Affine& a : nodes) CHECK(std::isfinite(a.at.x + a.at.y + a.at.z + a.x.x + a.y.y + a.z.z));
+            auto at = [&](int bone) { return nodes[size_t(m.bones[size_t(bone)])].at; };
+            auto rest = [&](int bone) { return m.nodes[size_t(m.bones[size_t(bone)])].rest.at.z; };
+            CHECK(std::fabs(std::min(at(kLeftFoot).z - rest(kLeftFoot), at(kRightFoot).z - rest(kRightFoot))) < .01f);
+            for (int side = 0; side < 2; side++) {
+                const int s = kLeft + side * kSide;
+                CHECK(at(s + 3).z < at(s + 1).z && at(s + 6).z < at(s + 5).z && at(s + 5).z < at(s + 4).z);
+            }
+            CHECK(at(kHead).z > 1.3f && at(kHead).z < 1.7f);
+        }
         for (int way = 0; way < 4; way++) {
             const bool rest = way & 1, fingers = way & 2;
             float worst = 0, hand = 0, foot = 0, turn = 0, time = 0;

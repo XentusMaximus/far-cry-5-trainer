@@ -17,4 +17,7 @@ struct Fit {
 // Where each node is, in the space of the body.
 void Move(const model::Model& model, const entities::Body& body, const Fit& fit, std::vector<model::Affine>& nodes);
 
+// Walking on the spot without the game, to see how a model bends. step: how far, where 1 is two steps.
+void Walk(const model::Model& model, float step, std::vector<model::Affine>& nodes);
+
 }  // namespace pose

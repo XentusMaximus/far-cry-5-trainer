@@ -115,6 +115,44 @@ void PS(Out i, out float4 o0 : SV_Target0, out float4 o1 : SV_Target1, out float
 }
 )";
 
+// The same model alone, for the menu.
+const char kSampleShader[] = R"(
+cbuffer Seen : register(b0) { float4 sight[4]; float4 right, up, back; };
+cbuffer Look : register(b1) { float4 color; float smoothness, cutoff; int joints; float textured; };
+StructuredBuffer<float4> bones : register(t0);
+Texture2D picture : register(t1);
+SamplerState around : register(s0);
+struct In {
+    float3 at : POSITION; float3 normal : NORMAL; float2 uv : TEXCOORD0;
+    uint4 bones : BLENDINDICES; float4 weights : BLENDWEIGHT;
+};
+struct Out { float4 at : SV_Position; float3 normal : NORMAL; float2 uv : TEXCOORD0; };
+Out VS(In v) {
+    float3x4 m = 0;
+    [unroll] for (int i = 0; i < 4; i++) {
+        int row = v.bones[i] * 3;
+        m += v.weights[i] * float3x4(bones[row], bones[row + 1], bones[row + 2]);
+    }
+    float4 p = float4(mul(m, float4(v.at, 1)), 1);
+    float3 n = mul((float3x3)m, v.normal);
+    Out o;
+    o.at = float4(dot(sight[0], p), dot(sight[1], p), dot(sight[2], p), dot(sight[3], p));
+    o.normal = float3(dot(right.xyz, n), dot(up.xyz, n), dot(back.xyz, n));
+    o.uv = v.uv;
+    return o;
+}
+float4 PS(Out i, bool front : SV_IsFrontFace) : SV_Target {
+    float4 c = color;
+    if (textured > 0) c *= picture.Sample(around, i.uv);
+    if (cutoff > 0) clip(c.a - cutoff);
+    float3 n = normalize(i.normal);
+    if (n.z < 0) n = -n;
+    float light = 0.5 + 0.6 * saturate(dot(n, normalize(float3(-0.45, 0.6, 0.7))));
+    float edge = pow(1 - saturate(n.z), 4) * 0.16;
+    return float4(saturate(c.rgb * light + edge * float3(0.6, 0.85, 1)), 1);
+}
+)";
+
 // ---------------------------------------------------------------- reading, on a thread of its own
 
 struct Loaded {
@@ -323,6 +361,22 @@ std::map<std::array<uint64_t, 4>, Pass> g_passes;  // guarded by g_passLock
 std::unordered_map<void*, Clears> g_clears;
 SRWLOCK g_passLock = SRWLOCK_INIT;
 
+struct Sample {
+    Wish wish;
+    bool wanted = false, failed = false;
+    ID3D11DeviceContext* own = nullptr;  // records what is drawn, so that nothing of the game's state is touched
+    ID3D11VertexShader* vs = nullptr;
+    ID3D11PixelShader* ps = nullptr;
+    ID3D11Texture2D *texture = nullptr, *depth = nullptr;
+    ID3D11RenderTargetView* target = nullptr;
+    ID3D11DepthStencilView* deep = nullptr;
+    ID3D11ShaderResourceView *view = nullptr, *bones = nullptr;
+    ID3D11Buffer *camera = nullptr, *rows = nullptr;
+    ID3D11RasterizerState* raster = nullptr;
+    size_t joints = 0;
+};
+Sample g_sample;
+
 bool Failed(const char* what) {
     if (!g_failed) Log("Model: %s failed, so it is off until the next start", what);
     g_failed = true;
@@ -457,6 +511,149 @@ void Take(const std::shared_ptr<Loaded>& loaded) {
     if (g_vertices && g_indices && MakeLooks()) return;
     Log("Model: there is not enough memory on the graphics card");
     DropModel();
+}
+
+void DropSamplePicture() {
+    Drop(g_sample.view);
+    Drop(g_sample.target);
+    Drop(g_sample.texture);
+    Drop(g_sample.deep);
+    Drop(g_sample.depth);
+}
+
+void DropSample() {
+    DropSamplePicture();
+    Drop(g_sample.own);
+    Drop(g_sample.vs);
+    Drop(g_sample.ps);
+    Drop(g_sample.bones);
+    Drop(g_sample.rows);
+    Drop(g_sample.camera);
+    Drop(g_sample.raster);
+    g_sample.joints = 0;
+    g_sample.failed = false;
+}
+
+bool MakeSample(UINT width, UINT height, size_t joints) {
+    Sample& s = g_sample;
+    if (!s.vs) {
+        ID3DBlob *code[2] = {}, *errors = nullptr;
+        const char* const names[2] = {"VS", "PS"};
+        bool ok = true;
+        for (int i = 0; i < 2 && ok; i++) {
+            ok = SUCCEEDED(D3DCompile(kSampleShader, sizeof(kSampleShader) - 1, nullptr, nullptr, nullptr, names[i], i ? "ps_5_0" : "vs_5_0", D3DCOMPILE_OPTIMIZATION_LEVEL1, 0, &code[i], &errors));
+            if (!ok) Log("Model: the preview: %s", errors ? static_cast<const char*>(errors->GetBufferPointer()) : "no compiler");
+            Drop(errors);
+        }
+        D3D11_RASTERIZER_DESC raster = {D3D11_FILL_SOLID, D3D11_CULL_NONE, FALSE, 0, 0, 0, TRUE, FALSE, FALSE, FALSE};
+        D3D11_BUFFER_DESC camera = {7 * 16, D3D11_USAGE_DYNAMIC, D3D11_BIND_CONSTANT_BUFFER, D3D11_CPU_ACCESS_WRITE, 0, 0};
+        ok = ok && SUCCEEDED(g_device->CreateDeferredContext(0, &s.own)) && SUCCEEDED(g_device->CreateRasterizerState(&raster, &s.raster)) && SUCCEEDED(g_device->CreateBuffer(&camera, nullptr, &s.camera)) &&
+             SUCCEEDED(g_device->CreatePixelShader(code[1]->GetBufferPointer(), code[1]->GetBufferSize(), nullptr, &s.ps)) &&
+             SUCCEEDED(g_device->CreateVertexShader(code[0]->GetBufferPointer(), code[0]->GetBufferSize(), nullptr, &s.vs));
+        for (ID3DBlob*& c : code) Drop(c);
+        if (!ok) return false;
+    }
+    D3D11_TEXTURE2D_DESC now = {};
+    if (s.texture) s.texture->GetDesc(&now);
+    if (now.Width != width || now.Height != height) {
+        DropSamplePicture();
+        D3D11_TEXTURE2D_DESC desc = {width, height, 1, 1, DXGI_FORMAT_R8G8B8A8_UNORM, {1, 0}, D3D11_USAGE_DEFAULT, D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE, 0, 0};
+        if (FAILED(g_device->CreateTexture2D(&desc, nullptr, &s.texture)) || FAILED(g_device->CreateRenderTargetView(s.texture, nullptr, &s.target)) || FAILED(g_device->CreateShaderResourceView(s.texture, nullptr, &s.view))) return false;
+        desc.Format = DXGI_FORMAT_D32_FLOAT;
+        desc.BindFlags = D3D11_BIND_DEPTH_STENCIL;
+        if (FAILED(g_device->CreateTexture2D(&desc, nullptr, &s.depth)) || FAILED(g_device->CreateDepthStencilView(s.depth, nullptr, &s.deep))) return false;
+    }
+    if (s.joints != joints) {
+        Drop(s.bones);
+        Drop(s.rows);
+        s.joints = 0;
+        D3D11_BUFFER_DESC desc = {UINT(joints * 48), D3D11_USAGE_DYNAMIC, D3D11_BIND_SHADER_RESOURCE, D3D11_CPU_ACCESS_WRITE, D3D11_RESOURCE_MISC_BUFFER_STRUCTURED, 16};
+        if (FAILED(g_device->CreateBuffer(&desc, nullptr, &s.rows)) || FAILED(g_device->CreateShaderResourceView(s.rows, nullptr, &s.bones))) return false;
+        s.joints = joints;
+    }
+    return true;
+}
+
+bool PlayersBody(entities::Body& out) {
+    static entities::Body bodies[entities::kKeptBodies];
+    if (!entities::CurrentBodies(bodies) || bodies[0].arms) return false;
+    out = bodies[0];
+    return true;
+}
+
+// Under g_lock, once for each frame in which the menu shows it.
+bool DrawSample(ID3D11DeviceContext* context) {
+    Sample& s = g_sample;
+    const model::Model& m = g_model->model;
+    // Twice as large as shown, which smooths the edges.
+    const UINT width = s.wish.width * 2, height = s.wish.height * 2;
+    if (!MakeSample(width, height, m.joints.size())) return false;
+    std::vector<model::Affine> nodes;
+    static entities::Body body;
+    int pose = s.wish.pose;
+    if (pose == Pose::kGame && !PlayersBody(body)) pose = Pose::kWalking;
+    if (pose == Pose::kGame) pose::Move(m, body, {1, 0, settings.hands, settings.curl}, nodes);
+    else if (pose == Pose::kWalking) pose::Walk(m, float(GetTickCount64() % 1200000) / 1200, nodes);
+    else for (const model::Node& n : m.nodes) nodes.push_back(n.rest);
+
+    // All of it fits into the picture. In the middle of it is the middle of the body.
+    auto rest = [&](int bone) { return m.nodes[size_t(m.bones[size_t(bone)])].rest.at; };
+    // In the game it has the size of the player, and stands on its soles at 0.
+    const bool played = pose == Pose::kGame;
+    const float top = played ? 1.98f : std::max(rest(model::kHead).z, 0.5f) * 1.2f, bottom = played ? 0 : -m.sole;
+    float wide = 0.62f;
+    if (pose == Pose::kResting)
+        for (int b = 0; b < model::kBones; b++) if (m.bones[size_t(b)] >= 0) wide = std::max(wide, std::fabs(rest(b).x) + 0.12f);
+    const float aspect = float(width) / float(height), half = std::max((top - bottom) * 0.56f, wide / aspect) / s.wish.zoom;
+    const float away = 4.5f, fy = away / half, fx = fy / aspect, near_ = 0.2f, far_ = 20;
+    using model::Vector;
+    const float cy = std::cos(s.wish.yaw), sy = std::sin(s.wish.yaw), cp = std::cos(s.wish.pitch), sp = std::sin(s.wish.pitch);
+    const Vector back = {sy * cp, cy * cp, sp}, right = {-cy, sy, 0}, up = Cross(back, right);
+    const Vector hips = played ? body.bones[model::kHips].at : Vector{0, 0, 0};
+    const Vector middle = Vector{hips.x, hips.y, (top + bottom) / 2} + right * s.wish.x + Vector{0, 0, s.wish.z};
+    const float r = Dot(right, middle), u = Dot(up, middle), b = Dot(back, middle), deep = far_ / (far_ - near_);
+    const float camera[7][4] = {{right.x * fx, right.y * fx, right.z * fx, -r * fx}, {up.x * fy, up.y * fy, up.z * fy, -u * fy},
+                                {-back.x * deep, -back.y * deep, -back.z * deep, (away + b - near_) * deep}, {-back.x, -back.y, -back.z, away + b},
+                                {right.x, right.y, right.z, 0}, {up.x, up.y, up.z, 0}, {back.x, back.y, back.z, 0}};
+    ID3D11DeviceContext* c = s.own;
+    D3D11_MAPPED_SUBRESOURCE to;
+    if (FAILED(c->Map(s.camera, 0, D3D11_MAP_WRITE_DISCARD, 0, &to))) return false;
+    memcpy(to.pData, camera, sizeof(camera));
+    c->Unmap(s.camera, 0);
+    if (FAILED(c->Map(s.rows, 0, D3D11_MAP_WRITE_DISCARD, 0, &to))) return false;
+    for (size_t j = 0; j < m.joints.size(); j++) {
+        const model::Affine a = nodes[size_t(m.joints[j].node)] * m.joints[j].into;
+        const float rows[12] = {a.x.x, a.y.x, a.z.x, a.at.x, a.x.y, a.y.y, a.z.y, a.at.y, a.x.z, a.y.z, a.z.z, a.at.z};
+        memcpy(static_cast<char*>(to.pData) + j * 48, rows, sizeof(rows));
+    }
+    c->Unmap(s.rows, 0);
+    const float ground[4] = {8 / 255.f, 14 / 255.f, 23 / 255.f, 1};
+    c->ClearRenderTargetView(s.target, ground);
+    c->ClearDepthStencilView(s.deep, D3D11_CLEAR_DEPTH, 1, 0);
+    const D3D11_VIEWPORT port = {0, 0, float(width), float(height), 0, 1};
+    const UINT stride = sizeof(model::Vertex), zero = 0;
+    c->OMSetRenderTargets(1, &s.target, s.deep);
+    c->RSSetViewports(1, &port);
+    c->RSSetState(s.raster);
+    c->IASetInputLayout(g_layout);
+    c->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+    c->IASetVertexBuffers(0, 1, &g_vertices, &stride, &zero);
+    c->IASetIndexBuffer(g_indices, DXGI_FORMAT_R32_UINT, 0);
+    c->VSSetShader(s.vs, nullptr, 0);
+    c->PSSetShader(s.ps, nullptr, 0);
+    c->VSSetConstantBuffers(0, 1, &s.camera);
+    c->VSSetShaderResources(0, 1, &s.bones);
+    c->PSSetSamplers(0, 1, &g_sampler);
+    for (const Drawn& d : g_parts) {
+        c->PSSetConstantBuffers(1, 1, &d.look);
+        c->PSSetShaderResources(1, 1, &d.view);
+        c->DrawIndexed(d.count, d.first, 0);
+    }
+    ID3D11CommandList* list = nullptr;
+    if (FAILED(c->FinishCommandList(FALSE, &list))) return false;
+    context->ExecuteCommandList(list, TRUE);
+    list->Release();
+    return true;
 }
 
 // The bones of the last frames, for the vertex shader. Made when the game has moved the body since. Under g_lock.
@@ -932,10 +1129,12 @@ void AfterDraw(ID3D11DeviceContext* context) {
 
 void Frame(ID3D11Device* device, ID3D11DeviceContext* context) {
     const bool on = settings.on && !g_suspended && !settings.file.empty();
+    const bool shown = g_sample.wanted && !settings.file.empty();
+    g_sample.wanted = false;
     std::shared_ptr<Loaded> read;
     {
         FileLock lock;
-        g_wanted = on ? settings.file : "";
+        g_wanted = on || shown ? settings.file : "";
         if (g_read) { read = g_read; g_read.reset(); }
     }
     AcquireSRWLockExclusive(&g_lock);
@@ -943,9 +1142,15 @@ void Frame(ID3D11Device* device, ID3D11DeviceContext* context) {
     if (read && !g_failed) Take(read);
     ReadGauges(context);
     g_weapons.clear();
-    if (g_model && (!on || g_model->file != settings.file)) DropModel();
+    if (g_model && (!(on || shown) || g_model->file != settings.file)) DropModel();
     if (g_model && g_brightness != settings.brightness && !MakeLooks()) DropModel();
-    const bool have = g_model != nullptr;
+    if (g_model && shown && !g_sample.failed && !DrawSample(context)) {
+        Log("Model: the preview can't be drawn");
+        DropSample();
+        g_sample.failed = true;
+    }
+    if (!g_model || !shown) DropSamplePicture();
+    const bool have = g_model && on;
     // Other settings count for the next frame of the game, so what was worked out for the last ones can stay.
     ReleaseSRWLockExclusive(&g_lock);
 
@@ -966,6 +1171,7 @@ void Reset() {
     entities::SetBody(false, false, false);
     AcquireSRWLockExclusive(&g_lock);
     DropModel();
+    DropSample();
     for (Gauge& g : g_gauges) { Drop(g.view); Drop(g.world); g.waiting = false; }
     g_gunSeen = 0;
     for (ID3D11Buffer*& b : g_beside) Drop(b);
@@ -987,6 +1193,16 @@ void SetSuspended(bool suspended) { InterlockedExchange(&g_suspended, suspended)
 
 std::vector<std::string> Files() { FileLock lock; return g_files; }
 std::string Told() { FileLock lock; return g_told; }
+
+void WantPreview(const Wish& wish) {
+    g_sample.wish = wish;
+    g_sample.wanted = wish.width > 0 && wish.height > 0 && wish.width < 2000 && wish.height < 2000 && wish.zoom > 0;
+}
+ID3D11ShaderResourceView* Preview() { return g_sample.view; }
+bool GamePose() {
+    static entities::Body body;
+    return PlayersBody(body);
+}
 
 bool HasMarks(rigger::Marks& marks, rigger::Outline& outline) {
     AcquireSRWLockShared(&g_lock);

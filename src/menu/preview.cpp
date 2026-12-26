@@ -1,6 +1,7 @@
 #define IMGUI_DEFINE_MATH_OPERATORS
 #include "preview.h"
 #include "cheats/visuals.h"
+#include "game/avatar.h"
 #include "widgets.h"
 #include "imgui_internal.h"
 
@@ -64,12 +65,8 @@ void Chip(ImDrawList* d, const ImRect& r, const char* name, bool on, bool hovere
     d->AddText(ImFloor(r.GetCenter() - size * 0.5f), on ? IM_COL32(232, 242, 250, 255) : IM_COL32(116, 132, 152, 255), name);
 }
 
-}  // namespace
-
-bool Draw(int group, bool walls, ImVec2 menu, ImVec2 size) {
-    static bool occluded = false;
-    bool changed = false;
-    const bool elements = group < kGroups;
+// A window beside the menu. End it also when this returns false.
+bool Begin(const char* name, ImVec2 menu, ImVec2 size) {
     ImVec2 screen = ImGui::GetIO().DisplaySize, window(Px(300), std::min(Px(590), screen.y));
     // To the right of the menu, or to the left when there is more room.
     float right = menu.x + size.x + Px(10), left = menu.x - Px(10) - window.x;
@@ -78,10 +75,19 @@ bool Draw(int group, bool walls, ImVec2 menu, ImVec2 size) {
     ImGui::SetNextWindowPos(ImVec2(x, std::max(0.0f, std::min(menu.y, screen.y - window.y))));
     ImGui::SetNextWindowSize(window);
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(Px(12), Px(10)));
-    bool open = ImGui::Begin("Interactive ESP preview", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings |
+    bool open = ImGui::Begin(name, nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings |
                                                                      ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoScrollWithMouse);
     ImGui::PopStyleVar();
-    if (!open) {
+    return open;
+}
+
+}  // namespace
+
+bool Draw(int group, bool walls, ImVec2 menu, ImVec2 size) {
+    static bool occluded = false;
+    bool changed = false;
+    const bool elements = group < kGroups;
+    if (!Begin("Interactive ESP preview", menu, size)) {
         ImGui::End();
         return false;
     }
@@ -182,6 +188,53 @@ bool Draw(int group, bool walls, ImVec2 menu, ImVec2 size) {
     }
     ImGui::End();
     return changed;
+}
+
+void DrawModel(ImVec2 menu, ImVec2 size) {
+    static avatar::Wish wish;
+    if (!Begin("Model preview", menu, size)) {
+        ImGui::End();
+        return;
+    }
+    ImDrawList* d = ImGui::GetWindowDrawList();
+    ui::Title("Model preview");
+    const ImVec2 room = ImGui::GetContentRegionAvail();
+    const float footer = Px(78);
+    const ImRect picture(ImGui::GetCursorScreenPos(), ImGui::GetCursorScreenPos() + ImVec2(std::floor(room.x), std::floor(room.y - footer)));
+    ImGui::InvisibleButton("model", picture.GetSize(), ImGuiButtonFlags_MouseButtonLeft | ImGuiButtonFlags_MouseButtonRight);
+    const ImGuiIO& io = ImGui::GetIO();
+    const float meters = 2.1f / wish.zoom / picture.GetHeight();  // for each pixel, about
+    if (ImGui::IsItemActive() && ImGui::IsMouseDown(ImGuiMouseButton_Left)) {
+        wish.yaw = std::remainder(wish.yaw + io.MouseDelta.x * 0.01f / (Px(100) / 100), 6.2831853f);
+        wish.pitch = ImClamp(wish.pitch + io.MouseDelta.y * 0.01f / (Px(100) / 100), -1.4f, 1.4f);
+    } else if (ImGui::IsItemActive() && ImGui::IsMouseDown(ImGuiMouseButton_Right)) {
+        wish.x = ImClamp(wish.x - io.MouseDelta.x * meters, -1.0f, 1.0f);
+        wish.z = ImClamp(wish.z + io.MouseDelta.y * meters, -1.2f, 1.2f);
+    }
+    if (ImGui::IsItemHovered()) {
+        if (io.MouseWheel != 0) wish.zoom = ImClamp(wish.zoom * std::pow(1.15f, io.MouseWheel), 0.5f, 8.0f);
+        if (ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left)) {
+            wish.yaw = wish.pitch = wish.x = wish.z = 0;
+            wish.zoom = 1;
+        }
+    }
+    wish.width = UINT(picture.GetWidth());
+    wish.height = UINT(picture.GetHeight());
+    avatar::WantPreview(wish);
+    d->AddRectFilled(picture.Min, picture.Max, IM_COL32(8, 14, 23, 255), Px(6));
+    if (ID3D11ShaderResourceView* view = avatar::Preview())
+        d->AddImageRounded(ImTextureRef(ImTextureID(reinterpret_cast<uintptr_t>(view))), picture.Min, picture.Max, ImVec2(0, 0), ImVec2(1, 1), IM_COL32_WHITE, Px(6));
+    else {
+        const char* text = avatar::settings.file.empty() ? "No model chosen" : "No picture yet";
+        d->AddText(ImFloor(picture.GetCenter() - ImGui::CalcTextSize(text) * 0.5f), IM_COL32(116, 132, 152, 255), text);
+    }
+    d->AddRect(picture.Min, picture.Max, ImGui::GetColorU32(ImGuiCol_Border), Px(6));
+    ImGui::SetCursorScreenPos(ImVec2(picture.Min.x, picture.Max.y + Px(8)));
+    static const char* const poses[] = {"Walking", "At rest", "As in the game"};
+    ui::Choice("Pose", &wish.pose, poses, 3);
+    const bool missing = wish.pose == avatar::Pose::kGame && !avatar::GamePose();
+    ui::Hint("%s", missing ? "Only while you play in third person with the model on." : "Drag to turn, right button to move, wheel to zoom. Double click: back to the front.");
+    ImGui::End();
 }
 
 }  // namespace preview

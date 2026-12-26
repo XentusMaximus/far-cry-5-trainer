@@ -11,6 +11,8 @@ IceWare can show a character of your choice in place of the game's. You see all 
 3. Open the menu with Insert, go to **Model** and choose your file from the list.
 4. Turn on third person with F7 or on the same page.
 
+The **preview** beside the menu shows the model right away, also while it is off or you are in first person. Drag to turn it, use the wheel to come closer and the right mouse button to move it. Under **Pose** it walks, stands as it is in its file, or does what you do in the game.
+
 ## Where to get a model
 
 - [Mixamo](https://www.mixamo.com): free characters, needs a free Adobe account. Download as **FBX Binary** in the **T-pose**.

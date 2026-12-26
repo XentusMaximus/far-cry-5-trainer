@@ -280,7 +280,7 @@ static void AllGroupsCard(bool chams) {
 
 // The window with the preview is drawn after the menu, for the page that has asked for it.
 static int g_previewGroup = -1;
-static bool g_previewWalls;
+static bool g_previewWalls, g_previewModel;
 static void ShowPreview(int group, bool walls = true) {
     g_previewGroup = group;
     g_previewWalls = walls;
@@ -1213,6 +1213,7 @@ static void BonesCard() {
     }
     ui::BeginCard("BONES");
     ImGui::TextWrapped("This model had no usable bones, so IceWare made some. Drag the dots to its joints if something bends in the wrong place. Drag beside them to move all at once.");
+    // From the front, like the preview: its right side is on the left.
     const float wide = ImGui::GetContentRegionAvail().x, high = std::min(wide, ui::Px(300));
     const ImVec2 at = ImGui::GetCursorScreenPos();
     ImGui::InvisibleButton("##bones", ImVec2(wide, high));
@@ -1220,10 +1221,10 @@ static void BonesCard() {
     float most = .3f;
     for (const auto& r : outline.runs) most = std::max(most, std::max(-r.from, r.to));
     const float scale = std::min(high * .97f, wide / 2 / most * .97f);
-    auto place = [&](const rigger::Point& p) { return ImVec2(at.x + wide / 2 + p.x * scale, at.y + high / 2 - (p.z - .5f) * scale); };
+    auto place = [&](const rigger::Point& p) { return ImVec2(at.x + wide / 2 - p.x * scale, at.y + high / 2 - (p.z - .5f) * scale); };
     ImDrawList* d = ImGui::GetWindowDrawList();
     d->AddRectFilled(at, ImVec2(at.x + wide, at.y + high), IM_COL32(8, 14, 23, 255), ui::Px(6));
-    for (const auto& r : outline.runs) d->AddRectFilled(place({r.from, r.z + outline.cell}), place({r.to, r.z}), IM_COL32(58, 74, 96, 255));
+    for (const auto& r : outline.runs) d->AddRectFilled(place({r.to, r.z + outline.cell}), place({r.from, r.z}), IM_COL32(58, 74, 96, 255));
     const ImVec2 mouse = ImGui::GetIO().MousePos;
     if (pressed) {
         float least = ui::Px(14) * ui::Px(14);
@@ -1239,7 +1240,7 @@ static void BonesCard() {
         from = mouse;
     }
     if (side >= 0 && active) {
-        const float x = (mouse.x - from.x) / scale, z = (from.y - mouse.y) / scale;
+        const float x = (from.x - mouse.x) / scale, z = (from.y - mouse.y) / scale;
         auto move = [&](const rigger::Point& p, float dx) { return rigger::Point{std::clamp(p.x + dx, -most, most), std::clamp(p.z + z, .0f, 1.0f)}; };
         for (int s = 0; s < 2; s++)
             for (int i = 0; i < Marks::kCount; i++) {
@@ -1283,6 +1284,7 @@ static void BonesCard() {
 static void ModelPage() {
     avatar::Settings& s = avatar::settings;
     bool changed = false;
+    g_previewModel = !s.file.empty();
     ui::BeginCards();
     ui::BeginCard("PLAYER MODEL");
     changed |= ui::Switch("Use my model", &s.on);
@@ -1432,6 +1434,7 @@ void DrawMenu() {
     using ui::Px;
     ImVec2 menuAt, menuSize;
     g_previewGroup = -1;
+    g_previewModel = false;
 
     ImVec2 screen = ImGui::GetIO().DisplaySize;
     ImVec2 window(std::min(Px(780), screen.x), std::min(Px(800), screen.y));
@@ -1481,6 +1484,7 @@ void DrawMenu() {
         ui::DraggedColor();
     }
     ImGui::End();
+    if (g_previewModel) preview::DrawModel(menuAt, menuSize);
     if (g_previewGroup >= 0) g_visualsDirty |= preview::Draw(g_previewGroup, g_previewWalls, menuAt, menuSize);
     SaveWhenDone(g_lightingDirty, shaders::Save);
     SaveWhenDone(g_visualsDirty, visuals::Save);

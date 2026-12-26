@@ -229,12 +229,16 @@ struct Mover {
         isPut[l.lower] = isPut[l.end] = true;
     }
 
-    void Run() {
+    void Start() {
         nodes.assign(m.nodes.size(), {});
         below.assign(m.nodes.size(), false);
         for (size_t i = 0; i < m.nodes.size(); i++)
             below[i] = int(i) == m.bones[kHips] || (m.nodes[i].parent >= 0 && below[size_t(m.nodes[i].parent)]);
         shapes.assign(m.nodes.size(), {});
+    }
+
+    void Run() {
+        Start();
         if (body.arms) return RunArms();
         const float games = Tall([&](int b) { return Now(b); }, [&](int b) { return Games(b); });
         const float ours = Tall([&](int b) { return RestOf(b); }, [&](int b) { return Ours(b); });
@@ -310,6 +314,38 @@ struct Mover {
         Finish();
     }
 
+    void RunWalk(float step) {
+        Start();
+        Everywhere();
+        const float swing = std::sin(step * 6.2831853f);
+        const Affine hips = Around({0, 0, 1}, -0.06f * swing), chest = Around({0, 0, 1}, 0.1f * swing);
+        Set(kHips, hips);
+        Set(kSpine1, chest);
+        Set(kSpine2, chest);
+        Set(kNeck, {});
+        Set(kHead, {});
+        for (int side = 0; side < 2; side++) {
+            const int at = kLeft + side * kSide;
+            const float ahead = side ? swing : -swing, out = side ? 1.0f : -1.0f;  // of the leg. The arm goes the other way
+            const float lift = std::max(0.0f, std::cos(step * 6.2831853f) * (side ? 1.0f : -1.0f));
+            auto hang = [&](int b, const Vector& to) { Set(b, Swing(RestOf(b + 1) - RestOf(b), to)); };
+            hang(at + 1, chest.Turn({out * 0.22f, -0.42f * ahead, -1}));
+            hang(at + 2, chest.Turn({out * 0.1f, 0.35f - 0.5f * ahead, -1}));
+            Set(at + 3, turn[at + 2]);
+            Set(at + 4, Around({1, 0, 0}, 0.4f * ahead + 0.25f * lift));
+            Set(at + 5, Around({1, 0, 0}, 0.4f * ahead + 0.25f * lift - 0.12f - 0.85f * lift));
+            Set(at + 6, Around({1, 0, 0}, 0.2f * ahead - 0.3f * lift));
+        }
+        put[kHips] = RestOf(kHips);
+        isPut[kHips] = true;
+        Place();
+        // One foot stays on the ground.
+        float low = 1e9f;
+        for (int foot : {int(kLeftFoot), int(kRightFoot)}) low = std::min(low, nodes[size_t(m.bones[size_t(foot)])].at.z - RestOf(foot).z);
+        for (Affine& n : nodes) n.at.z -= low;
+        Finish();
+    }
+
     void Finish() {
         for (size_t i = 0; i < nodes.size(); i++) {
             const Affine& rest = m.nodes[i].rest;
@@ -324,6 +360,12 @@ struct Mover {
 void Move(const Model& model, const Body& body, const Fit& fit, std::vector<Affine>& nodes) {
     Mover mover{model, body, fit, nodes};
     mover.Run();
+}
+
+void Walk(const Model& model, float step, std::vector<Affine>& nodes) {
+    static const Body none = {};
+    Mover mover{model, none, {}, nodes};
+    mover.RunWalk(step);
 }
 
 }  // namespace pose
