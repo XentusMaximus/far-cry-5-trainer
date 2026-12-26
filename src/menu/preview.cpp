@@ -73,12 +73,12 @@ bool Begin(const char* name, ImVec2 menu, ImVec2 size) {
     x = std::max(0.0f, std::min(x, screen.x - window.x));
     ImGui::SetNextWindowPos(ImVec2(x, std::max(0.0f, std::min(menu.y, screen.y - window.y))));
     ImGui::SetNextWindowSize(window);
-    const bool plain = ui::Gamesense();
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(Px(plain ? 20 : 12), Px(plain ? 18 : 10)));
+    const ImVec2 padding = ui::Gamesense() ? ImVec2(Px(20), Px(18)) : ui::Standard() ? ImVec2(Px(8), ui::TitleHeight() + Px(8)) : ImVec2(Px(12), Px(10));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, padding);
     bool open = ImGui::Begin(name, nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings |
                                                                      ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoScrollWithMouse);
     ImGui::PopStyleVar();
-    if (open) ui::WindowBack();
+    if (open) ui::WindowBack(name);
     return open;
 }
 
@@ -147,7 +147,7 @@ bool Draw(int group, bool walls, ImVec2 menu, ImVec2 size) {
             }
         }
         ImVec2 below(picture.Min.x, picture.Max.y + Px(8) + rows * Px(34));
-        d->AddText(ImGui::GetFont(), Px(13), below - ImVec2(0, Px(2)), ui::palette.muted, ui::Gamesense() ? "Drag to place, drop off to remove." : "Click to switch, drag to place, drop off to remove.");
+        d->AddText(ImGui::GetFont(), Px(13), below - ImVec2(0, Px(2)), ui::palette.muted, ui::CurrentTheme() != ui::kOriginal ? "Drag to place, drop off to remove." : "Click to switch, drag to place, drop off to remove.");
 
         if (g_pressed >= 0 && ImGui::IsMouseDragging(ImGuiMouseButton_Left, Px(5))) {
             g_dragged = g_pressed;

@@ -131,13 +131,14 @@ void DrawGroup(ImDrawList* d, Group group, ImVec2 c, ImU32 color, ImU32 back) {
 
 }  // namespace
 
+const char* const kGroupNames[kGroupCount] = {"Aim", "Visuals", "World", "Player", "Model", "Configs"};
+
 void Outlined(ImDrawList* d, ImFont* font, float size, ImVec2 at, ImU32 color, const char* text) {
     for (ImVec2 off : {ImVec2(-1, 0), ImVec2(1, 0), ImVec2(0, -1), ImVec2(0, 1)}) d->AddText(font, size, at + off, IM_COL32(0, 0, 0, 200), text);
     d->AddText(font, size, at, color, text);
 }
 
-void WindowBack() {
-    if (!Gamesense()) return;
+void GamesenseBack() {
     ImDrawList* d = ImGui::GetWindowDrawList();
     const ImVec2 low = ImGui::GetWindowPos(), high = low + ImGui::GetWindowSize(), edge(kBorder, kBorder);
     DrawBorder(d, low, high);
@@ -160,7 +161,6 @@ static void Cell(ImDrawList* d, ImVec2 low, ImVec2 high) {
 }
 
 bool GroupItem(Group group, bool selected) {
-    static const char* const names[kGroupCount] = {"Aim", "Visuals", "World", "Player", "Model", "Configs"};
     ImDrawList* d = ImGui::GetWindowDrawList();
     if (group == 0) {  // a small piece above the first one
         const ImVec2 at = ImGui::GetCursorScreenPos(), size(ImGui::GetContentRegionAvail().x, Px(10));
@@ -168,7 +168,7 @@ bool GroupItem(Group group, bool selected) {
         ImGui::Dummy(size);
     }
     const ImVec2 at = ImGui::GetCursorScreenPos(), size(ImGui::GetContentRegionAvail().x, Px(76)), end = at + size;
-    const bool clicked = ImGui::InvisibleButton(names[group], size, ImGuiButtonFlags_PressedOnClickRelease | ImGuiButtonFlags_PressedOnDragDropHold);
+    const bool clicked = ImGui::InvisibleButton(kGroupNames[group], size, ImGuiButtonFlags_PressedOnClickRelease | ImGuiButtonFlags_PressedOnDragDropHold);
     if (selected) {
         for (float y : {at.y, end.y - 1}) d->AddRectFilled(ImVec2(at.x, y), ImVec2(end.x, y + 1), IM_COL32(40, 40, 40, 255));
         d->AddRectFilled(at, ImVec2(end.x - 1, at.y + 1), IM_COL32(40, 40, 40, 255));
@@ -178,7 +178,7 @@ bool GroupItem(Group group, bool selected) {
     const int light = selected ? 235 : ImGui::IsItemHovered() ? 150 : 98;
     DrawGroup(d, group, ImFloor(at + size * 0.5f), IM_COL32(light, light, light, 255), selected ? IM_COL32(16, 16, 16, 255) : IM_COL32(12, 12, 12, 255));
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(Px(7), Px(5)));
-    ImGui::SetItemTooltip("%s", names[group]);
+    ImGui::SetItemTooltip("%s", kGroupNames[group]);
     ImGui::PopStyleVar();
     return clicked;
 }

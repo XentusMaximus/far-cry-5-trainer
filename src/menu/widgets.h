@@ -9,15 +9,18 @@ void Setup(float scale);  // after ImGui::CreateContext
 float Px(float size);     // a size in pixels, scaled for the screen
 
 // Themes. Every control draws itself in both, so the pages don't have to know which one is on.
-enum Theme { kOriginal, kGamesense, kThemes };
+enum Theme { kOriginal, kGamesense, kStandard, kThemes };  // the last one looks like most ImGui windows
 extern const char* const kThemeNames[kThemes];
 void UseTheme(int theme);  // before ImGui::NewFrame
+int CurrentTheme();
 bool Gamesense();
+bool Standard();
 struct Palette {
     ImU32 accent, text, muted, track, line;
     ImU32 field, fieldHovered, lit;  // a button, and one that is switched on
     ImU32 picture, shape, grid;      // behind previews and drawings, and what is on it
     ImU32 floating;                  // a label at the mouse
+    ImU32 lines, dusk;               // between the squares of a drawing, and the dark side of a preview
 };
 extern Palette palette;
 float Round(float size);  // like Px, for corners: 0 in a theme with square ones
@@ -31,14 +34,22 @@ void Title(const char* text);    // of a page
 void Heading(const char* text);  // a small grey title in the sidebar
 bool NavItem(const char* name, Icon icon, bool selected);
 
-// Only for Gamesense, see gamesense.cpp.
+// The window of the other two themes, see gamesense.cpp and standard.cpp. Their pages are in groups.
 enum Group { kAimGroup, kVisualsGroup, kWorldGroup, kPlayerGroup, kModelGroup, kConfigsGroup, kGroupCount };
-void WindowBack();   // the border, the pattern and the colored line of the current window. Nothing in Original
+extern const char* const kGroupNames[kGroupCount];
+void WindowBack(const char* title);  // the frame of the current window. Nothing in Original
+void GamesenseBack();
+void StandardBack(const char* title);
+float TitleHeight();                 // what is above the contents of a window in Standard
 bool GroupItem(Group group, bool selected);  // a large icon in the sidebar
 void GamesenseWatermark(ImDrawList* d, const char* name, const char* const* parts, int count);
 void KeepWidth(float right);  // of the contents of the current window, with or without a scrollbar
 void SidebarNote(const char* text);  // small, at its lower end
 bool PageTab(const char* name, bool selected);  // above a page, one after the other
+bool GroupTab(Group group, bool selected);
+void TabsNote(const char* text);  // small, at the end of the tabs
+bool PageButton(const char* name, bool selected, float width);
+void StandardWatermark(ImDrawList* d, const char* name, const char* const* parts, int count);
 void Outlined(ImDrawList* d, ImFont* font, float size, ImVec2 at, ImU32 color, const char* text);  // text with a black edge
 
 void BeginCards();  // two columns of cards

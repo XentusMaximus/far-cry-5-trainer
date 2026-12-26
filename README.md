@@ -40,6 +40,9 @@ An internal trainer for the single-player campaign of Far Cry 5. It runs inside 
   <img src="docs/model.png" width="49%" alt="The Model page with the joints of a model">
   <img src="docs/gamesense.png" width="49%" alt="The Chams page in the Gamesense theme">
 </p>
+<p>
+  <img src="docs/imgui.png" width="49%" alt="The ESP page in the ImGui theme">
+</p>
 
 The [user guide](docs/guide.md) explains every page, and the [player model guide](docs/player-model.md) shows how to use your own character.
 
@@ -84,6 +87,6 @@ To work on the code, start with the [developer notes](docs/development.md) and t
 
 ## Credits
 
-[Dear ImGui](https://github.com/ocornut/imgui) by Omar Cornut, [MinHook](https://github.com/TsudaKageyu/minhook) by Tsuda Kageyu, [OpenEXR](https://github.com/AcademySoftwareFoundation/openexr) by the Academy Software Foundation, [libdeflate](https://github.com/ebiggers/libdeflate) by Eric Biggers, [ufbx](https://github.com/ufbx/ufbx) by Samuli Raivio and [cgltf](https://github.com/jkuhlmann/cgltf) by Johannes Kuhlmann. Their licenses are in `third_party`.
+[Dear ImGui](https://github.com/ocornut/imgui) by Omar Cornut, [MinHook](https://github.com/TsudaKageyu/minhook) by Tsuda Kageyu, [OpenEXR](https://github.com/AcademySoftwareFoundation/openexr) by the Academy Software Foundation, [libdeflate](https://github.com/ebiggers/libdeflate) by Eric Biggers, [Outfit](https://github.com/Outfitio/Outfit-Fonts) by the Outfit Project Authors, [ufbx](https://github.com/ufbx/ufbx) by Samuli Raivio and [cgltf](https://github.com/jkuhlmann/cgltf) by Johannes Kuhlmann. Their licenses are in `third_party`.
 
 This is a fan project and has no connection to Ubisoft.

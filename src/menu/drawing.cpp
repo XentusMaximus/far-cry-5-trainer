@@ -65,11 +65,10 @@ bool Drawing::Canvas(ImU32 color) {
             if (Filled(x, y)) list.AddRectFilled(from, to, color);
             else if (x == middle || y == middle) list.AddRectFilled(from, to, ui::palette.grid);
         }
-    const ImU32 line = ui::Gamesense() ? IM_COL32(140, 140, 140, 40) : IM_COL32(108, 141, 165, 50);
     for (int i = 0; i <= kSide; i++) {
         const float off = float(i) * square;
-        list.AddLine(ImVec2(at.x + off, at.y), ImVec2(at.x + off, end.y), line);
-        list.AddLine(ImVec2(at.x, at.y + off), ImVec2(end.x, at.y + off), line);
+        list.AddLine(ImVec2(at.x + off, at.y), ImVec2(at.x + off, end.y), ui::palette.lines);
+        list.AddLine(ImVec2(at.x, at.y + off), ImVec2(end.x, at.y + off), ui::palette.lines);
     }
     const ImVec2 center(at.x + middle * square, at.y + middle * square);
     list.AddRect(center, ImVec2(center.x + square, center.y + square), IM_COL32(255, 197, 95, 255));
@@ -85,7 +84,7 @@ void Drawing::Replace(const std::string& with) {
 ImVec2 BeginPreview() {
     const ImVec2 at = ImGui::GetCursorScreenPos(), size(ImGui::GetContentRegionAvail().x, ui::Px(130)), end(at.x + size.x, at.y + size.y);
     ImDrawList& list = *ImGui::GetWindowDrawList();
-    const ImU32 dark = ui::Gamesense() ? IM_COL32(24, 24, 24, 255) : IM_COL32(15, 28, 43, 255), light = IM_COL32(208, 191, 152, 255);
+    const ImU32 dark = ui::palette.dusk, light = IM_COL32(208, 191, 152, 255);
     list.PushClipRect(at, end, true);
     list.AddRectFilledMultiColor(at, end, dark, light, light, dark);
     ImGui::Dummy(size);

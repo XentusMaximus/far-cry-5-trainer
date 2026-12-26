@@ -76,8 +76,9 @@ Without the script: `cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release`, t
 - `hitsound`: reads and plays the hit sound
 - `drawing`: the field to draw them on
 - `preview`: the window with the preview, and its drag and drop
-- `widgets`: the look of the menu and its controls, in both themes. Take colors from `ui::palette`, so that they fit the theme
+- `widgets`: the look of the menu and its controls, in all themes. Take colors from `ui::palette`, so that they fit the theme
 - `gamesense`: what only the Gamesense theme has, such as its window, sidebar and icons
+- `standard`: the same for the ImGui theme
 - `input`: keeps the mouse and keyboard away from the game while the menu is open
 
 ## Tests and libraries
@@ -93,4 +94,4 @@ Without the script: `cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release`, t
 - `tests/configs_test.cpp`: saves, loads and undoes sets of colors
 - `tests/dxbc_test.cpp`: checks the recoloring on compiled shaders
 - `tests/patch_test.cpp`: patches the shaders saved in `bin\shaders` and checks the result
-- `third_party`: Dear ImGui 1.92.5, MinHook 1.3.4, and for EXR pictures the C library of OpenEXR 3.3.5 with libdeflate 1.22 (three small config headers in `openexr/core` are written by hand). ufbx and cgltf read the files of models
+- `third_party`: Dear ImGui 1.92.5, MinHook 1.3.4, and for EXR pictures the C library of OpenEXR 3.3.5 with libdeflate 1.22 (three small config headers in `openexr/core` are written by hand). Outfit is the font of the ImGui theme. ufbx and cgltf read the files of models

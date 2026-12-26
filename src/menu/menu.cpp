@@ -294,16 +294,36 @@ static bool HasOwnColors(const visuals::Style& g) { return g.mode >= visuals::kD
 // For the modes that have their own colors. Which of the camos, for the last one: those whose images were found.
 static void OwnColorsRows(visuals::Style& g) {
     if (g.mode == visuals::kDarkMatter) return ui::Hint("Moving violet and blue smoke. It has its own colors.");
+    static const char* const kNames[] = {"Mastery", "Pack-a-Punch", "Black Market", "Special", "Hidden"};
+    static_assert(IM_ARRAYSIZE(kNames) == camo::kCategories);
+    // By name in each category. What was picked last in one comes back with it.
+    std::vector<int> camos[camo::kCategories];
+    static int last[camo::kCategories] = {-1, -1, -1, -1, -1};
+    for (int c = 0; c < camo::kCamos; c++) if (camo::Has(c)) camos[camo::CategoryOf(c)].push_back(c);
+    const int now = camo::CategoryOf(g.camo);
     const char* names[camo::kCamos];
-    int which[camo::kCamos], count = 0, at = 0;
-    for (int c = 0; c < camo::kCamos; c++) {
-        if (!camo::Has(c)) continue;
+    int which[camo::kCategories], count = 0, at = 0;
+    for (int k = 0; k < camo::kCategories; k++) {
+        if (camos[k].empty() && k != now) continue;
+        std::sort(camos[k].begin(), camos[k].end(), [](int a, int b) { return strcmp(camo::Name(a), camo::Name(b)) < 0; });
+        if (k == now) at = count;
+        which[count] = k;
+        names[count++] = kNames[k];
+    }
+    if (ui::Choice("Category", &at, names, count) && which[at] != now) {
+        last[now] = g.camo;
+        const int to = which[at];
+        g.camo = last[to] >= 0 ? last[to] : camos[to][0];
+        g_visualsDirty = true;
+    }
+    const std::vector<int>& list = camos[camo::CategoryOf(g.camo)];
+    count = at = 0;
+    for (int c : list) {
         if (c == g.camo) at = count;
-        which[count] = c;
         names[count++] = camo::Name(c);
     }
     if (count && ui::Choice("Camo", &at, names, count)) {
-        g.camo = which[at];
+        g.camo = list[at];
         g_visualsDirty = true;
     }
     g_visualsDirty |= ui::Slider("Brightness", &g.camoBright, 0.1f, 5, "%.1f", true);
@@ -1323,7 +1343,7 @@ static void BonesCard() {
     }
     const ImU32 line = IM_COL32(255, 255, 255, 150);
     auto connect = [&](const rigger::Point& a, const rigger::Point& b) { d->AddLine(place(a), place(b), line, ui::Px(1.5f)); };
-    auto dot = [&](const rigger::Point& p, bool on) { d->AddCircleFilled(place(p), ui::Px(on ? 6.0f : 4.5f), ImGui::GetColorU32(on ? ImGuiCol_Text : ImGuiCol_SliderGrab)); };
+    auto dot = [&](const rigger::Point& p, bool on) { d->AddCircleFilled(place(p), ui::Px(on ? 6.0f : 4.5f), on ? ui::palette.text : ui::palette.accent); };
     connect(marks.sides[0][Marks::kNeck], marks.middle[Marks::kChest]);
     connect(marks.middle[Marks::kChest], marks.middle[Marks::kPelvis]);
     for (int s = 0; s < 2; s++) {
@@ -1503,30 +1523,33 @@ void DrawMenu() {
     g_previewModel = false;
 
     ImVec2 screen = ImGui::GetIO().DisplaySize;
-    ImVec2 window(std::min(Px(780), screen.x), std::min(Px(ui::Gamesense() ? 780 : 872), screen.y));
+    ImVec2 window(std::min(Px(780), screen.x), std::min(Px(ui::CurrentTheme() != ui::kOriginal ? 780 : 872), screen.y));
     ImGui::SetNextWindowPos(ImVec2(std::min(Px(60), (screen.x - window.x) / 2), std::min(Px(60), (screen.y - window.y) / 2)), ImGuiCond_FirstUseEver);
     ImGui::SetNextWindowSize(window);
     if (ImGui::Begin("IceWare", nullptr, ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse)) {
         ImVec2 at = ImGui::GetWindowPos(), size = ImGui::GetWindowSize();
         menuAt = at;
         menuSize = size;
+        char key[32];
+        input::KeyName(cheats::MenuKey(), key, sizeof(key));
+        // The other themes have groups of pages. Each one opens where it was left.
+        static int last[ui::kGroupCount] = {-1, -1, -1, -1, -1, -1};
+        const ui::Group group = kPages[current].group;
+        last[group] = current;
+        auto open = [&](int g) {
+            current = last[g];
+            for (int i = 0; current < 0; i++) if (kPages[i].group == g) current = i;
+        };
         if (ui::Gamesense()) {
             // The groups are icons at the left, and the pages of a group are tabs above the page.
-            static int last[ui::kGroupCount] = {-1, -1, -1, -1, -1, -1};
-            const ui::Group group = kPages[current].group;
-            last[group] = current;
-            ui::WindowBack();
+            ui::WindowBack("IceWare");
             const float edge = Px(8), side = Px(84);
             ImGui::SetCursorPos(ImVec2(edge, edge));
             ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(0, 0));
             ImGui::BeginChild("groups", ImVec2(side, size.y - edge * 2), 0, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
-            for (int g = 0; g < ui::kGroupCount; g++) {
-                if (!ui::GroupItem(ui::Group(g), g == group) || g == group) continue;
-                current = last[g];
-                for (int i = 0; current < 0; i++) if (kPages[i].group == g) current = i;
-            }
-            char key[32], below[64];
-            input::KeyName(cheats::MenuKey(), key, sizeof(key));
+            for (int g = 0; g < ui::kGroupCount; g++)
+                if (ui::GroupItem(ui::Group(g), g == group) && g != group) open(g);
+            char below[64];
             snprintf(below, sizeof(below), "%.0f FPS\n[%s]", ImGui::GetIO().Framerate, key);
             ui::SidebarNote(below);
             ImGui::EndChild();
@@ -1544,6 +1567,37 @@ void DrawMenu() {
             ImGui::BeginChild("page", ImVec2(room.x + Px(6), room.y - Px(20)));  // the scrollbar is beside the cards
             ImGui::PopStyleVar();
             ui::KeepWidth(Px(6));
+            kPages[current].draw();
+            ImGui::EndChild();
+            ImGui::PopID();
+        } else if (ui::Standard()) {
+            // The groups are tabs below the title, and their pages are buttons over the whole width.
+            ui::WindowBack("IceWare");
+            const float edge = Px(8);
+            ImGui::SetCursorPos(ImVec2(edge, ui::TitleHeight() + Px(5)));
+            ImGui::BeginChild("tabs", ImVec2(size.x - edge * 2, Px(24)), 0, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
+            for (int g = 0; g < ui::kGroupCount; g++)
+                if (ui::GroupTab(ui::Group(g), g == group) && g != group) open(g);
+            char note[64];
+            snprintf(note, sizeof(note), "%.0f FPS   %s: show or hide", ImGui::GetIO().Framerate, key);
+            ui::TabsNote(note);
+            ImGui::EndChild();
+            ImGui::SetCursorPosX(edge);
+            int count = 0;
+            for (const Page& p : kPages) count += p.group == kPages[current].group;
+            const float gap = Px(4), wide = std::floor((size.x - edge * 2 - gap * float(count - 1)) / float(count));
+            const ui::Group shown = kPages[current].group;
+            for (int i = 0; i < IM_ARRAYSIZE(kPages); i++) {
+                if (kPages[i].group != shown) continue;
+                if (ui::PageButton(kPages[i].name, i == current, wide)) current = i;
+                ImGui::SameLine(0, gap);
+            }
+            ImGui::NewLine();
+            ImGui::SetCursorPos(ImVec2(edge, ImGui::GetCursorPosY() + Px(2)));
+            ImGui::PushID(current);
+            const ImVec2 room = ImGui::GetContentRegionAvail();
+            ImGui::BeginChild("page", ImVec2(room.x, room.y - Px(8)));
+            ui::KeepWidth(Px(9));  // the scrollbar is beside the cards
             kPages[current].draw();
             ImGui::EndChild();
             ImGui::PopID();
@@ -1567,8 +1621,6 @@ void DrawMenu() {
                 ImGui::SetCursorPosY(ImGui::GetWindowHeight() - Px(74));
                 ImGui::SetCursorPosX(ImGui::GetCursorPosX() + Px(8));
                 ImGui::BeginGroup();
-                char key[32];
-                input::KeyName(cheats::MenuKey(), key, sizeof(key));
                 ui::Hint("%.0f FPS\n%s: show or hide\nEnd: switch off", ImGui::GetIO().Framerate, key);
                 ImGui::EndGroup();
             }

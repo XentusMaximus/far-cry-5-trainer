@@ -21,6 +21,10 @@ bool Has(int camo);
 bool Available();  // any
 const char* Name(int camo);
 
+// For the menu: by where a camo comes from in the game.
+enum Category { kMastery, kPackAPunch, kBlackMarket, kSpecial, kHidden, kCategories };
+Category CategoryOf(int camo);
+
 // Reads the images of a camo if they are not there yet. False when they turn out to be damaged, and then Has is false too.
 bool Use(ID3D11Device* device, int camo);
 

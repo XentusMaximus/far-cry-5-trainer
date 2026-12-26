@@ -636,6 +636,29 @@ bool Available() {
 }
 const char* Name(int camo) { return kCamo[camo].name; }
 
+Category CategoryOf(int camo) {
+    // One letter for each of kCamo, in its order
+    static const char kOf[] =
+        "B"                    // Cherry Fizz
+        "PPPPPPPPPPPPPPPPPPP"  // Ritual to Kino der Toten
+        "BBSS"                 // Rage Quit, Underworld, CoD XP, CoD World League
+        "MMM"                  // Gold, Diamond, Dark Matter
+        "BBBB"                 // Transgression to Honeycomb
+        "SSSS"                 // Weaponized 115 to Cyborg
+        "BBBBBBBBBBBBB"        // Storm to Haptic
+        "SS"                   // Prestige, Nuk3town
+        "MM"                   // Ice, Wartorn
+        "HH";                  // Nightmare turning, Green diamond
+    static_assert(sizeof kOf == kCamos + 1, "a category for each camo");
+    switch (kOf[camo]) {
+        case 'M': return kMastery;
+        case 'P': return kPackAPunch;
+        case 'B': return kBlackMarket;
+        case 'S': return kSpecial;
+    }
+    return kHidden;
+}
+
 namespace {
 float Width(int image) { return image == kNone ? 0 : float(kImage[image].width); }
 float Slot(int image) { return image == kNone || !g_views[image] ? -1 : float(g_slot[image]); }
