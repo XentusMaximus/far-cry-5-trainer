@@ -1194,7 +1194,10 @@ static void BonesCard() {
     using rigger::Marks;
     static Marks marks;
     static rigger::Outline outline;
-    static int side = -1, held;    // the joint that is being dragged
+    enum { kNone = -1, kCenter = 2, kAll };
+    static int side = kNone, held;  // the joint that is being dragged: left, right, in the center, or all together
+    static Marks before;            // when that began
+    static ImVec2 from;
     static bool both = true;
     static DWORD changed;          // what was changed stays until the model was read again
     Marks read;
@@ -1204,11 +1207,12 @@ static void BonesCard() {
         bool same = has && read.own == marks.own && read.tip == marks.tip && read.turn == marks.turn;
         for (int s = 0; same && marks.own && s < 2; s++)
             for (int i = 0; i < Marks::kCount; i++) same = same && std::fabs(read.sides[s][i].x - marks.sides[s][i].x) + std::fabs(read.sides[s][i].z - marks.sides[s][i].z) < .001f;
+        for (int i = 0; same && marks.own && i < Marks::kMiddles; i++) same = std::fabs(read.middle[i].x - marks.middle[i].x) + std::fabs(read.middle[i].z - marks.middle[i].z) < .001f;
         if (!has && waited) return;
         if (has && (same || waited)) { marks = read; outline = now; }
     }
     ui::BeginCard("BONES");
-    ImGui::TextWrapped("This model had no usable bones, so IceWare made some. Drag the dots to its joints if something bends in the wrong place.");
+    ImGui::TextWrapped("This model had no usable bones, so IceWare made some. Drag the dots to its joints if something bends in the wrong place. Drag beside them to move all at once.");
     const float wide = ImGui::GetContentRegionAvail().x, high = std::min(wide, ui::Px(300));
     const ImVec2 at = ImGui::GetCursorScreenPos();
     ImGui::InvisibleButton("##bones", ImVec2(wide, high));
@@ -1223,31 +1227,49 @@ static void BonesCard() {
     const ImVec2 mouse = ImGui::GetIO().MousePos;
     if (pressed) {
         float least = ui::Px(14) * ui::Px(14);
-        for (int s = 0; s < 2; s++)
-            for (int i = 0; i < Marks::kCount; i++) {
-                const ImVec2 p = place(marks.sides[s][i]);
-                const float away = (p.x - mouse.x) * (p.x - mouse.x) + (p.y - mouse.y) * (p.y - mouse.y);
-                if (away < least) { least = away; side = s; held = i; }
-            }
+        auto near_ = [&](const rigger::Point& mark, int s, int i) {
+            const ImVec2 p = place(mark);
+            const float away = (p.x - mouse.x) * (p.x - mouse.x) + (p.y - mouse.y) * (p.y - mouse.y);
+            if (away < least) { least = away; side = s; held = i; }
+        };
+        side = kAll;
+        for (int i = 0; i < Marks::kMiddles; i++) near_(marks.middle[i], kCenter, i);
+        for (int s = 0; s < 2; s++) for (int i = 0; i < Marks::kCount; i++) near_(marks.sides[s][i], s, i);
+        before = marks;
+        from = mouse;
     }
     if (side >= 0 && active) {
-        rigger::Point p = {std::clamp((mouse.x - at.x - wide / 2) / scale, -most, most), std::clamp(.5f - (mouse.y - at.y - high / 2) / scale, .0f, 1.0f)};
-        if (held == Marks::kNeck) p.x = 0;
-        marks.sides[side][held] = p;
-        if (both || held == Marks::kNeck) marks.sides[!side][held] = {-p.x, p.z};
+        const float x = (mouse.x - from.x) / scale, z = (from.y - mouse.y) / scale;
+        auto move = [&](const rigger::Point& p, float dx) { return rigger::Point{std::clamp(p.x + dx, -most, most), std::clamp(p.z + z, .0f, 1.0f)}; };
+        for (int s = 0; s < 2; s++)
+            for (int i = 0; i < Marks::kCount; i++) {
+                const bool neck = i == Marks::kNeck, this_ = i == held && side < kCenter;  // the neck is in both sides
+                if (side == kAll || (this_ && (s == side || neck))) marks.sides[s][i] = move(before.sides[s][i], x);
+                else if (this_ && both) marks.sides[s][i] = move(before.sides[s][i], -x);
+            }
+        for (int i = 0; i < Marks::kMiddles; i++)
+            if (side == kAll || (side == kCenter && i == held)) marks.middle[i] = move(before.middle[i], x);
     }
     auto send = [&] { avatar::SetMarks(marks); changed = GetTickCount(); };
-    if (side >= 0 && !active) { side = -1; marks.own = true; send(); }
+    if (side >= 0 && !active) {
+        side = kNone;
+        if (std::fabs(mouse.x - from.x) + std::fabs(mouse.y - from.y) > 1) { marks.own = true; send(); }  // else it was only a click
+    }
+    const ImU32 line = IM_COL32(255, 255, 255, 150);
+    auto connect = [&](const rigger::Point& a, const rigger::Point& b) { d->AddLine(place(a), place(b), line, ui::Px(1.5f)); };
+    auto dot = [&](const rigger::Point& p, bool on) { d->AddCircleFilled(place(p), ui::Px(on ? 6.0f : 4.5f), ImGui::GetColorU32(on ? ImGuiCol_Text : ImGuiCol_SliderGrab)); };
+    connect(marks.sides[0][Marks::kNeck], marks.middle[Marks::kChest]);
+    connect(marks.middle[Marks::kChest], marks.middle[Marks::kPelvis]);
     for (int s = 0; s < 2; s++) {
         const rigger::Point* p = marks.sides[s];
-        const ImU32 line = IM_COL32(255, 255, 255, 150);
-        for (auto [a, b] : {std::pair{Marks::kNeck, Marks::kShoulder}, {Marks::kShoulder, Marks::kElbow}, {Marks::kElbow, Marks::kWrist}, {Marks::kNeck, Marks::kHip}, {Marks::kHip, Marks::kKnee}, {Marks::kKnee, Marks::kAnkle}})
-            d->AddLine(place(p[a]), place(p[b]), line, ui::Px(1.5f));
+        connect(marks.middle[Marks::kPelvis], p[Marks::kHip]);
+        for (auto [a, b] : {std::pair{Marks::kNeck, Marks::kShoulder}, {Marks::kShoulder, Marks::kElbow}, {Marks::kElbow, Marks::kWrist}, {Marks::kHip, Marks::kKnee}, {Marks::kKnee, Marks::kAnkle}})
+            connect(p[a], p[b]);
         for (int i = 0; i < Marks::kCount; i++) {
-            const bool on = side >= 0 && i == held && (s == side || both);
-            d->AddCircleFilled(place(p[i]), ui::Px(on ? 6.0f : 4.5f), ImGui::GetColorU32(on ? ImGuiCol_Text : ImGuiCol_SliderGrab));
+            dot(p[i], side == kAll || (side >= 0 && side < kCenter && i == held && (s == side || both || i == Marks::kNeck)));
         }
     }
+    for (int i = 0; i < Marks::kMiddles; i++) dot(marks.middle[i], side == kAll || (side == kCenter && i == held));
     ui::Switch("Move both sides", &both);
     ui::Hint("%s", "Seen from the front. Only use these if the model looks to the wrong side or stands on its head.");
     const float half = (wide - ui::Px(6)) / 2;

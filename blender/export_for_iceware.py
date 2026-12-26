@@ -14,6 +14,7 @@ import tempfile
 import time
 import traceback
 
+import bmesh
 import bpy
 import mathutils
 import mathutils.kdtree
@@ -125,9 +126,17 @@ def every_layer(layer):
         yield from every_layer(child)
 
 
+def wanted(o):
+    """What can be seen in the window. Some of it can be switched off for finished pictures, which is usual for helpers. But
+    something with a material that hangs on a skeleton, or hair, was only forgotten there."""
+    if o.type not in {"MESH", "CURVE", "SURFACE", "META", "CURVES"} or not o.visible_get():
+        return False
+    return not o.hide_render or (o.display_type in {"SOLID", "TEXTURED"} and any(s.material for s in o.material_slots) and (is_hair(o) or skeleton_of(o) is not None))
+
+
 def pick():
     """The objects to export, and the skeleton if there is one."""
-    shown = [o for o in bpy.context.view_layer.objects if o.type in {"MESH", "CURVE", "SURFACE", "META", "CURVES"} and o.visible_get() and not o.hide_render]
+    shown = [o for o in bpy.context.view_layer.objects if wanted(o)]
     solid = []
     for o in shown:
         low, high = box_of(o)
@@ -372,6 +381,49 @@ def outside(link, groups):
     return None, groups
 
 
+HOLDER = [None]  # the object whose material is looked at
+
+
+def of_object(node):
+    """A setting that the material reads from its object, for example which one of several outfits to show."""
+    kind, name = getattr(node, "attribute_type", ""), node.attribute_name
+    o = HOLDER[0]
+    if kind in {"OBJECT", "INSTANCER"}:
+        places = [o, o.data if o else None]
+    elif kind == "VIEW_LAYER":
+        places = [bpy.context.view_layer, bpy.context.scene, bpy.context.scene.world]
+    else:
+        return None
+    for place in places:
+        if not place:
+            continue
+        for path in (name, '["%s"]' % name.replace('"', '\\"')):
+            try:
+                return float(place.path_resolve(path))
+            except (ValueError, TypeError):
+                pass
+    return 0.0  # as Blender does
+
+
+def chosen_input(node, groups):
+    """Of a switch with several inputs: the one that it lets through, or None."""
+    socket = node.inputs[0]
+    for _ in range(20):
+        if not socket.links:
+            break
+        if socket.links[0].from_node.type == "REROUTE":
+            socket = socket.links[0].from_node.inputs[0]
+            continue
+        inner, groups = outside(socket.links[0], groups)
+        if not inner:
+            return None
+        socket = inner
+    value = getattr(socket, "default_value", None)
+    if isinstance(value, str):
+        return next((i for i in node.inputs[1:] if i.name == value), None)
+    return next((i for i in node.inputs[1:] if i.name == str(value)), None)
+
+
 def number(socket, groups, depth=0):
     """What a socket is worth, or None when that is not the same everywhere on the model."""
     if not socket.links:
@@ -384,13 +436,21 @@ def number(socket, groups, depth=0):
         return float(node.outputs[0].default_value)
     if node.type == "REROUTE":
         return number(node.inputs[0], groups, depth + 1)
+    if node.type == "ATTRIBUTE":
+        return of_object(node)
+    if node.type == "CLAMP":
+        return number(node.inputs[0], groups, depth + 1)
+    if node.type == "MIX" and node.data_type == "FLOAT":
+        much, a, b = [number(i, groups, depth + 1) for i in node.inputs if i.enabled][:3]
+        return None if None in (much, a, b) else a + (b - a) * much
     if node.type == "MATH":
         values = [number(i, groups, depth + 1) for i in node.inputs if i.enabled]
         if None in values or not values:
             return None
         a, b = values[0], values[1] if len(values) > 1 else 0
         done = {"ADD": a + b, "SUBTRACT": a - b, "MULTIPLY": a * b, "DIVIDE": a / b if b else 0, "GREATER_THAN": float(a > b),
-                "LESS_THAN": float(a < b), "MINIMUM": min(a, b), "MAXIMUM": max(a, b)}.get(node.operation)
+                "LESS_THAN": float(a < b), "MINIMUM": min(a, b), "MAXIMUM": max(a, b), "ROUND": math.floor(a + 0.5), "FLOOR": math.floor(a), "CEIL": math.ceil(a),
+                "COMPARE": float(abs(a - b) <= max(values[2], 1e-5)) if len(values) > 2 else None}.get(node.operation)
         return None if done is None else min(max(done, 0), 1) if node.use_clamp else done
     inner, around = outside(socket.links[0], groups)
     return number(inner, around, depth + 1) if inner else None
@@ -417,6 +477,9 @@ def color_of(socket, groups, others, depth=0):
 
     def go(s, g=groups):
         return color_of(s, g, others, depth + 1)
+    if node.type in {"MENU_SWITCH", "INDEX_SWITCH"}:
+        through = chosen_input(node, groups)
+        return go(through) if through else next((f for f in (go(i) for i in node.inputs[1:] if i.links) if f[0]), (None, None))
     if node.type == "TEX_IMAGE":
         good = node.image and node.outputs[0] == socket.links[0].from_socket and color_like(node, others)
         return (node if good else None), None
@@ -465,6 +528,9 @@ def color_of_surface(socket, groups, others, depth=0):
     if node.type == "GROUP_INPUT":
         inner, around = outside(socket.links[0], groups)
         return go(inner, around) if inner else (None, None)
+    if node.type in {"MENU_SWITCH", "INDEX_SWITCH"}:
+        through = chosen_input(node, groups)
+        return go(through) if through else (None, None)
     if node.type in {"MIX_SHADER", "ADD_SHADER"}:
         usable = [i for i in node.inputs if i.type == "SHADER"]
         much = number(node.inputs[0], groups) if node.type == "MIX_SHADER" else None
@@ -500,11 +566,87 @@ def hair_color(node):
     return tuple(max(0.01, c) for c in left) + (1,)
 
 
-def simplify(material):
+def solid_part(socket, groups, depth=0):
+    """How solid a surface is, from 0 (nothing to see) to 1. Something that changes over the surface counts as half."""
+    if not socket.links or depth > 60:
+        return 0
+    node = socket.links[0].from_node
+
+    def go(s, g=groups):
+        return solid_part(s, g, depth + 1)
+    if node.type == "REROUTE":
+        return go(node.inputs[0])
+    if node.type in {"GROUP", "GROUP_INPUT"}:
+        inner, around = outside(socket.links[0], groups)
+        return go(inner, around) if inner else 1
+    if node.type in {"MENU_SWITCH", "INDEX_SWITCH"}:
+        through = chosen_input(node, groups)
+        return go(through) if through else 1
+    if node.type == "MIX_SHADER":
+        much = number(node.inputs[0], groups)
+        much = 0.5 if much is None else min(max(much, 0), 1)
+        return go(node.inputs[1]) * (1 - much) + go(node.inputs[2]) * much
+    if node.type == "ADD_SHADER":
+        return min(1, sum(go(i) for i in node.inputs))
+    if node.type in {"BSDF_TRANSPARENT", "BSDF_REFRACTION", "BSDF_GLASS", "HOLDOUT"}:
+        return 0
+    if node.type == "BSDF_PRINCIPLED":
+        alpha = number(node.inputs["Alpha"], groups)
+        glass = node.inputs.get("Transmission Weight") or node.inputs.get("Transmission")
+        glass = number(glass, groups) if glass else 0
+        return min(max(0.5 if alpha is None else alpha, 0), 1) * (1 - min(max(glass or 0, 0), 1))
+    return 1
+
+
+def describe(material, holder):
+    """Everything that a material is made of, for last-export-materials.txt."""
+    lines = ["", "MATERIAL %s of %s, shown as %s" % (material.name, holder.name if holder else None, getattr(material, "surface_render_method", getattr(material, "blend_method", "")))]
+
+    def value(i):
+        if i.links:
+            return "<- %s.%s" % (i.links[0].from_node.name, i.links[0].from_socket.name)
+        v = getattr(i, "default_value", None)
+        return "%.3g" % v if isinstance(v, float) else str([round(x, 3) for x in v]) if hasattr(v, "__len__") and not isinstance(v, str) else str(v)
+
+    def tree(t, name, seen):
+        lines.append(" TREE " + name)
+        groups = []
+        for n in t.nodes:
+            if n.type in {"FRAME", "NORMAL_MAP", "BUMP"}:
+                continue
+            extra = [str(getattr(n, a)) for a in ("operation", "blend_type", "data_type", "attribute_type", "attribute_name", "uv_map", "layer_name") if getattr(n, a, "")]
+            if n.type == "TEX_IMAGE" and n.image:
+                extra += [n.image.name, n.image.colorspace_settings.name, "%dx%d" % tuple(n.image.size)]
+            if n.type == "GROUP" and n.node_tree:
+                extra.append("= " + n.node_tree.name)
+                if n.node_tree.name not in seen:
+                    seen.add(n.node_tree.name)
+                    groups.append(n.node_tree)
+            if n.mute:
+                extra.append("MUTED")
+            lines.append("  %s %s %s | %s" % (n.type, n.name, extra, "; ".join("%s %s" % (i.name, value(i)) for i in n.inputs if i.enabled and (i.links or len(n.inputs) < 40))))
+            if not n.inputs and n.outputs and n.type in {"VALUE", "RGB"}:
+                v = n.outputs[0].default_value
+                lines.append("    = %s" % (list(v) if hasattr(v, "__len__") else v))
+        for g in groups:
+            tree(g, g.name, seen)
+    tree(material.node_tree, "", set())
+    return lines
+
+
+DETAILS = []
+
+
+def simplify(material, holder=None):
     """The exporter only understands a picture that goes straight into a Principled BSDF, so make that of whatever is there."""
     tree = material.node_tree
     if not tree:
         return None
+    HOLDER[0] = holder
+    try:
+        DETAILS.extend(describe(material, holder))
+    except Exception as error:  # only for finding mistakes
+        DETAILS.append("  not all of it could be read: %s" % error)
     surface = [n for n in tree.nodes if n.type in {"BSDF_PRINCIPLED", "BSDF_DIFFUSE", "EMISSION", "BSDF_TOON", "BSDF_GLOSSY", "SUBSURFACE_SCATTERING"} | HAIR_NODES]
     surface.sort(key=lambda n: (n.type != "BSDF_PRINCIPLED", not any(s.is_linked for s in n.inputs)))
     main = surface[0] if surface else None
@@ -532,7 +674,13 @@ def simplify(material):
     if picture and any(n.type == "BSDF_TRANSPARENT" for n in tree.nodes):
         alpha = True
     image = picture.image if picture else None
-    note("material %s: %s, %s, picture %s, color %s of %s, alpha %s" % (material.name, main.type if main else "nothing known", "followed" if followed[0] or followed[1] else "guessed", image.name if image else None, [round(c, 2) for c in color], [p.image.name for p in pictures], alpha))
+    # Without a picture and hardly solid: a shadow, a glow or the shine of an eye. IceWare can't draw that, and as a solid
+    # surface it would hide what is below.
+    solid = solid_part(end.inputs[0], ()) if end else 1
+    effect = not image and solid < 0.55 and not any(w in material.name.lower() for w in HAIR)
+    note("material %s: %s, %s, picture %s, color %s of %s, alpha %s, solid %.2f" % (material.name, main.type if main else "nothing known", "followed" if followed[0] or followed[1] else "guessed", image.name if image else None, [round(c, 2) for c in color], [p.image.name for p in pictures], alpha, solid))
+    if effect:
+        note("  it is an effect that one can see through, so it is left out")
     layer = None
     if picture:
         for link in picture.inputs[0].links:
@@ -553,7 +701,26 @@ def simplify(material):
         tree.links.new(node.outputs["Color"], simple.inputs["Base Color"])
         if alpha:
             tree.links.new(node.outputs["Alpha"], simple.inputs["Alpha"])
-    return image, layer
+    return image, layer, effect
+
+
+def leave_out_effects(objects, used):
+    """Takes away the faces that have such a material. The points stay, as other things can count on them."""
+    def effect(slot):
+        return bool(slot.material and (used.get(slot.material.name) or (None, None, False))[2])
+    kept = [o for o in objects if not o.material_slots or not all(effect(s) for s in o.material_slots)]
+    if not kept:
+        return objects
+    for o in kept:
+        slots = {i for i, s in enumerate(o.material_slots) if effect(s)}
+        if o.type != "MESH" or not slots or not any(p.material_index in slots for p in o.data.polygons):
+            continue
+        shape = bmesh.new()
+        shape.from_mesh(o.data)
+        bmesh.ops.delete(shape, geom=[f for f in shape.faces if f.material_index in slots], context="FACES_ONLY")
+        shape.to_mesh(o.data)
+        shape.free()
+    return kept
 
 
 def one_layer(o, used):
@@ -661,7 +828,8 @@ def export(target, folder):
         for slot in o.material_slots:
             m = slot.material
             if m and m.name not in used:
-                used[m.name] = simplify(m)
+                used[m.name] = simplify(m, o)
+    objects = leave_out_effects(objects, used)
     done = set()
     for o in objects:
         if o.type == "MESH" and o.data.name not in done:
@@ -717,6 +885,8 @@ def in_background():
         try:
             with open(os.path.join(os.path.dirname(target), "last-export.txt"), "w", encoding="utf-8") as f:
                 f.write("Blender %s\n" % bpy.app.version_string + "\n".join(LOG) + "\n")
+            with open(os.path.join(os.path.dirname(target), "last-export-materials.txt"), "w", encoding="utf-8") as f:
+                f.write("\n".join(DETAILS) + "\n")
         except OSError:
             pass
 

@@ -49,6 +49,7 @@ IceWare finds the joints from the shape and ties the surface to them. For that t
 The **Bones** card shows what it found:
 
 - **Drag a dot** to where the joint really is, if something bends in the wrong place. With **Move both sides** the other side follows.
+- **Drag beside the dots** to move all of them at once, for example when a sword in one hand shifts everything to a side.
 - **Turn** and **Upside down** are for a model that faces the wrong way or stands on its head.
 - **Start over** goes back to what IceWare found by itself.
 

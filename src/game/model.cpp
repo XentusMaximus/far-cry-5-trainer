@@ -640,10 +640,82 @@ const char* BoneText(int bone) {
     return bone < kLeft ? kText[bone] : bone < kLeftFingers ? kSides[(bone - kLeft) / kSide][(bone - kLeft) % kSide] : "finger";
 }
 
-bool FindBones(Raw& raw, std::string& told) {
+// The Rigify skeleton of Blender. Its bones that move the surface (DEF-) hang on helpers that Blender keeps in place by
+// rules, which are not in the file. So they are put on each other here, and the helpers (ORG-) on them.
+void FindRigify(Raw& raw) {
     Model& out = raw.out;
-    std::vector<bool> used(out.nodes.size());
-    for (const Skin& s : raw.skins) for (int n : s.nodes) used[size_t(n)] = true;
+    std::map<std::string, int> known;
+    for (size_t i = 0; i < out.nodes.size(); i++) {
+        std::string name = out.nodes[i].name;
+        for (char& c : name) c = c == '.' ? '_' : char(tolower(uint8_t(c)));
+        known.emplace(name, int(i));
+    }
+    auto find = [&](const std::string& name) { const auto at = known.find(name); return at == known.end() ? -1 : at->second; };
+    std::vector<int> back;  // from the hips to the head
+    for (int i = 0; i < 20; i++) {
+        char name[32];
+        snprintf(name, sizeof(name), i ? "def-spine_%03d" : "def-spine", i);
+        if (find(name) < 0) break;
+        back.push_back(find(name));
+    }
+    if (back.size() < 5) return;
+    std::array<int, kBones> given;
+    given.fill(-1);
+    const int last = int(back.size()) - 1;
+    int chest = std::min(3, last - 2);  // the one that the shoulders hang on
+    static const char* const kParts[] = {"shoulder", "upper_arm", "forearm", "hand", "thigh", "shin", "foot", "toe"};
+    for (int side = 0; side < 2; side++) {
+        const std::string end = side ? "_r" : "_l";
+        for (int i = 0; i < 8; i++) {
+            const int n = given[size_t(kLeft + side * kSide + i)] = find(std::string("def-") + kParts[i] + end);
+            if (n < 0 && i != 0 && i != 7) return;
+        }
+        static const char* const kFingers[] = {"thumb", "f_index", "f_middle", "f_ring", "f_pinky"};
+        for (int f = 0; f < 5; f++)
+            for (int i = 0; i < 3; i++) given[size_t(kLeftFingers + side * 15 + f * 3 + i)] = find(std::string("def-") + kFingers[f] + "_0" + char('1' + i) + end);
+    }
+    for (int i = 1, found = 0; i < last - 1; i++) {
+        char name[32];
+        snprintf(name, sizeof(name), "org-spine_%03d", i);
+        const int arm = given[size_t(kLeft + 1)], org = find(name);
+        if ((org >= 0 && HangsOn(out.nodes, arm, org)) || HangsOn(out.nodes, arm, back[size_t(i)])) found = chest = i;
+        else if (found) break;
+    }
+    given[kHips] = back[0];
+    given[kSpine] = back[1];
+    given[kSpine1] = back[size_t(chest + 1) / 2];
+    given[kSpine2] = back[size_t(chest)];
+    given[kNeck] = back[size_t(chest + 1)];
+    given[kHead] = back[size_t(last)];
+    if (given[kSpine1] == given[kSpine]) given[kSpine] = -1;
+    auto hang = [&](int node, int on) {
+        if (node < 0 || on < 0 || node == on || HangsOn(out.nodes, node, on) || HangsOn(out.nodes, on, node)) return;
+        out.nodes[size_t(node)].parent = on;
+    };
+    // The back first, as everything else hangs on it. Something above it can only be a helper.
+    out.nodes[size_t(back[0])].parent = -1;
+    for (size_t i = 1; i < back.size(); i++) hang(back[i], back[i - 1]);
+    for (int b = kLeft; b < kBones; b++) {
+        int on = kParentOf(b);
+        while (on > kHips && given[size_t(on)] < 0) on = kParentOf(on);
+        hang(given[size_t(b)], given[size_t(on)]);
+    }
+    for (const auto& [name, n] : known) if (!name.compare(0, 4, "org-")) hang(n, find("def-" + name.substr(4)));
+    raw.given = given;
+    Sort(raw);
+}
+
+bool FindBones(Raw& raw, std::string& told) {
+    if (raw.given[kHips] < 0) FindRigify(raw);
+    Model& out = raw.out;
+    std::vector<int> used(out.nodes.size(), 2);  // 0: moves the surface, 1: could, as a mesh knows it, 2: neither
+    for (const Skin& s : raw.skins) for (int n : s.nodes) used[size_t(n)] = 1;
+    for (const Mesh& m : raw.meshes)
+        for (uint32_t i = m.first; m.skin >= 0 && i < m.first + m.count; i++)
+            for (int k = 0; k < 4; k++) {
+                const auto& nodes = raw.skins[size_t(m.skin)].nodes;
+                if (out.vertices[i].weights[k] && out.vertices[i].joints[k] < nodes.size()) used[size_t(nodes[out.vertices[i].joints[k]])] = 0;
+            }
     out.bones = raw.given;
     std::vector<int> spine;
     if (out.bones[kHips] < 0) {
@@ -655,13 +727,20 @@ bool FindBones(Raw& raw, std::string& told) {
             const std::vector<std::string> words = Words(out.nodes[i].name);
             return std::any_of(words.begin(), words.end(), [](const std::string& w) { return w == "ctrl" || w == "control" || w == "pull" || w == "con"; });
         };
-        for (int pass = 0; pass < 4; pass++)
+        for (int pass = 0; pass < 6; pass++)
             for (size_t i = 0; i < out.nodes.size(); i++) {
-                if (used[i] != (pass % 2 == 0) || isHandle(i) != (pass > 1)) continue;
+                if (used[i] != pass % 3 || isHandle(i) != (pass > 2)) continue;
                 const Named n = NameMeans(out.nodes[i].name);
                 if (n.bone < 0 || n.bone == kSpine) continue;
                 int& place = (n.exact ? out.bones : loose)[size_t(n.bone)];
                 if (place < 0) place = int(i);
+            }
+        // Some have a bone for bending and one for twisting on another one with the same meaning. That one moves both.
+        for (int& b : out.bones)
+            while (b >= 0 && out.nodes[size_t(b)].parent >= 0) {
+                const Named n = NameMeans(out.nodes[size_t(b)].name), on = NameMeans(out.nodes[size_t(out.nodes[size_t(b)].parent)].name);
+                if (on.bone != n.bone || !on.exact || isHandle(size_t(out.nodes[size_t(b)].parent))) break;
+                b = out.nodes[size_t(b)].parent;
             }
         for (int side = 0; side < 2; side++) {
             const int at = kLeft + side * kSide;
@@ -686,6 +765,15 @@ bool FindBones(Raw& raw, std::string& told) {
         }
         told += ". Upload it to mixamo.com, which gives it new bones, and download it from there as FBX.";
         return false;
+    }
+    // In some files the back hangs beside the hips, both on a helper.
+    if (!HangsOn(out.nodes, out.bones[kHead], out.bones[kHips])) {
+        int low = out.bones[kHead];
+        while (out.nodes[size_t(low)].parent >= 0 && !HangsOn(out.nodes, out.bones[kHips], out.nodes[size_t(low)].parent)) low = out.nodes[size_t(low)].parent;
+        if (out.nodes[size_t(low)].parent >= 0 && !HangsOn(out.nodes, out.bones[kHips], low)) {
+            out.nodes[size_t(low)].parent = out.bones[kHips];
+            Sort(raw);
+        }
     }
     // The back: up to three bones between the hips and the neck, spread evenly.
     for (int b : {int(kSpine), int(kSpine1), int(kSpine2)}) if (raw.given[kHips] >= 0 && out.bones[size_t(b)] >= 0) spine.push_back(out.bones[size_t(b)]);

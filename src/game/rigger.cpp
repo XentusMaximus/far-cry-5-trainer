@@ -272,7 +272,32 @@ struct Finder {
             p[Marks::kKnee] = {leg(knee), knee};
             p[Marks::kAnkle] = {leg(.07f), ankle};
         }
+        Middles(m);
         return m;
+    }
+
+    // Between the hips and the neck.
+    static void Middles(Marks& m) {
+        const Point &l = m.sides[0][Marks::kHip], &r = m.sides[1][Marks::kHip], &neck = m.sides[0][Marks::kNeck];
+        const Point pelvis = {(l.x + r.x) / 2, (l.z + r.z) / 2 + .03f};
+        m.middle[Marks::kPelvis] = pelvis;
+        m.middle[Marks::kChest] = {pelvis.x + (neck.x - pelvis.x) * .66f, pelvis.z + (neck.z - .025f - pelvis.z) * .66f};
+        m.whole = true;
+    }
+
+    // Where the figure is most like its own mirror image. A sword in one hand or a raised arm does not move that.
+    float Middle() const {
+        auto alike = [&](int sum) {  // of the numbers of two columns that mirror each other
+            int count = 0;
+            for (int z = 0; z < c.nz; z++)
+                for (int x = std::max(0, sum - c.nx + 1); x * 2 <= sum && x < c.nx; x++) count += Front(x, z) && Front(sum - x, z);
+            return count;
+        };
+        const int zero = int(std::lround(-2 * c.low.x / kCell)) - 1, far_ = int(.3f / kCell);
+        int best = zero, most = alike(zero);
+        const int least = most + most / 20;
+        for (int s = zero - far_; s <= zero + far_; s++) if (const int n = alike(s); n > most) { most = n; best = s; }
+        return most > least ? c.low.x + float(best + 1) / 2 * kCell : 0;
     }
 };
 
@@ -296,21 +321,24 @@ struct Builder {
         const Marks& m = rig.marks;
         auto mark = [&](int side, int i) { const Point& p = m.sides[side][i]; return Vector{p.x, f.Depth(p.x, p.z), p.z}; };
         const Vector neck = mark(0, Marks::kNeck);
-        const float hipHigh = (m.sides[0][Marks::kHip].z + m.sides[1][Marks::kHip].z) / 2 + .03f;
-        const Vector hips = {0, f.Depth(0, hipHigh), hipHigh};
-        const Vector base = {0, neck.y, neck.z - .025f};
-        auto back = [&](float part) { const float z = hips.z + (base.z - hips.z) * part; return Vector{0, f.Depth(0, z) * .6f + (hips.y + (base.y - hips.y) * part) * .4f, z}; };
+        const Point pelvis = m.middle[Marks::kPelvis], chest = m.middle[Marks::kChest];
+        const Vector hips = {pelvis.x, f.Depth(pelvis.x, pelvis.z), pelvis.z};
+        const Vector base = {neck.x, neck.y, neck.z - .025f};
+        auto back = [&](float part) {  // the chest is at .66
+            const float x = pelvis.x + (chest.x - pelvis.x) * part / .66f, z = pelvis.z + (chest.z - pelvis.z) * part / .66f;
+            return Vector{x, f.Depth(x, z) * .6f + (hips.y + (base.y - hips.y) * part) * .4f, z};
+        };
         Add(model::kHips, hips);
         Add(model::kSpine, back(.2f));
         Add(model::kSpine1, back(.42f));
         Add(model::kSpine2, back(.66f));
         Add(model::kNeck, base);
-        Add(model::kHead, {0, neck.y, neck.z + .02f});
+        Add(model::kHead, {neck.x, neck.y, neck.z + .02f});
         for (int side = 0; side < 2; side++) {
             const int at = kLeft + side * kSide;
             const float sign = side ? 1.0f : -1.0f;
             const Vector shoulder = mark(side, Marks::kShoulder), elbow = mark(side, Marks::kElbow), wrist = mark(side, Marks::kWrist);
-            Add(at, {sign * .025f, shoulder.y, shoulder.z + .015f});
+            Add(at, {neck.x + sign * .025f, shoulder.y, shoulder.z + .015f});
             Add(at + 1, shoulder);
             Add(at + 2, elbow);
             Add(at + 3, wrist);
@@ -366,7 +394,7 @@ struct Builder {
         int next = -1;
         for (size_t i = 0; i < rig.bones.size(); i++)
             if (rig.parents[i] == b && (bone != model::kSpine2 || rig.bones[i] == model::kNeck) && (bone != model::kHips || rig.bones[i] == model::kSpine) && next < 0) next = int(i);
-        if (bone == model::kHead) return {0, from.y, std::max(from.z + .02f, .97f)};
+        if (bone == model::kHead) return {from.x, from.y, std::max(from.z + .02f, .97f)};
         if (bone == model::kLeftToe || bone == model::kRightToe) return from + Vector{0, .03f, 0};
         if (bone == model::kLeftHand || bone == model::kRightHand) {
             const int middle = node[(bone == model::kLeftHand ? int(kLeftFingers) : int(kRightFingers)) + 6];
@@ -583,7 +611,13 @@ bool Make(Shape& shape, const Marks& marks, Rig& out) {
     Cubes cubes;
     if (!cubes.Make(shape)) return false;
     const Finder finder(cubes);
+    const float shift = marks.own ? marks.shift : finder.Middle();
+    for (Vector& p : shape.points) p.x -= shift;
+    cubes.low.x -= shift;
+    out.moved.at.x -= shift;
     out.marks = marks.own ? marks : finder.Find();
+    if (!out.marks.whole) Finder::Middles(out.marks);
+    out.marks.shift = shift;
     out.marks.tip = marks.tip;
     out.marks.turn = marks.turn;
     out.outline.cell = kCell;
@@ -605,16 +639,19 @@ bool ReadMarks(const std::wstring& path, Marks& out) {
     if (!f) return false;
     Marks m;
     char line[200];
-    int found = 0;
+    int found = 0, middles = 0;
     while (fgets(line, sizeof(line), f)) {
         int side, i, on;
         Point p;
         if (sscanf(line, "mark %d %d %f %f", &side, &i, &p.x, &p.z) == 4 && side >= 0 && side < 2 && i >= 0 && i < Marks::kCount && std::fabs(p.x) < 2 && p.z > -.5f && p.z < 1.5f) { m.sides[side][i] = p; found++; }
+        if (sscanf(line, "middle %d %f %f", &i, &p.x, &p.z) == 3 && i >= 0 && i < Marks::kMiddles && std::fabs(p.x) < 2 && p.z > -.5f && p.z < 1.5f) { m.middle[i] = p; middles++; }
+        if (sscanf(line, "shift %f", &p.x) == 1 && std::fabs(p.x) < 2) m.shift = p.x;
         if (sscanf(line, "flip %d", &on) == 1) m.tip = on & 3;
         if (sscanf(line, "face %d", &on) == 1) m.turn = on & 3;
     }
     fclose(f);
     m.own = found == 2 * Marks::kCount;
+    m.whole = middles == Marks::kMiddles;
     out = m;
     return true;
 }
@@ -625,6 +662,8 @@ bool WriteMarks(const std::wstring& path, const Marks& m) {
     fprintf(f, "flip %d\nface %d\n", m.tip, m.turn);
     for (int side = 0; m.own && side < 2; side++)
         for (int i = 0; i < Marks::kCount; i++) fprintf(f, "mark %d %d %.4f %.4f\n", side, i, m.sides[side][i].x, m.sides[side][i].z);
+    for (int i = 0; m.own && m.whole && i < Marks::kMiddles; i++) fprintf(f, "middle %d %.4f %.4f\n", i, m.middle[i].x, m.middle[i].z);
+    if (m.own) fprintf(f, "shift %.5f\n", m.shift);
     fclose(f);
     return true;
 }

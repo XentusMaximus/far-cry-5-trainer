@@ -15,8 +15,12 @@ struct Point { float x, z; };
 // Where the joints are, seen from the front. The figure is 1 high, its feet are at 0 and its middle is at x = 0.
 struct Marks {
     enum { kNeck, kShoulder, kElbow, kWrist, kHip, kKnee, kAnkle, kCount };
+    enum { kPelvis, kChest, kMiddles };
     Point sides[2][kCount];     // left (below 0) and right. The neck counts once
+    Point middle[kMiddles];
+    float shift = 0;            // how far the figure was moved to the side, so that its own middle is at x = 0
     int tip = 0, turn = 0;      // how often it was tipped over, and turned to the side by a quarter
+    bool whole = false;         // the ones in the middle are known. Older files don't have them
     bool own = false;           // moved by the person, so they are not looked for
 };
 
