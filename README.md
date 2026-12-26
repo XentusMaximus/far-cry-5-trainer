@@ -21,7 +21,8 @@ An internal trainer for the single-player campaign of Far Cry 5. It runs inside 
 | **Crosshair** | Your own crosshair: a few shapes or one that you draw yourself, with color, outline and rotation |
 | **Hits** | A mark that you draw yourself and a sound of your choice when you hurt somebody |
 | **View** | Field of view, weapon position, third person, no depth of field, hiding the game's HUD and a watermark |
-| **Aim** | Aimbot (snap or silent) with autoshoot, and magic bullets, with a choice of targets |
+| **Aim** | Aimbot (snap or silent) for guns, bows, launchers and throws, with autoshoot, and magic bullets, with a choice of targets |
+| **Projectiles** | Speed, drop and range of bullets, arrows, rockets and throws, homing, guided and other flight paths, bouncing bullets, slower enemy shots |
 | **Player** | God mode, infinite ammo, throwables, stamina and oxygen, no spread, recoil, overheat or camera bob, rapid fire, shooting while sprinting, hitscan bullets, super speed, higher jumps, no ragdoll, auto bunnyhop, one hit kill, stealth, jammed enemy weapons |
 | **Items** | Infinite money, perk points, components and homeopathics, free crafting, unlocked shop, slow motion, more time for countdowns, a fishing line that holds |
 | **Fun** | Spinbot for your own character in third person |
@@ -34,6 +35,9 @@ An internal trainer for the single-player campaign of Far Cry 5. It runs inside 
 <p>
   <img src="docs/model.png" width="49%" alt="The Model page with the joints of a model">
   <img src="docs/view.png" width="49%" alt="The View page">
+</p>
+<p>
+  <img src="docs/projectiles.png" width="49%" alt="The Projectiles page">
 </p>
 
 The [user guide](docs/guide.md) explains every page, and the [player model guide](docs/player-model.md) shows how to use your own character.

@@ -20,6 +20,8 @@
 #include "../src/cheats/grip.cpp"
 #include "../src/cheats/moves.cpp"
 #include "../src/cheats/projectiles.cpp"
+#include "../src/cheats/flight.cpp"
+#include "../src/cheats/melee.cpp"
 #include "../src/cheats/spin.cpp"
 #include "../src/cheats/throws.cpp"
 #include "../src/cheats/tracers.cpp"
@@ -1180,10 +1182,10 @@ static void TestTracers(uint8_t* base, Fake& player, Fake& enemy) {
     BulletUpdate<0>(strategy, 0, 2, 0);
     BulletUpdate<0>(strategy, 0, 2, 0);
     Shots(shots);
-    auto last = [&](size_t i) { Vector v; memcpy(&v, shots[i].points[shots[i].count - 1], sizeof(v)); return v; };
-    auto own = [&](size_t i) { const Shot& w = g_flights[i].shot; Vector v; memcpy(&v, w.points[w.count - 1], sizeof(v)); return v; };  // without the muzzle
+    auto last = [&](size_t i) { Vector v; memcpy(&v, shots[i].points[shots[i].count - 1].data(), sizeof(v)); return v; };
+    auto own = [&](size_t i) { const Shot& w = g_flights[i].shot; Vector v; memcpy(&v, w.points[w.count - 1].data(), sizeof(v)); return v; };  // without the muzzle
     CHECK(shots.size() == 2 && shots[0].mine && shots[0].ended == 0 && own(0).y == 41 && own(1).x == 15 && Length(last(0), own(0)) < Length(muzzle, {13, 21, 31}));
-    CHECK(!memcmp(shots[0].points[0], &muzzle, sizeof(muzzle)));
+    CHECK(!memcmp(shots[0].points[0].data(), &muzzle, sizeof(muzzle)));
     CHECK(shots[0].count == 2 && shots[1].count == 2);  // no bend, although the muzzle is beside the bullet's way
     // It hits two things on its next step and is gone: it ends at the nearer one.
     uint8_t* found = New(0x100);
@@ -1264,7 +1266,7 @@ static void TestTracers(uint8_t* base, Fake& player, Fake& enemy) {
         float best = 1e9f;
         for (int i = 0; i + 1 < s.count; i++) {
             Vector a, b;
-            memcpy(&a, s.points[i], 12); memcpy(&b, s.points[i + 1], 12);
+            memcpy(&a, s.points[i].data(), 12); memcpy(&b, s.points[i + 1].data(), 12);
             Vector d = {b.x - a.x, b.y - a.y, b.z - a.z};
             float t = ((p.x - a.x) * d.x + (p.y - a.y) * d.y + (p.z - a.z) * d.z) / (d.x * d.x + d.y * d.y + d.z * d.z);
             t = std::min(std::max(t, 0.0f), 1.0f);
@@ -1283,7 +1285,7 @@ static void TestTracers(uint8_t* base, Fake& player, Fake& enemy) {
         way.push_back({0, 300 * t, 100 + 5 * t - 4.9f * t * t});
         AddPoint(drop, way.back());
         Shot now = FromMuzzle(drop);
-        for (int k = 0; k + 1 < shown.count; k++) { Vector v; memcpy(&v, shown.points[k], 12); shift = std::max(shift, beside(now, v)); }
+        for (int k = 0; k + 1 < shown.count; k++) { Vector v; memcpy(&v, shown.points[k].data(), 12); shift = std::max(shift, beside(now, v)); }
         if (i && beside(now, {0.5f, 0, 99.3f}) > 0.001f) shift = 99;
         shown = now;
         most = std::max(most, now.count);
@@ -1291,6 +1293,16 @@ static void TestTracers(uint8_t* base, Fake& player, Fake& enemy) {
     for (const Vector& v : way) off = std::max(off, beside(drop.shot, v));
     printf("curve of %d points, at most %.3f m beside the bullet, drawn parts moved by %.3f m\n", most, off, shift);
     CHECK(most > 15 && most < Shot::kMost && off < 0.15f && shift < 0.15f);
+    // A corkscrew for 20 seconds: nothing is left out, however long it gets.
+    {
+        Flight spiral = {};
+        std::vector<Vector> turns;
+        for (int i = 0; i < 2000; i++) { turns.push_back({2 * std::sin(i * 0.4f), i * 0.5f, 100 + 2 * std::cos(i * 0.4f)}); AddPoint(spiral, turns.back()); }
+        float worst = 0;
+        for (int i = 0; i < 2000; i += 50) worst = std::max(worst, beside(spiral.shot, turns[i]));
+        printf("a corkscrew of %d points, %.3f m beside\n", spiral.shot.count, worst);
+        CHECK(spiral.shot.count > 1900 && int(spiral.shot.points.size()) == spiral.shot.count && worst < 0.02f && FromMuzzle(spiral).count == spiral.shot.count);
+    }
     // A straight shot with a hit is one straight line from the muzzle to the hit.
     Flight straight = {};
     straight.aside = {1, 0, -0.5f};
@@ -1908,6 +1920,142 @@ static void TestAim(uint8_t* base, Fake& player, Fake& enemy) {
         CHECK(HitscanWorks() && AimWorks());
     }
 
+    // Bullets on another way, with both phases of the game's update rebuilt and a wall at y = 60.
+    {
+        static uint8_t *hits, *wall; static bool s_wall, s_noRay; static float s_cost; static int s_struck;
+        hits = New(0x40); wall = New(0x200); s_wall = s_noRay = false;
+        Put(hits, 0, wall);
+        UpdateFn plain = g_bullets[0];
+        auto realResult = g_rayResult;
+        auto realBody = g_bodyOf;
+        g_rayResult = [](uint8_t*, int id) -> uint8_t* { return id == 3 ? hits : nullptr; };
+        g_bodyOf = [](uint8_t*, int) -> uint8_t* { return nullptr; };
+        g_bullets[0] = [](uint8_t* strategy, float seconds, uint64_t phase, uint64_t) {
+            if (!(At<uint32_t>(strategy, kFlying + 0xC) & 0x7fffffff)) return;
+            uint8_t* values = At<uint8_t*>(strategy, kStrategyValues);
+            bool slow = At<uint8_t>(values, kFliesSlowly) != 0;
+            if (phase == 1) {
+                Put(list, 0, s_noRay ? -1 : 3);
+                if (s_noRay) return;
+                float t = std::min(At<float>(list, kBulletLife) - At<float>(list, kBulletAge), seconds);
+                if (slow && At<float>(list, kBulletFlown) >= At<float>(values, kFallsFrom)) {
+                    Vector v = At<Vector>(list, kBulletVelocity);
+                    Put(list, kBulletStep, v * t);
+                    v.z += At<float>(values, kGravity) * t;
+                    Put(list, kBulletVelocity, v);
+                }
+                Put(list, kBulletAge, At<float>(list, kBulletAge) + t);
+                Vector at = At<Vector>(list, 0x10), step = At<Vector>(list, kBulletStep);
+                Put(hits, 0xC, 0u);
+                if (s_wall && at.y < 60 && at.y + step.y >= 60) {
+                    Put(hits, 0xC, 2u);  // the nearer one is the second
+                    Put(wall, 0, at + step * 1.5f); Put(wall, kHitNormal, Vector{1, 0, 0}); Put(wall, kHitBody, -1);
+                    Put(wall, kHitSize, at + step * ((60 - at.y) / step.y)); Put(wall, kHitSize + kHitNormal, Vector{0, -1, 0}); Put(wall, kHitSize + kHitBody, -1);
+                }
+                return;
+            }
+            if (At<int>(list, 0) == -1) return;
+            float energy = At<float>(list, kBulletEnergy);
+            uint32_t count = At<uint32_t>(hits, 0xC);
+            for (uint32_t i = 0; i < count && energy > 0; i++) { energy -= s_cost * At<float>(strategy, kEnergyCost); s_struck++; }
+            Put(list, kBulletEnergy, energy);
+            if (At<float>(list, kBulletLife) > At<float>(list, kBulletAge) && energy > 0) {
+                Vector step = At<Vector>(list, kBulletStep);
+                Put(list, 0x10, At<Vector>(list, 0x10) + step);
+                Put(list, kBulletFlown, At<float>(list, kBulletFlown) + Length(step, {}));
+            } else Put(strategy, kFlying + 0xC, 0u);
+        };
+        uint32_t mark = 1000;
+        std::vector<Vector> way;
+        auto fly = [&](const Ballistics& b, float time, bool slow = true, float life = 0.8f) {
+            SetBallistics(b);
+            s_struck = 0;
+            Put(values, kFliesSlowly, uint8_t(slow)); Put(strategy, kEnergyCost, 1.0f);
+            Put(strategy, kFlying + 0xC, 1u); Put(list, 0, -1); Put(list, 0x10, eye); Put(list, 0x28, Vector{0, 1, 0});
+            Put(list, 0x1C, slow ? Vector{0, 5, 0} : Vector{0, 240, 0}); Put(list, kBulletVelocity, slow ? Vector{0, 500, 0} : Vector{});
+            Put(list, 0x40, 0); Put(list, 0x48, mark++); Put(list, kBulletAge, 0.0f); Put(list, kBulletLife, slow ? life : 0.0f); Put(list, kBulletFlown, 0.0f); Put(list, kBulletEnergy, 100.0f);
+            way = {eye};
+            for (float t = 0; t < time - 0.005f && At<uint32_t>(strategy, kFlying + 0xC); t += 0.01f) {
+                BulletUpdate<0>(strategy, 0.01f, 1, 0);
+                BulletUpdate<0>(strategy, 0.01f, 2, 0);
+                way.push_back(got(0, 0x10));
+            }
+            return way.back();
+        };
+        auto lives = [&] { return At<uint32_t>(strategy, kFlying + 0xC) == 1; };
+        auto close = [&](Vector a, Vector b, float most) { if (Length(a, b) <= most) return true; printf("%.2f %.2f %.2f instead of %.2f %.2f %.2f\n", a.x, a.y, a.z, b.x, b.y, b.z); return false; };
+        const Ballistics none;
+        Ballistics b; b.bullets = true;
+        CHECK(close(fly(none, 0.5f), {10, 270, 31 - 0.5f * 9.8f * 0.25f}, 0.1f));  // as the game does it
+        CHECK(close(fly(b, 0.5f), {10, 270, 31 - 0.5f * 9.8f * 0.25f}, 0.1f));     // nothing chosen
+        b.speed = 0.1f; CHECK(close(fly(b, 0.5f), {10, 45, 31 - 1.225f}, 0.02f) && lives());
+        fly(b, 7.9f); CHECK(lives()); fly(b, 8.2f); CHECK(!lives());               // the same range
+        b.range = 0.5f; fly(b, 4.2f); CHECK(!lives()); b.range = 1;
+        s_noRay = true; fly(b, 0.2f); CHECK(At<float>(list, kBulletAge) == 0 && std::fabs(Length(got(0, kBulletVelocity), {}) - 50) < 0.01f); s_noRay = false;
+        BulletUpdate<0>(strategy, 0.01f, 1, 0); BulletUpdate<0>(strategy, 0.01f, 2, 0); CHECK(std::fabs(got(0, 0x10).y - 20.5f) < 0.001f);
+        b.gravity = -2; CHECK(close(fly(b, 0.5f), {10, 45, 31 + 2.45f}, 0.02f));
+        b.gravity = 1; b.falls = kFallsLater; b.straight = 15; CHECK(close(fly(b, 0.5f), {10, 45, 31 - 0.5f * 9.8f * 0.04f}, 0.06f));
+        Put(weapon, kWeaponFallsFrom, 1.0f); Put(values, kFallsFrom, 1000.0f); CHECK(close(fly(none, 0.1f), {10, 70, 31}, 0.01f));
+        b.falls = kFallsAtOnce; CHECK(close(fly(b, 0.5f), {10, 45, 31 - 1.225f}, 0.02f)); b.falls = kFallsAsUsual; CHECK(close(fly(b, 0.5f), {10, 45, 31}, 0.01f));
+        Put(values, kFallsFrom, 0.0f);
+        // A gun whose bullets arrive at once: 240 m at 300 m/s take 0.8 s.
+        b.speed = 1; b.gravity = 0; CHECK(close(fly(b, 0.5f, false), {10, 170, 31}, 0.05f) && lives()); fly(b, 0.9f, false); CHECK(!lives());
+        CHECK(!Ballistics().On() && close(fly(none, 0.01f, false), eye, 0.01f) && !lives());
+        // Patterns stay around the middle and are as wide as chosen.
+        b.speed = 0.2f; b.size = 2; b.length = 10;
+        for (int path : {int(kSpiralWay), int(kWaveWay), int(kZigzagWay), int(kDrunkWay)}) {
+            b.path = path; fly(b, 1);
+            float right = 0, up = 0, middle = 0;
+            for (Vector v : way) { right = std::max(right, std::fabs(v.x - 10)); up = std::max(up, std::fabs(v.z - 31)); middle += (v.x - 10) / way.size(); }
+            printf("path %d: %.2f m to the side, %.2f m up, middle %.2f, %.1f m far\n", path, right, up, middle, way.back().y - 20);
+            CHECK(right > 1 && right < 2.3f && std::fabs(middle) < 0.5f && std::fabs(way.back().y - 120) < 0.1f && (path == kSpiralWay || path == kDrunkWay ? up > 0.8f && up < 2.3f : up < 0.01f));
+        }
+        // Homing, guided, boomerang.
+        auto nearest = [&](Vector to) { float best = 1e9f; for (Vector v : way) best = std::min(best, Length(v, to)); return best; };
+        g_people.clear(); person(12, {14, 60, 33}, kHostile); person(11, {9, 60, 31}, kFriendly);
+        look({0, 0, 0}); frame();
+        b.path = kHomingWay; b.speed = 0.1f; b.radius = 10; fly(b, 1); CHECK(nearest({14, 60, 33.08f}) < 0.5f);
+        look({0, 0, 0.4f}); frame(); Vector to = At<Vector>(g_render, kForward);
+        b.path = kGuidedWay; fly(b, 1); CHECK(Length(Unit(way.back() - eye), to) < 0.05f);
+        // Straight to the point under the crosshair, however near it is, and also from another place than the eye.
+        auto realRay = g_castRay;
+        static Vector s_spot; static uint32_t s_mask;
+        auto realFilter = g_makeFilter;
+        g_makeFilter = [](void*, uint32_t mask, int) -> void* { s_mask = mask; return nullptr; };
+        g_castRay = [](uint8_t*, const Vector* from, const Vector* along, Hits* h, void*, uint8_t*, int) {
+            if (s_mask != kBulletRays) return;
+            h->first = New(0x60); Put(h->first, 0, s_spot = *from + *along * (15.0f / Length(*along, {}))); h->space = h->count = 1;
+        };
+        g_people.clear(); look({0.2f, 0, 0.5f}); frame(); b.radius = 60; fly(b, 0.6f);
+        CHECK(nearest(s_spot) < 0.3f); printf("guided: %.2f m from the point\n", nearest(s_spot));
+        // Somebody beside the line, and with magic bullet on. The wall is behind.
+        g_castRay = realRay; g_makeFilter = realFilter;
+        look({0, 0, 0}); person(12, {10.3f, 50, 31}, kNeutral); Aim magic; magic.magic = true; magic.animals = true; SetAim(magic); frame(); fly(b, 1);
+        printf("guided: %.2f m from somebody\n", nearest({10.3f, 50, 31.08f})); CHECK(nearest({10.3f, 50, 31.08f}) < 0.3f && Length(way[1], eye) < 1);
+        SetAim({}); g_people.clear(); frame();
+        b.radius = 10; b.path = kBoomerangWay; b.back = 20; b.speed = 0.1f; fly(b, 2.5f); printf("the boomerang flew for %d updates\n", int(way.size()));
+        CHECK(!lives() && Length(way[way.size() - 2], At<Vector>(g_render, kEye)) < 2.5f && nearest({10, 40, 31}) < 0.5f);
+        // Bounces: from a wall that would have stopped it. What only slows it costs it as much as usual.
+        b = {}; b.bullets = true; b.bounces = 1; b.gravity = 0; b.speed = 0.5f; s_wall = true; s_cost = kMostCost;
+        CHECK(close(fly(b, 0.3f), {10, 60 - 35, 31}, 2.6f) && lives() && s_struck == 1 && std::fabs(At<float>(list, kBulletEnergy) - 100) < 0.01f && At<float>(strategy, kEnergyCost) == 1);
+        b.bounces = 0; fly(b, 0.3f); CHECK(!lives());
+        b.bounces = 1; s_cost = 30; fly(b, 0.3f); CHECK(lives() && way.back().y > 90 && std::fabs(At<float>(list, kBulletEnergy) - 70) < 0.1f);
+        s_cost = kMostCost; b.bounces = 0; b.through = true; CHECK(fly(b, 0.3f).y > 90 && lives() && s_struck == 2 && At<float>(strategy, kEnergyCost) == 1);
+        // Somebody else's are only slower, and the switch for bullets that arrive at once comes first.
+        s_wall = false; b.others = 0.5f; b.speed = 3; Put(weapon, kWeaponOwner, enemy.handle); CHECK(std::fabs(fly(b, 0.2f).y - 70) < 0.05f);
+        Put(weapon, kWeaponOwner, player.handle); SetHitscan(true); fly(b, 0.02f); CHECK(Length(got(0, kBulletVelocity), {}) > 499 && !lives()); SetHitscan(false);
+        // The aimbot knows the new way.
+        Aim a; a.mode = kSilentAim; a.degrees = 60; a.visible = false; SetAim(a); look({0, 0, 0}); g_people.clear(); g_target = {}; person(12, {4, 60, 36}, kHostile); frame();
+        b = {}; b.bullets = true; b.speed = 0.1f; b.gravity = 2; fly(b, 1); CHECK(nearest(head) < 0.4f);
+        fly(b, 2, false); CHECK(nearest(head) < 0.4f);
+        SetAim({}); SetBallistics({}); g_people.clear();
+        CHECK(g_bendWorks && BallisticsWork());
+        // Something that is not a list only ends this.
+        b.bounces = 2; s_wall = true; Put(hits, 0, uint64_t(0x1234)); fly(b, 1); CHECK(!g_tracersWork && !BallisticsWork() && At<float>(strategy, kEnergyCost) == 1 && g_state == LONG(State::kRunning)); g_bendWorks = 1; g_tracersWork = 1; g_aimWorks = 1;
+        SetBallistics({}); Put(values, kFliesSlowly, uint8_t(0)); Put(strategy, kEnergyCost, 0.0f);
+        g_bullets[0] = plain; g_rayResult = realResult; g_bodyOf = realBody;
+    }
+
     // Arrows and rockets. The game's own code for angles, and a made-up body.
     {
         CHECK(g_steerReady && g_flyerHooked[0] && g_flyerHooked[1] && g_flyerHooked[2] && g_flyerHooked[3]);
@@ -2004,6 +2152,54 @@ static void TestAim(uint8_t* base, Fake& player, Fake& enemy) {
         shoot(kArrow, 45, -9.8f); update(kArrow);
         CHECK(std::fabs(Length(At<Vector>(entity, 0x60), head) - 1) < 0.01f && Dot(Unit(g_flies), Unit(head - eye)) > 0.999f);
         SetAim({}); shoot(kArrow, 45, -9.8f); update(kArrow); CHECK(g_flies.y == 45);
+        // Changed ways. The body moves by its velocity and its own gravity between the updates.
+        {
+            auto fly = [&](const Ballistics& b, FlyerKind kind, float time) {
+                SetBallistics(b);
+                int age = kind == kArrow ? kArrowAge : kind == kRocket ? kRocketAge : kSimpleAge;
+                static int s_age; s_age = age;
+                for (UpdateFn& f : g_flyers) f = [](uint8_t* self, float seconds, uint64_t, uint64_t) { Put(self, s_age, At<float>(self, s_age) + seconds); };
+                for (float t = 0; t < time - 0.005f; t += 0.01f) {
+                    update(kind);
+                    Put(entity, 0x60, At<Vector>(entity, 0x60) + g_flies * 0.01f);
+                    g_flies.z += At<float>(body, kBodyGravity) * 0.01f;
+                }
+                return At<Vector>(entity, 0x60);
+            };
+            Ballistics b; b.arrows = true; b.speed = 2;
+            shoot(kArrow, 45, -9.8f); CHECK(Length(fly(b, kArrow, 0.5f), eye + Vector{0, 45, -1.225f}) < 0.1f && At<float>(body, kBodyGravity) == 0);
+            g_flies = {0, -5, 0}; update(kArrow); CHECK(std::fabs(At<float>(body, kBodyGravity) + 9.8f) < 0.01f && g_flies.y == -5); update(kArrow); CHECK(g_flies.y == -5);  // it has hit something
+            shoot(kRocket, 40, 0); CHECK(Length(fly(b, kRocket, 0.5f), eye + Vector{0, 40, 0}) < 0.1f);
+            b.speed = 1; b.gravity = 2; shoot(kRocket, 40, 0); Vector low = fly(b, kRocket, 0.5f); CHECK(low.z < eye.z - 1 && low.z > eye.z - 1.4f);
+            b.gravity = 0; b.path = kSpiralWay; b.length = 10; shoot(kSimple, 45, -9.8f); Vector end = fly(b, kSimple, 0.5f); CHECK(std::fabs(end.y - eye.y - 22.5f) < 0.1f && Length(end, {eye.x, end.y, eye.z}) < 1.2f);
+            b.path = kStraightWay; b.speed = 0.5f; b.arrows = false; b.others = 0.5f;
+            shoot(kArrow, 45, 0); Put(flyer, kArrowOwner, uint64_t(2)); CHECK(Length(fly(b, kArrow, 0.5f), eye + Vector{0, 11.25f, 0}) < 0.1f);
+            shoot(kArrow, 45, 0); CHECK(Length(fly(b, kArrow, 0.5f), eye + Vector{0, 22.5f, 0}) < 0.1f);  // the player's own as usual
+            // The aimbot with a changed arrow and rocket.
+            a.mode = kSilentAim; a.magic = false; SetAim(a); b.arrows = true; b.speed = 0.7f; b.gravity = 1.5f;
+            g_people.clear(); g_target = {}; person(12, {4, 60, 36}, kHostile); look({0, 0, 0}); frame();
+            for (FlyerKind kind : {kArrow, kRocket}) {
+                shoot(kind, 60, kind == kArrow ? -9.8f : 0); Vector at = eye; float best = 1e9f;
+                for (int i = 0; i < 150; i++) { person(12, {4, 60, 36}, kHostile); at = fly(b, kind, 0.01f); best = std::min(best, Length(at, head)); }
+                printf("a changed projectile of kind %d passes %.2f m beside\n", int(kind), best); CHECK(best < 0.7f);
+            }
+            // Guided to somebody who walks past, with the aimbot on, at a high speed that the game does not allow in full.
+            b = {}; b.arrows = true; b.path = kGuidedWay; b.speed = 5; b.radius = 60;
+            shoot(kArrow, 70, -10); Vector at = eye; float best = 1e9f;
+            for (int i = 0; i < 60; i++) {
+                Vector there = {8 + 0.03f * i, 60, 33};
+                person(12, there, kNeutral, 3); Vector to = Unit(there - eye); look({std::asin(to.z), 0, std::atan2(-to.x, to.y)}); frame();
+                Vector last = at;
+                at = fly(b, kArrow, 0.01f);
+                float speed = Length(g_flies, {}); if (speed > 200) g_flies = g_flies * (200 / speed);
+                Vector step = at - last; float part = std::min(std::max(Dot(there - last, step) / std::max(Dot(step, step), 1e-6f), 0.0f), 1.0f);
+                best = std::min(best, Length(last + step * part, there));
+            }
+            printf("guided: an arrow passes %.2f m beside somebody who walks\n", best); CHECK(best < 0.3f);
+            SetAim({}); SetBallistics({}); g_courses.clear();
+            for (UpdateFn& f : g_flyers) f = [](uint8_t*, float, uint64_t, uint64_t) {};
+            CHECK(g_bendWorks);
+        }
         CHECK(g_steerWorks);
         a.mode = kSilentAim; a.magic = false; SetAim(a);
         g_rigidOf = [](uint8_t*) { return reinterpret_cast<uint8_t*>(0x1234); };
@@ -2643,7 +2839,7 @@ static uint8_t *g_throwStrategy, *g_throwGadget;
 static bool g_wallAhead, g_leaves;
 static uint32_t g_mask;
 static uint8_t g_body[16];
-static void TestThrows(uint8_t* base, Fake& player) {
+static void TestThrows(uint8_t* base, Fake& player, Fake& enemy) {
     InstallThrows();
     CHECK(g_throwsReady && ThrowsWork());
     for (int i = 0; i < 2; i++) CHECK(At<void*>(base + kFlyers[i].table, kFlyerIndex * 8) == reinterpret_cast<void*>(kFlyerDetours[i]));
@@ -2796,6 +2992,189 @@ static void TestThrows(uint8_t* base, Fake& player) {
     Put(handle, 0x10, static_cast<uint8_t*>(nullptr));
     FollowThrows(player.pawn);
     CHECK(g_thrown.size() == 1 && g_thrown[0].state == Thrown::kOver);
+    // Throws on another way, and to the target.
+    {
+        InstallFlight();
+        CHECK(g_throwsBend);
+        static uint8_t* moves; static Vector speed;
+        moves = New(64);
+        static void* methods[80];
+        methods[kGetVelocityIndex] = reinterpret_cast<void*>(+[](uint8_t*, Vector* out) { *out = speed; return out; });
+        methods[kSetVelocityIndex] = reinterpret_cast<void*>(+[](uint8_t*, const Vector* v) { speed = *v; });
+        Put(moves, 0, &methods[0]);
+        g_thingOf = [](uint8_t**) { return moves; };
+        g_place = [](uint8_t* e, const Vector* v, int) { Put(e, 0x60, *v); };
+        const Vector hand = {10, 20, 31}, target = {13, 45, 32};
+        uint64_t id = 200;
+        std::vector<Vector> way;
+        auto person = [&] {
+            Person p = {};
+            p.id = 12; p.relation = kHostile; p.health = p.maxHealth = 100;
+            for (int j : {int(kHead), int(kNeck), int(kSpine2)}) { p.joints[j][0] = target.x; p.joints[j][1] = target.y; p.joints[j][2] = target.z; p.joints[j][3] = 1; }
+            AcquireSRWLockExclusive(&g_lock);
+            g_people[12] = {}; g_people[12].person = p; g_people[12].time = GetTickCount64(); g_target = {}; g_target.id = 12; g_target.time = GetTickCount64();
+            ReleaseSRWLockExclusive(&g_lock);
+        };
+        auto toss = [&](Vector v, float time, bool held = true) {
+            Put(handle, 0, id++); Put(handle, 0x10, entity); Put(entity, 0x60, hand);
+            Put(entity, kObjectFlags, kHasParent); Put(g_throwStrategy, kThrowHeld, held ? handle : base + kNoHandle);
+            BendThrows(player.pawn);
+            Put(entity, kObjectFlags, uint8_t(0)); Put(g_throwStrategy, kThrowAiming, uint8_t(0));
+            speed = v; way = {hand};
+            for (float t = 0; t < time - 0.005f; t += 0.01f) {
+                BendThrows(player.pawn);
+                Vector at = At<Vector>(entity, 0x60) + speed * 0.01f; at.z -= 0.5f * kThrowGravity * 0.0001f;
+                speed.z -= kThrowGravity * 0.01f;
+                Put(entity, 0x60, at); way.push_back(at);
+            }
+            return way.back();
+        };
+        auto nearest = [&](Vector to) { float best = 1e9f; for (Vector v : way) best = std::min(best, Length(v, to)); return best; };
+        Launch l = {hand, {3, 12, 7}};
+        CHECK(Length(toss(l.speed, 0.5f), After(l, 0.5f)) < 0.05f);  // off
+        Ballistics b; b.throws = true; b.speed = 2; b.gravity = 0; SetBallistics(b);
+        Vector end = toss(l.speed, 0.5f), hoped = hand + l.speed * 1.0f;
+        printf("a throw at twice the speed without falling ends %.2f m beside\n", Length(end, hoped)); CHECK(Length(end, hoped) < 0.3f);
+        // The prediction goes the same way.
+        SetThrows(true, false, false, 1); InterlockedExchange(&g_pathWorks, 1); g_wallAhead = false; Put(g_throwStrategy, kThrowAiming, uint8_t(1)); Put(entity, 0x60, hand); Put(entity, kObjectFlags, kHasParent); Put(g_throwStrategy, kThrowHeld, handle);
+        ThrowPath line; FollowThrows(player.pawn); CHECK(PredictThrow(line) && line.points.size() > 60);
+        if (line.points.size() > 60) { Vector p = {line.points[57], line.points[58], line.points[59]}; CHECK(std::fabs(Dot(Unit(p - hand), Unit(l.speed)) - 1) < 0.0001f); }
+        SetThrows(false, false, false, 1);
+        // To the target, also when the throw is too weak for it, and with another way.
+        SetBallistics({});
+        Aim a; a.mode = kSilentAim; a.visible = false; a.degrees = 90; SetAim(a); LONG works = InterlockedExchange(&g_aimWorks, 1);
+        person(); toss({0, 20, 3}, 2); printf("a throw passes %.2f m beside the target\n", nearest(target)); CHECK(nearest(target) < 0.3f);
+        person(); toss({0, 9, 3}, 2); printf("a weak one %.2f m\n", nearest(target)); CHECK(nearest(target) < 0.3f);
+        b.speed = 1.5f; b.gravity = 0.5f; SetBallistics(b); person(); toss({0, 20, 3}, 2); printf("a changed one %.2f m\n", nearest(target)); CHECK(nearest(target) < 0.5f);
+        // Somebody who walks one way and then the other while it is in the air.
+        SetBallistics({}); person(); g_people[12].velocity[0] = 3; toss({0, 20, 3}, 0.01f);
+        {
+            float best = 1e9f, x = target.x;
+            for (int i = 0; i < 150; i++) {
+                float walks = i < 50 ? 3.0f : -4.0f;
+                x += walks * 0.01f; person(); g_people[12].velocity[0] = walks; for (auto& j : g_people[12].person.joints) j[0] = x;
+                BendThrows(player.pawn);
+                Vector at = At<Vector>(entity, 0x60) + speed * 0.01f; at.z -= 0.5f * kThrowGravity * 0.0001f; speed.z -= kThrowGravity * 0.01f;
+                Put(entity, 0x60, at); best = std::min(best, Length(at, {x, target.y, target.z}));
+            }
+            printf("a throw at somebody who turns around %.2f m\n", best); CHECK(best < 0.35f);
+        }
+        a.magic = true; SetAim(a); person(); toss({0, 20, 3}, 0.1f); CHECK(way.size() > 1 && Length(way[1], target) < 1.3f);
+        a.magic = false; a.mode = kSnapAim; SetAim(a); HoldAim(false); person(); toss({0, 20, 3}, 0.02f); CHECK(speed.x == 0);
+        // Only what was in the hand, and not what is put down.
+        a.mode = kSilentAim; SetAim(a); std::fill(std::begin(g_candidates), std::end(g_candidates), Candidate{}); person(); toss({0, 20, 3}, 0.02f, false); CHECK(speed.x == 0);
+        person(); toss({0, 2, 0}, 0.02f); CHECK(speed.x == 0);
+        // A weapon that is thrown out of the hands: a CWeaponThrowStrategy names what flies.
+        static uint8_t* club;
+        club = New(0x1000);
+        uint8_t *thrower = New(0x1000), *shown = New(0x200), *clubHandle = New(64);
+        Put(thrower, 0, base + kThrowStrategyTable); Put(club, kWeaponStrategy, thrower); Put(club, 8, clubHandle); Put(clubHandle, 0x10, shown); Put(shown, kEntityShown, uint8_t(0x80));
+        Put(clubHandle, 0, uint64_t(77)); Put(thrower, kThrownByWeapon, handle);
+        auto realHeld = g_heldWeapon;
+        g_heldWeapon = [](uint8_t** h, int) { InterlockedDecrement(reinterpret_cast<volatile LONG*>(*h + 8)); return club; };
+        person(); toss({0, 20, 3}, 2, false); printf("a thrown club %.2f m\n", nearest(target)); CHECK(nearest(target) < 0.3f);
+        // The weapon itself flies, and then is no longer in the hands.
+        Put(thrower, kThrownByWeapon, base + kNoHandle); Put(clubHandle, 0, uint64_t(0)); Put(club, 8, handle); Put(entity, kEntityShown, uint8_t(0x80));
+        person(); toss({0, 20, 3}, 0.02f, false); CHECK(speed.x == 0);  // still held
+        Put(entity, 0x60, hand); BendThrows(player.pawn); g_heldWeapon = [](uint8_t** h, int) -> uint8_t* { InterlockedDecrement(reinterpret_cast<volatile LONG*>(*h + 8)); return nullptr; };
+        speed = {0, 20, 3}; Put(entity, 0x60, hand + Vector{0, 1.5f, 0}); BendThrows(player.pawn); CHECK(speed.x > 0.5f);
+        g_heldWeapon = [](uint8_t** h, int) -> uint8_t* { InterlockedDecrement(reinterpret_cast<volatile LONG*>(*h + 8)); return nullptr; };
+        // A melee weapon as the game does it: only the method that lets go of it knows. Twice in a row with the same one.
+        CHECK(At<void*>(base + kThrowStrategyTable, kWeaponThrowIndex * 8) == reinterpret_cast<void*>(&WeaponThrow));
+        g_weaponThrow = [](uint8_t* strategy, uint8_t*) { uint8_t* h = At<uint8_t*>(strategy, kThrownByWeapon); Put(At<uint8_t*>(h, 0x10), kObjectFlags, uint8_t(0)); speed = {0, 20, 3}; Put(strategy, kThrownByWeapon, g_game.base + kNoHandle); };
+        Put(g_throwStrategy, kThrowHeld, base + kNoHandle); Put(handle, 0, id++);
+        for (uint8_t* who : {player.pawn, enemy.pawn, player.pawn}) {
+            Put(entity, 0x60, hand); Put(thrower, kThrownByWeapon, handle); person();
+            WeaponThrow(thrower, who);
+            float best = 1e9f;
+            for (int i = 0; i < 200; i++) {
+                BendThrows(player.pawn);
+                Vector at = At<Vector>(entity, 0x60) + speed * 0.01f; at.z -= 0.5f * kThrowGravity * 0.0001f; speed.z -= kThrowGravity * 0.01f;
+                Put(entity, 0x60, at); best = std::min(best, Length(at, target));
+            }
+            printf("a thrown bat passes %.2f m beside\n", best);
+            CHECK(who == player.pawn ? best < 0.3f : best > 1);  // somebody else's is left alone
+        }
+        // As the game seems to do it: an arrow that has no body of an arrow. It moves a moment after its launch.
+        {
+            CHECK(At<void*>(base + kRigidPush.table, kSetVelocityIndex * 8) == reinterpret_cast<void*>(&Push));
+            uint8_t* arrow = New(0x1000);
+            auto realRigid = g_rigidOf;
+            bool ready = g_steerReady;
+            g_steerReady = true; g_rigidOf = [](uint8_t*) -> uint8_t* { return nullptr; };
+            for (UpdateFn& f : g_flyers) f = [](uint8_t* self, float seconds, uint64_t, uint64_t) { Put(self, kArrowAge, At<float>(self, kArrowAge) + seconds); };
+            for (bool mine : {true, false}) {
+                Put(handle, 0, id++); Put(entity, 0x60, hand); Put(arrow, 8, handle); Put(arrow, kArrowFlags, uint8_t(1)); Put(arrow, kArrowAge, 0.0f);
+                Put(arrow, kArrowOwner, mine ? At<uint64_t>(player.handle, 0) : uint64_t(2)); person(); speed = {0, 0, 0};
+                float best = 1e9f;
+                for (int i = 0; i < 200; i++) {
+                    if (i == 2) speed = {0, 20, 3};
+                    FlyerUpdate<2>(arrow, 0.01f, 1, 0); BendThrows(player.pawn);
+                    Vector at = At<Vector>(entity, 0x60) + speed * 0.01f; at.z -= 0.5f * kThrowGravity * 0.0001f; speed.z -= kThrowGravity * 0.01f;
+                    Put(entity, 0x60, at); best = std::min(best, Length(at, target));
+                }
+                printf("a thrown shovel passes %.2f m beside\n", best);
+                CHECK(mine ? best < 0.3f : best > 1);
+            }
+            g_steerReady = ready; g_rigidOf = realRigid;
+        }
+        g_heldWeapon = realHeld;
+        CHECK(g_bendThrowsWork && g_throwing.size() <= 1);
+        // A bad address only ends this.
+        g_thingOf = [](uint8_t**) { return reinterpret_cast<uint8_t*>(uintptr_t(0x1234)); };
+        person(); toss({0, 20, 3}, 0.02f); CHECK(!g_bendThrowsWork && !BallisticsWork() && g_state == LONG(State::kRunning));
+        SetAim({}); InterlockedExchange(&g_aimWorks, works); g_people.clear(); g_target = {};
+        SetThrows(false, false, true, 0.2f);
+    }
+    {   // The prediction for a melee weapon, with the game's own curve, and with the rest of its functions imitated.
+        CHECK(g_meleeReady);
+        Put(g_throwStrategy, kThrowAiming, uint8_t(0)); Put(g_throwStrategy, kThrowHeld, base + kNoHandle);
+        static uint8_t *weapon = New(0x2000), *arrow; arrow = New(0x1000);
+        static Vector walking; walking = {};
+        uint8_t *strategy = New(0x1000), *values = New(0x1000), *flight = New(0x400), *curve = New(0x40), *hand = New(64), *body = New(0x200);
+        Put(curve, 0, 0.0f); Put(curve, 4, 0.5f); Put(curve, 0x20, 1.0f); Put(curve, 0x24, 1.0f);
+        Put(flight, kLaunchCurve + 8, curve); Put(flight, kLaunchCurve + 0x10, uint64_t(2) << 32 | 2); Put(flight, kLaunchSpeed, 20.0f); Put(flight, kLaunchFalls, -12.0f);
+        Put(arrow, kArrowValues, flight); Put(arrow, kArrowDrawn, 1.0f); Put(arrow, kArrowPower, 1.0f);
+        Put(hand, 0, uint64_t(77)); Put(hand, 0x10, body); Put(body, 0xC8, body);
+        Put(weapon, 8, hand); Put(weapon, kWeaponStrategy, strategy); Put(weapon, kAimed, 1.0f);
+        Put(strategy, 0, base + kShootsThings); Put(strategy, kLoadedThing, handle); Put(strategy, kShootsValues, values);
+        Put(values, kKeepsAhead, 0.5f);
+        auto realHeld = g_heldWeapon; auto realRigid = g_rigidOf; auto realThing = g_thingOf;
+        g_heldWeapon = [](uint8_t** h, int) -> uint8_t* { InterlockedDecrement(reinterpret_cast<volatile LONG*>(*h + 8)); return weapon; };
+        g_rigidOf = [](uint8_t*) -> uint8_t* { return nullptr; };
+        g_arrowOf = [](uint8_t**) { return arrow; };
+        g_skeletonOf = [](uint8_t* c, uint8_t*) { return c; };
+        g_joint = [](uint8_t*, int, float* m) { m[12] = 10; m[13] = 20; m[14] = 31; };
+        g_playerLook = [](uint8_t*, uint8_t*, Vector* eye, Vector* look) { *eye = {10, 20, 31.5f}; *look = {0, 1, 0}; };
+        g_shiftShot = [](uint8_t*, uint8_t*, Vector* from, Vector*, float*, float*) { from->z += 1; };
+        g_meetLook = [](uint8_t*, uint8_t*, Vector*, Vector* along, Vector*, Vector*) { *along = {0, 0.8f, 0.6f}; };
+        static uint8_t* mover = New(0x40); static void* methods[64];
+        methods[kGetVelocityIndex] = reinterpret_cast<void*>(+[](uint8_t*, Vector* out) { *out = walking; return out; });
+        Put(mover, 0, methods); g_thingOf = [](uint8_t**) { return mover; };
+        InterlockedExchange(&g_pathWorks, 1); SetThrows(true, false, false, 1); g_wallAhead = false;
+        g_people.clear();
+        Launch l; uint8_t* held = nullptr;
+        CHECK(MeleeLaunch(player.pawn, held, l) && held == handle && Length(l.from, {10, 20, 32}) < 1e-3f && Length(l.speed, {0, 16, 12}) < 1e-3f && std::fabs(l.falls - 12) < 1e-3f);
+        Put(arrow, kArrowDrawn, 0.0f); CHECK(MeleeLaunch(player.pawn, held, l) && std::fabs(Length(l.speed, {}) - 10) < 1e-3f); Put(arrow, kArrowDrawn, 1.0f);
+        walking = {5, 4, 3}; CHECK(MeleeLaunch(player.pawn, held, l) && Length(l.speed, {0, 18, 13.5f}) < 1e-3f); walking = {};
+        // It falls faster after a time, or after a distance.
+        Put(flight, kArrowFalls, -20.0f); Put(flight, kArrowTime, 1e6f);
+        Put(flight, kLaunchFalls, 0.0f); Put(flight, kArrowTime, 0.5f); CHECK(MeleeLaunch(player.pawn, held, l) && l.straight == 0.5f && Length(After(l, 0.5f), {10, 28, 38}) < 1e-3f && Length(After(l, 1), {10, 36, 41.5f}) < 1e-3f);
+        Put(flight, kArrowByDistance, uint8_t(1)); Put(arrow, kArrowStraight, 5.0f); CHECK(MeleeLaunch(player.pawn, held, l) && std::fabs(l.straight - 0.25f) < 0.01f);
+        Put(flight, kArrowByDistance, uint8_t(0)); Put(flight, kArrowTime, 1e6f); Put(flight, kLaunchFalls, -12.0f);
+        // It follows the curve down to a floor.
+        g_wallAhead = true; Put(base, kPhysicsWorld, New(0x1000)); FollowThrows(player.pawn);
+        ThrowPath line; CHECK(PredictThrow(line) && line.lands && std::fabs(line.points.back() - 30) < 0.01f);
+        float along = line.points[line.points.size() - 2] - 20, t = along / 16;
+        printf("a melee throw lands after %.2f s and %.1f m\n", t, along); CHECK(std::fabs(32 + 12 * t - 6 * t * t - 30) < 0.1f);
+        // Not from the hip, not for a real arrow, not when it is off.
+        Put(weapon, kAimed, 0.0f); FollowThrows(player.pawn); CHECK(!PredictThrow(line)); Put(weapon, kAimed, 1.0f);
+        g_rigidOf = [](uint8_t* a) { return a; }; FollowThrows(player.pawn); CHECK(!PredictThrow(line)); g_rigidOf = [](uint8_t*) -> uint8_t* { return nullptr; };
+        FollowThrows(player.pawn); CHECK(PredictThrow(line));
+        // A bad address ends only this, not the prediction for the others.
+        Put(strategy, kShootsValues, reinterpret_cast<uint8_t*>(uintptr_t(0x1234))); FollowThrows(player.pawn); CHECK(!PredictThrow(line) && g_pathWorks);
+        g_heldWeapon = realHeld; g_rigidOf = realRigid; g_thingOf = realThing;
+    }
     // A strategy that is not what it seems only ends the prediction.
     Put(g_throwGadget, kGadgetStrategy, reinterpret_cast<uint8_t*>(uintptr_t(0x1234)));
     FollowThrows(player.pawn);
@@ -2918,7 +3297,7 @@ int main(int argc, char** argv) {
     CHECK(g_state == LONG(State::kStopped));
     TestAim(base, player, enemy);
     TestSpin(base, player);
-    TestThrows(base, player);
+    TestThrows(base, player, enemy);
     TestDamage(base, player, enemy);
     TestReticle(base);
     TestHud(base);

@@ -67,12 +67,6 @@ bool g_flyerHooked[kFlyerClasses];
 volatile LONG g_steerWorks = 1, g_traceFlyersWork = 1;
 bool g_steerReady;
 
-using PlaceFn = void (*)(Object* entity, const Vector* place, int unused);
-using TurnFn = void (*)(Object* entity, const Vector* angles);
-using AnglesOfFn = void (*)(Vector* angles, const Vector* way);
-using RigidOfFn = Object* (*)(Object* self);
-using FaceFn = void (*)(Object* arrow);
-
 PlaceFn g_place;
 TurnFn g_turn;
 AnglesOfFn g_anglesOf;
@@ -136,6 +130,13 @@ bool IsPlayersShot(Object* self, FlyerKind kind) {
     return player && At<uint64_t>(self, kind == kArrow ? kArrowOwner : kSimpleOwner) == At<uint64_t>(player, 0);
 }
 
+bool IsSteered(uint64_t id) {
+    AcquireSRWLockShared(&g_steerLock);
+    bool known = std::any_of(std::begin(g_steered), std::end(g_steered), [&](const Steered& s) { return s.id == id; });
+    ReleaseSRWLockShared(&g_steerLock);
+    return known;
+}
+
 void Steer(Object* self, FlyerKind kind) {
     static const char* const kNames[] = {"thing", "thing", "arrow", "rocket"};
     Object* handle = At<Object*>(self, 8);
@@ -166,7 +167,7 @@ void Steer(Object* self, FlyerKind kind) {
         return;
     }
     if (slot < 0 && !IsFresh(self, kind)) return;  // in the air before
-    if (!IsPlayersShot(self, kind)) return;
+    if (!IsPlayersShot(self, kind) || IsGuided(&Ballistics::arrows)) return;
     Object* rigid = g_rigidOf(self);
     Object* body = rigid ? At<Object*>(rigid, kRigidBody) : nullptr;
     if (!body) {
@@ -177,7 +178,7 @@ void Steer(Object* self, FlyerKind kind) {
     Vector velocity = VelocityOf(rigid), from = At<Vector>(entity, 0x60);
     float speed = std::sqrt(Dot(velocity, velocity));
     if (!(speed > 1 && speed < 5000)) return;  // it does not move yet
-    Flying f = FlyingOf(self, kind, body, speed);
+    Flying f = OfFlyer(kind, FlyingOf(self, kind, body, speed));
     if (slot < 0) RememberFlying(nullptr, f);
 
     Aim aim = CurrentAim();
@@ -208,7 +209,7 @@ void Steer(Object* self, FlyerKind kind) {
             g_turn(entity, &angles);
         }
     }
-    if (kind != kRocket && !aim.magic) { s.from = from; s.speed = velocity; s.flying = f; s.started = now; }
+    if (kind != kRocket && !aim.magic && !g_bendOn) { s.from = from; s.speed = velocity; s.flying = f; s.started = now; }
     AcquireSRWLockExclusive(&g_steerLock);
     if (slot < 0) { slot = g_nextSteered; g_nextSteered = (g_nextSteered + 1) % 16; }
     g_steered[slot] = s;
@@ -242,22 +243,39 @@ void Trace(Object* self, FlyerKind kind) {
     if (isNew && !InterlockedExchange(&logged[kind], 1)) Log("Tracers: first projectile of kind %d, %s, from %.1f %.1f %.1f", int(kind), mine ? "the player's" : "somebody's", at.x, at.y, at.z);
 }
 
+bool IsNewRocket(Object* self) {
+    float age = 0;
+    auto look = [&] { age = At<float>(self, kRocketAge); };
+    return Guarded(look) && age <= 0;
+}
+
 // Arrows do not look at the phase, the others only do something in phase 1.
 template <int N>
 void FlyerUpdate(Object* self, float seconds, uint64_t phase, uint64_t unused) {
+    constexpr FlyerKind kKind = kFlyerKinds[N];
+    FlyerBend bend = {};
     if (g_state == LONG(State::kRunning)) {
         if (kFlyerKinds[N] == kPlain || (kFlyerKinds[N] == kSimple && !HasLaunched(self, kSimple))) FollowFlyer(self, kFlyers[N].table);
         if (kFlyerKinds[N] != kPlain && (g_traceMine || g_traceOthers) && g_traceFlyersWork) {
             auto trace = [&] { Trace(self, kFlyerKinds[N]); };
             if (!Guarded(trace) && InterlockedExchange(&g_traceFlyersWork, 0)) Log("Tracers: a projectile is not built as expected, so they have no tracers until the next start");
         }
+        bool bends = kKind != kPlain && (uint32_t(phase) == 1 || kKind == kArrow) && g_bendOn && g_bendWorks && g_steerReady;
+        auto prepare = [&] { BendFlyer(self, kKind, bend); };
+        // A rocket in the air first gets back its own velocity, so that it can be turned. A new one is turned first.
+        bool early = bends && kKind == kRocket && !IsNewRocket(self);
+        if (early && !Guarded(prepare)) BendFailed("what flies");
         if (kFlyerKinds[N] != kPlain && (uint32_t(phase) == 1 || kFlyerKinds[N] == kArrow) && g_aimOn && g_aimReady && g_aimWorks && g_steerReady && g_steerWorks) {
             auto steer = [&] { Steer(self, kFlyerKinds[N]); };
             if (!Guarded(steer) && InterlockedExchange(&g_steerWorks, 0))
                 Log("Aim: what flies is not built as expected, so arrows and rockets are not aimed until the next start");
         }
+        if (bends && !early && !Guarded(prepare)) BendFailed("what flies");
     }
     g_flyers[N](self, seconds, phase, unused);
+    auto change = [&] { BentFlyer(self, kKind, bend, seconds); };
+    if (bend.on && !Guarded(change)) BendFailed("what flies");
+    if (kKind == kArrow && g_state == LONG(State::kRunning)) NoticeThrow(self);
 }
 
 constexpr UpdateFn kFlyerDetours[kFlyerClasses] = {FlyerUpdate<0>, FlyerUpdate<1>, FlyerUpdate<2>, FlyerUpdate<3>};

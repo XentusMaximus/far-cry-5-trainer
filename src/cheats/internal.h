@@ -3,6 +3,7 @@
 #include "aim.h"
 #include "body.h"
 #include "classics.h"
+#include "flight.h"
 #include "grip.h"
 #include "hud.h"
 #include "moves.h"
@@ -66,6 +67,21 @@ extern volatile LONG g_predictThrows, g_traceThrows, g_traceOthersThrows;
 void InstallThrows();
 void FollowThrows(Object* pawn);  // after each update of the player
 void FollowFlyer(Object* self, uint32_t table);
+extern bool g_throwsReady;
+Object* ThrowStrategy(Object* pawn);  // what the player's hand holds for a throw, or nullptr
+Object* EntityOf(Object* handle, uint64_t id);
+Object* ParentOf(Object* entity);
+
+// Where a throw starts, how fast, and its gravity. A melee weapon has another one after some seconds, as arrows do.
+struct Launch { Vector from, speed; float falls = kThrowGravity, straight = 1e9f, later = kThrowGravity; };
+Vector After(const Launch& l, float t);  // where it is after a time
+extern Launch g_meleeLaunch;  // the last one that was predicted for a melee weapon, and when, in seconds. Only used in the update of the player
+extern double g_meleeTime;
+
+// ---------------------------------------------------------------- melee.cpp
+
+void InstallMelee();
+bool MeleeLaunch(Object* pawn, Object*& held, Launch& out);  // how the melee weapon that the player aims would fly now
 
 // ---------------------------------------------------------------- tracers.cpp
 
@@ -105,6 +121,7 @@ void InstallTracers();
 // The same for something that flies by itself, after each update of it. aside: from there to the muzzle, for the first time.
 void FollowShot(Object* self, uint64_t id, bool isNew, bool mine, const Vector& at, const Vector& aside, bool sticks);
 bool Muzzle(Object* strategy, bool mine, Vector& out);
+Object* RayResult(Object* world, int ray);
 
 // ---------------------------------------------------------------- aim.cpp
 
@@ -120,7 +137,8 @@ using GetLookFn = Vector* (*)(Object* look, Vector* out);
 extern LookOfFn g_lookOf;
 extern GetLookFn g_getLook;
 
-inline bool AimRuns() { return g_aimOn || g_sprintFire; }  // shots in a sprint are aimed here too, also without a target
+extern volatile LONG g_bendOn;  // from flight.cpp
+inline bool AimRuns() { return g_aimOn || g_sprintFire || g_bendOn; }  // shots in a sprint are aimed here too, also without a target
 
 void AimFailed(const char* what);
 Object* InHands();           // the player's weapon, or nullptr
@@ -136,6 +154,13 @@ Aim CurrentAim();
 uint64_t CurrentTarget();  // or 0
 // Where somebody is now, and where to aim to hit them.
 bool PointOn(uint64_t target, const Vector& from, const Vector& forward, const Aim& aim, const Flying& flying, Vector& at, Vector& lead);
+bool IsWanted(const Person& p, const Aim& aim);
+bool PartOf(const Person& p, int part, const Vector& from, const Vector& forward, Vector& out);
+
+// How the player looked in the last frame, with the pawn that this was for, or nullptr when that is long ago.
+struct Sight { Vector from, forward; Object* pawn; ULONGLONG time; };
+
+Sight CurrentSight();
 void RememberFlying(Object* weapon, const Flying& flying);  // how the player's weapon shoots. Without a weapon it is the held one
 
 // ---------------------------------------------------------------- projectiles.cpp
@@ -149,6 +174,73 @@ void CalmBullets(Object* strategy, int count, const Hurry* hurries);
 void HitscanFailed();
 bool ArrivesAtOnce(Object* strategy);
 bool InstallFlyers(bool steer);
+
+using PlaceFn = void (*)(Object* entity, const Vector* place, int unused);
+using TurnFn = void (*)(Object* entity, const Vector* angles);
+using AnglesOfFn = void (*)(Vector* angles, const Vector* way);
+using RigidOfFn = Object* (*)(Object* self);
+using FaceFn = void (*)(Object* arrow);
+
+extern PlaceFn g_place;
+extern TurnFn g_turn;
+extern AnglesOfFn g_anglesOf;
+extern bool g_steerReady;
+extern RigidOfFn g_rigidOf;
+using ThingOfFn = Object* (*)(Object** handle);
+extern ThingOfFn g_thingOf;  // from flight.cpp: what moves an entity, or nullptr
+extern FaceFn g_faceArrow;
+
+Vector VelocityOf(Object* rigid);
+void SetVelocity(Object* rigid, const Vector& v);
+Flying FlyingOf(Object* self, FlyerKind kind, Object* body, float speed);
+bool HasLaunched(Object* self, FlyerKind kind);
+bool Sticks(Object* self, FlyerKind kind);
+bool IsFresh(Object* self, FlyerKind kind);
+bool IsPlayersShot(Object* self, FlyerKind kind);
+bool IsSteered(uint64_t id);
+
+// ---------------------------------------------------------------- flight.cpp
+
+extern volatile LONG g_bendWorks, g_bendThrowsWork;
+
+// The way of one projectile that is changed.
+struct Course {
+    Vector v;              // its velocity without the pattern
+    Vector right, up, at;
+    Flying flying;
+    float along;           // meters
+    float seed;
+    uint64_t prey;         // who a homing one goes to
+    int bounces;           // left
+    bool over, others, plain;  // plain: it only got another start
+    Vector set, game;      // the velocity it was given last, and what the game had made of a rocket's
+    float usual;           // the gravity once it has hit something
+    double seen;
+};
+struct FlyerBend { bool on, isNew; Course course; Object *rigid, *entity; uint64_t id; float passed, age; };
+struct BulletHold {
+    struct Hit { uint64_t key; float energy; Vector place, normal; Object *result, *list; uint32_t known; bool living; };
+    bool on;
+    float cost, part;
+    int count;
+    Hit hits[kMostBullets];
+};
+
+Flying OfBullet(Object* strategy, const Flying& usual);  // how the player's shot flies with the changes
+Flying OfFlyer(FlyerKind kind, const Flying& usual);
+void BendBullets(Object* strategy, float seconds, bool mine);    // before phase 1
+void HoldBullets(Object* strategy, BulletHold& hold);            // before and after phase 2
+void ReleaseBullets(Object* strategy, const BulletHold& hold);
+void BendFailed(const char* what);
+void BendFlyer(Object* self, FlyerKind kind, FlyerBend& f);      // before and after its own update
+void BentFlyer(Object* self, FlyerKind kind, FlyerBend& f, float seconds);
+bool PlanThrow(uint64_t id, const Vector& from, const Vector& velocity, Course& c);  // for the prediction. false: as usual
+Vector Planned(Course& c, const Vector& at, float seconds);
+bool IsGuided(bool Ballistics::*what);  // then the aimbot leaves them to the player
+void LookFar(Object* pawn, const Vector& from, const Vector& forward);  // in each frame, for what follows the view
+void NoticeThrow(Object* self);  // after the update of an arrow: a thrown melee weapon is one too, with a body like that of a grenade
+void BendThrows(Object* pawn);  // after each update of the player
+void InstallFlight();
 
 // ---------------------------------------------------------------- bob.cpp
 

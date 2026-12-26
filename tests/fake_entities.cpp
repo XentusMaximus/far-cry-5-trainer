@@ -5,6 +5,7 @@
 #include "fake_body.h"
 #include "cheats/classics.h"
 #include "cheats/damage.h"
+#include "cheats/flight.h"
 #include "cheats/grip.h"
 #include "cheats/hud.h"
 #include "cheats/moves.h"
@@ -38,6 +39,8 @@ float SinceHit() { return g_watchHits ? float(GetTickCount64() % 2000) / 1000 : 
 long HitCount(bool others) { return others ? 0 : long(GetTickCount64() / 2000); }
 bool OneHitWorks() { return true; }
 void SetHitscan(bool) {}
+void SetBallistics(const Ballistics& b) { if (b.On()) g_wanted = true; }
+bool BallisticsWork() { return true; }
 bool HitscanWorks() { return true; }
 bool MovesWork() { return true; }
 bool ClassicsWork() { return true; }
@@ -134,10 +137,11 @@ void Throws(std::vector<Shot>& out) {
     out.clear();
     Shot s = {};
     s.count = 30;
-    Curve(1000.3f, 2000.6f, 1.0f, 7, 6, 30, s.points);
+    s.points.resize(30);
+    Curve(1000.3f, 2000.6f, 1.0f, 7, 6, 30, reinterpret_cast<float (*)[3]>(s.points.data()));
     s.mine = true;
     if (g_throws) out.push_back(s);
-    Curve(996, 2016, 3, -7, 6, 30, s.points);
+    Curve(996, 2016, 3, -7, 6, 30, reinterpret_cast<float (*)[3]>(s.points.data()));
     s.mine = false;
     if (g_othersThrows) out.push_back(s);
 }

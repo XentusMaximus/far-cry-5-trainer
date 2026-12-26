@@ -299,11 +299,12 @@ void Update(Object* self, float seconds, uint64_t phase, uint64_t unused) {
         AfterPlayer(self);
         UpdateGodMode();
         FollowThrows(self);
+        BendThrows(self);
         UpdateClassics(self);
         UpdateMoves(self);
         NoteHands(self);
         Autoshoot(self);
-    } else if (g_wanted || g_aimOn || g_predictThrows || g_jam || g_oneHit) {
+    } else if (g_wanted || g_aimOn || g_bendOn || g_predictThrows || g_jam || g_oneHit) {
         AfterAi(self, kActor == kPerson ? kHuman : kActor == kBeast ? kAnimal : kVehicle);
     }
 }
@@ -452,10 +453,10 @@ void Poll() {
         if (!installed) { InstallSpin(); InstallBody(); }
         installed = true;
     }
-    bool throws = g_predictThrows || g_traceThrows || g_traceOthersThrows;
+    bool throws = g_predictThrows || g_traceThrows || g_traceOthersThrows || g_aimOn || g_bendOn;
     if (throws && Status() == State::kRunning) {
         static bool installed;
-        if (!installed) InstallThrows();
+        if (!installed) InstallThrows(), InstallFlight();
         installed = true;
     }
     if (!(g_wanted || cheats || view || tracers || throws || reticle || hits) || (Status() != State::kOff && Status() != State::kWaiting)) return;

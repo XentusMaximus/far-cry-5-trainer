@@ -31,6 +31,8 @@ SRWLOCK g_flightLock = SRWLOCK_INIT;  // guards the next two
 std::vector<Flight> g_flights;
 float g_keepShots = 3;
 
+Object* RayResult(Object* world, int ray) { return g_rayResult(world, ray); }
+
 float Length(const Vector& a, const Vector& b) {
     float x = a.x - b.x, y = a.y - b.y, z = a.z - b.z;
     return std::sqrt(x * x + y * y + z * z);
@@ -129,7 +131,7 @@ bool Muzzle(Object* strategy, bool mine, Vector& out) {
 // which the piece was begun. When it has dropped below it, the piece is left as it is and a new one starts.
 void AddPoint(Way& f, const Vector& p) {
     Shot& s = f.shot;
-    auto at = [&](int i) { Vector v; memcpy(&v, s.points[i], sizeof(v)); return v; };
+    auto at = [&](int i) { Vector v; memcpy(&v, s.points[i].data(), sizeof(v)); return v; };
     float step = s.count ? Length(at(s.count - 1), p) : 0;
     if (s.count && !(step > 0.001f)) return;
     f.flown += step;
@@ -138,21 +140,23 @@ void AddPoint(Way& f, const Vector& p) {
         float along = to.x * f.heading.x + to.y * f.heading.y + to.z * f.heading.z;
         Vector line = {a.x + f.heading.x * along, a.y + f.heading.y * along, a.z + f.heading.z * along};
         if (Length(line, p) < 0.01f + 0.0001f * f.flown) {
-            memcpy(s.points[s.count - 1], &p, sizeof(p));
+            s.points[s.count - 1] = {p.x, p.y, p.z};
             return;
         }
     }
     if (s.count == Shot::kMost) {  // a very long way: every second point is enough
         int left = 0;
-        for (int i = 0; i < s.count; i += 2) memmove(s.points[left++], s.points[i], sizeof(s.points[i]));
-        if (s.count % 2 == 0) memmove(s.points[left++], s.points[s.count - 1], sizeof(s.points[0]));
+        for (int i = 0; i < s.count; i += 2) s.points[left++] = s.points[i];
+        if (s.count % 2 == 0) s.points[left++] = s.points[s.count - 1];
+        s.points.resize(left);
         s.count = left;
     }
     if (s.count) {
         Vector a = at(s.count - 1);
         f.heading = {(p.x - a.x) / step, (p.y - a.y) / step, (p.z - a.z) / step};
     }
-    memcpy(s.points[s.count++], &p, sizeof(p));
+    s.points.push_back({p.x, p.y, p.z});
+    s.count++;
 }
 
 // The way as it is shown, which starts at the muzzle and joins the bullet's own way softly, far out.
@@ -162,11 +166,12 @@ constexpr float kJoin = 300;
 
 Shot FromMuzzle(const Flight& f) {
     Shot s = f.shot;
-    float along[Shot::kMost] = {};
-    auto at = [&](int i) { Vector v; memcpy(&v, f.shot.points[i], sizeof(v)); return v; };
+    std::vector<float> along(s.points.size());
+    auto at = [&](int i) { Vector v; memcpy(&v, f.shot.points[i].data(), sizeof(v)); return v; };
     for (int i = 1; i < s.count; i++) along[i] = along[i - 1] + Length(at(i - 1), at(i));
+    if (!s.count) return s;
     float whole = along[s.count - 1];
-    auto aside = [&](float at) { return f.hit && whole < kJoin ? std::max(0.0f, 1 - at / whole) : std::pow(std::max(0.0f, 1 - at / kJoin), 2.0f); };
+    auto aside = [&](float at) { return f.hit && whole < kJoin ? std::max(0.0f, 1 - at / whole) : std::max(0.0f, 1 - at / kJoin) * std::max(0.0f, 1 - at / kJoin); };
     if (s.struck && whole > 0) {
         float part = aside(f.struckAt);
         s.mark[0] += f.aside.x * part;
@@ -261,10 +266,13 @@ void BulletUpdate(Object* strategy, float seconds, uint64_t phase, uint64_t unus
     Object* owner = nullptr;
     int now = int(uint32_t(phase)), count = 0, left = 0;
     bool trace = g_traceMine || g_traceOthers;
-    bool wanted = (trace || AimRuns() || g_hitscan) && g_tracersWork && g_state == LONG(State::kRunning) && (now == 1 || now == 2), mine = false;
+    bool wanted = (trace || AimRuns() || g_hitscan || g_bendOn) && g_tracersWork && g_state == LONG(State::kRunning) && (now == 1 || now == 2), mine = false;
     Bullet before[kMostBullets], after[kMostBullets];
     Hurry hurries[kMostBullets] = {};
     int hurried = 0;
+    BulletHold hold;
+    hold.on = false;
+    hold.count = 0;
     if (wanted) {
         auto look = [&] {
             count = ReadBullets(strategy, before);
@@ -283,6 +291,9 @@ void BulletUpdate(Object* strategy, float seconds, uint64_t phase, uint64_t unus
             hurried = count;
             if (!Guarded(hurry)) HitscanFailed();
         }
+        if (count && now == 1 && g_bendOn && g_bendWorks) BendBullets(strategy, seconds, mine);
+        auto catch_ = [&] { HoldBullets(strategy, hold); };
+        if (count && mine && now == 2 && g_bendOn && g_bendWorks && !Guarded(catch_)) { hold.count = 0; BendFailed("what a bullet has hit"); }
         if (!(mine ? g_traceMine : g_traceOthers)) count = 0;
         auto strikes = [&] { for (int i = 0; i < count; i++) if (before[i].hit) FindStrike(before[i], owner); };
         if (count && now == 2 && g_strikesWork && !Guarded(strikes)) StrikesFailed(before, count);
@@ -291,6 +302,7 @@ void BulletUpdate(Object* strategy, float seconds, uint64_t phase, uint64_t unus
     g_bullets[N](strategy, seconds, phase, unused);
     auto calm = [&] { CalmBullets(strategy, hurried, hurries); };
     if (hurried && !Guarded(calm)) HitscanFailed();
+    if (hold.on) ReleaseBullets(strategy, hold);
     if (!count || now != 2) return;
     auto look = [&] { left = ReadBullets(strategy, after); };
     if (!Guarded(look)) return TracersFailed();
@@ -307,7 +319,7 @@ void FollowShot(Object* self, uint64_t id, bool isNew, bool mine, const Vector& 
     AcquireSRWLockExclusive(&g_flightLock);
     auto f = std::find_if(g_flights.begin(), g_flights.end(), [&](const Flight& f) { return f.strategy == self && !f.ended && f.mark == uint32_t(id) && f.index == int(id >> 32); });
     if (f != g_flights.end()) {
-        const float* last = f->shot.points[f->shot.count - 1];
+        const float* last = f->shot.points[f->shot.count - 1].data();
         if (Length(at, {last[0], last[1], last[2]}) > 0.01f) f->seen = now;  // else it lies somewhere, and ends by itself
         AddPoint(*f, at);
         if (sticks) { f->hit = true; f->ended = now; }

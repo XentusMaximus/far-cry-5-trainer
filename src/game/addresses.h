@@ -176,6 +176,24 @@ constexpr Function kBodyOf = {0x78d890, {0xe9, 0x0b, 0xb3, 0x9c, 0x06, 0xcc, 0xc
 // Throwing. The hand holds a gadget, and what is done with that is a strategy: here the one for throwing.
 constexpr Function kHeldGadget = {0x1ac3450, {0x40, 0x53, 0x55, 0x56, 0x57, 0x41, 0x56, 0x48}};  // like kHeldWeapon
 constexpr int kGadgetStrategy = 0x50;
+constexpr Function kThingOf = {0xad8700, {0xe9, 0x6b, 0x05, 0x59, 0x07, 0xcc, 0xcc, 0xcc}};  // (handle*): the component that moves it, with the methods for velocity below
+constexpr Method kWeaponThrow = {0x443df48, 0x1e38060};  // of a CWeaponThrowStrategy: (self, pawn), lets go of a melee weapon and gives it its velocity
+constexpr int kWeaponThrowIndex = 12;
+// Thrown melee weapons are shot by a CWeaponFireProjectileStrategy, which gets a CArrow ready as soon as one is aimed.
+constexpr uint32_t kShootsThings = 0x443b7b0;
+constexpr int kLoadedThing = 0xB98, kShootsValues = 0xAD0, kShootsJoint = 0xADC;  // the handle of what flies next, and the bone it starts at
+constexpr int kKeepsRight = 0x98C, kKeepsUp = 0x990, kKeepsAhead = 0x994;         // of its values: how much of the player's speed is added
+constexpr int kLaunchSpeed = 0x38, kLaunchFalls = 0x54, kLaunchCurve = 0x78;      // of the arrow's values
+constexpr int kArrowPower = 0x680;
+constexpr Function kArrowOf = {0x10f6d40, {0xe9, 0x5b, 0x46, 0x9a, 0x08, 0xcc, 0xcc, 0xcc}};
+constexpr Function kCurve = {0x2f3970, {0x4c, 0x8b, 0x41, 0x10, 0x0f, 0x28, 0xc1, 0x48}};
+constexpr Function kSkeletonOf = {0xad88b0, {0xe9, 0x6b, 0x0d, 0x59, 0x07, 0xcc, 0xcc, 0xcc}};
+constexpr Function kJoint = {0xc44c10, {0xe9, 0x7b, 0xa6, 0x90, 0x07, 0xcc, 0xcc, 0xcc}};       // where a bone is, as a matrix
+constexpr Function kPlayerLook = {0x1d92380, {0xe9, 0x8b, 0x8e, 0xdd, 0x0b, 0xcc, 0xcc, 0xcc}};
+constexpr Function kShiftShot = {0x1d6e0a0, {0xe9, 0x2b, 0xc1, 0xdc, 0x0b, 0xcc, 0xcc, 0xcc}};  // moves the start and tilts the way, as the weapon's values say
+constexpr Function kMeetLook = {0x1d6a8e0, {0x48, 0x89, 0x5c, 0x24, 0x18, 0x55, 0x56, 0x57}};   // turns it to what is under the crosshair
+constexpr Method kRigidPush = {0x4237c10, 0xba4fb0};    // CRigidPhysComponent: its method kSetVelocityIndex
+constexpr int kThrownByWeapon = 0xC8;                // in a CWeaponThrowStrategy: the handle of what will fly
 constexpr uint32_t kThrowUse = 0x43f33e0;             // table of CGadgetUseThrowStrategy
 constexpr int kThrowAiming = 0x8C, kThrowHeld = 0x98;  // whether a throw is aimed, and the handle of what will fly
 // Works out the start, the speed and the spin of a throw. The game does it for the throw itself and for its own
@@ -187,6 +205,7 @@ constexpr float kThrowGravity = 9.807f;                   // from 0x1b6790. Noth
 // throws uses 0x23, so layers 1, 2 and 6. That leaves out leaves, which stop the camera, but also the terrain, so it
 // looks at the terrain's height as well: (unused, x, y), and -1 where there is none. The pointer is null without terrain.
 constexpr uint32_t kThrowRays = 0x23;
+constexpr uint32_t kBulletRays = 0x1fbb;             // what the bullets' own rays look at: people and the terrain too, but no leaves
 constexpr int kLayerBits = 15;                       // the lowest bits of the mask
 constexpr int kAllHits = 0x12;                       // the kind of test that gives everything on the way. With bit 0 set only the nearest
 constexpr Function kTerrainHeight = {0x5dbaa0, {0x0f, 0x28, 0xc1, 0x0f, 0x28, 0xca, 0xe9, 0x05}};
@@ -229,6 +248,10 @@ constexpr int kWeaponStrategy = 0x1E0, kEntityShown = 0xE8;  // of the weapon, a
 constexpr float kOnTarget = 0.12f;                           // meters beside the target that still count as on it
 constexpr int kStrategyValues = 0xC0, kGravity = 0x518, kFallsFrom = 0x51C, kWeaponGravity = 0x7E0, kWeaponFallsFrom = 0x7E4;
 constexpr int kBulletStep = 0x1C, kBulletVelocity = 0x34, kBulletAge = 0x4C, kBulletLife = 0x50, kBulletFlown = 0x54;
+constexpr int kBulletEnergy = 0x64;
+// Of the strategy: what a bullet loses for each hit is this times a number of the thing, which is the second one for what stops everything.
+constexpr int kEnergyCost = 0x710;
+constexpr float kMostCost = 999999;
 constexpr int kFliesSlowly = 0x510;  // value of the strategy: without it the game's own bullets arrive at once
 
 // The name of what somebody holds: an inventory has the number of the item in each hand, the item points to

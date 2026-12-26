@@ -31,7 +31,7 @@ namespace {
 
 constexpr UINT kRows = entities::kJoints + 3;  // per person: joints, position + has skeleton, health, group + kind
 constexpr UINT kMaxPeople = 256;
-constexpr UINT kMaxTrails = 8192;
+constexpr UINT kMaxTrails = 65536;
 constexpr UINT kLines = 19;
 constexpr UINT kMaxQuads = 12288;
 
@@ -1416,7 +1416,7 @@ std::vector<float> TrailRows() {
     if (w.mine || w.others) {
         entities::Throws(shots);
         for (const entities::Shot& s : shots)
-            if (strengthOf(s) > 0) line(s.points[0], s.count, fade::Now(s.mine ? w.mineColor : w.othersColor), strengthOf(s));
+            if (strengthOf(s) > 0) line(s.points[0].data(), s.count, fade::Now(s.mine ? w.mineColor : w.othersColor), strengthOf(s));
     }
     static entities::ThrowPath path;
     if (w.predict && entities::PredictThrow(path) && path.points.size() >= 6) {
@@ -1445,7 +1445,7 @@ std::vector<float> TrailRows() {
         float strength = strengthOf(s);
         if (strength <= 0) continue;
         const float* c = fade::Now(s.mine ? t.mineColor : t.othersColor);
-        line(s.points[0], s.count, c, strength);
+        line(s.points[0].data(), s.count, c, strength);
         if (!t.marks || !s.struck) continue;
         const float *m = fade::Now(t.markColor), end = t.markSize * 0.7071f, start = end * 0.4f;
         for (int i = 0; i < 4; i++) {

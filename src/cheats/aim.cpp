@@ -22,9 +22,6 @@ struct Target { uint64_t id; ULONGLONG time; bool clear; };  // clear: nothing i
 
 Target g_target;
 
-// How the player looked in the last frame, with the pawn that this was for.
-struct Sight { Vector from, forward; Object* pawn; ULONGLONG time; };
-
 Sight g_sight;
 
 // How the player's last weapons shoot, the newest first, and the weapon in their hands.
@@ -245,6 +242,7 @@ void AimView(Object* camera) {
     AcquireSRWLockExclusive(&g_lock);
     g_sight = {from, forward, pawn, GetTickCount64()};
     ReleaseSRWLockExclusive(&g_lock);
+    LookFar(pawn, from, forward);
     if (!g_aimOn) return;
     Aim aim = CurrentAim();
     PickTarget(pawn, from, forward, aim);
@@ -274,7 +272,7 @@ Object* InHands() {
 }
 
 void NoteHands(Object* pawn) {
-    if (!g_heldWeapon || !g_aimWorks || !(g_aimOn || g_traceMine)) return;
+    if (!g_heldWeapon || !g_aimWorks || !(g_aimOn || g_traceMine || g_bendOn)) return;
     Object* held = nullptr;
     auto hands = [&] { held = HeldWeapon(pawn); };
     if (!Guarded(hands)) { held = nullptr; AimFailed("the weapon in the player's hands"); }
@@ -323,7 +321,8 @@ void AimBullets(Object* strategy, Object* weapon, Bullet* bullets, int count) {
     Sight sight = CurrentSight();
     Object* state = g_sprintFire && sight.pawn ? At<Object*>(sight.pawn, kPawnState) : nullptr;
     bool sprints = state && At<uint8_t>(state, kSprints) & 0x80;
-    bool turns = aim.magic || aim.mode == kSilentAim || (sprints && aim.mode == kSnapAim && g_aimHeld);
+    bool guided = IsGuided(&Ballistics::bullets) && !(g_hitscan && g_hitscanWorks);
+    bool turns = !guided && (aim.magic || aim.mode == kSilentAim || (sprints && aim.mode == kSnapAim && g_aimHeld));
     for (int i = 0; i < count; i++) {
         if (done[i] || At<float>(first + i * kBulletSize, kBulletFlown) > 0.01f) continue;
         Vector middle = {0, 0, 0}, from = bullets[i].at;
@@ -337,7 +336,7 @@ void AimBullets(Object* strategy, Object* weapon, Bullet* bullets, int count) {
             f.from = At<float>(values, kFallsFrom) * At<float>(weapon, kWeaponFallsFrom);
         }
         if (!(f.gravity > -200 && f.gravity <= 0) || !(f.from >= 0)) f.gravity = f.from = 0;
-        if (ArrivesAtOnce(strategy)) f = {};
+        f = ArrivesAtOnce(strategy) ? Flying{} : OfBullet(strategy, f);
         RememberFlying(weapon, f);
         Vector at, lead;
         if (Dot(middle, middle) < 0.5f) return;

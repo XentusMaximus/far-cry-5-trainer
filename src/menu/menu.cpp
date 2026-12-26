@@ -13,6 +13,7 @@
 #include "cheats/cheats.h"
 #include "cheats/classics.h"
 #include "cheats/damage.h"
+#include "cheats/flight.h"
 #include "cheats/moves.h"
 #include "cheats/projectiles.h"
 #include "cheats/spin.h"
@@ -697,7 +698,7 @@ static void AimPage() {
         changed |= ui::Slider("Smoothing", &s.aimSmooth, 0, 1, "%.2f s");
         ui::Hint("Turns your view to the target.");
     } else if (int(s.aimMode) == entities::kSilentAim) {
-        ui::Hint("Your view stays where it is. Only your bullets, arrows and rockets fly to the target.");
+        ui::Hint("Your view stays where it is. Only what you shoot or throw flies to the target.");
     }
     ui::EndCard();
     ui::BeginCard("AUTOSHOOT");
@@ -707,7 +708,7 @@ static void AimPage() {
     ui::EndCard();
     ui::BeginCard("MAGIC BULLET");
     changed |= ui::Switch("Enabled##magic", &s.aimMagic);
-    ui::Hint("Your bullets start right in front of the target, so cover does not stop them. Works with every mode.");
+    ui::Hint("What you shoot or throw starts right in front of the target, so cover does not stop it. Works with every mode.");
     ui::EndCard();
     if (s.Aims()) {
         ui::BeginCard("STATUS");
@@ -834,6 +835,68 @@ static void CheatsStatus(const char* broken) {
 
 static const char* ClassicsBroken() {
     return entities::ClassicsWork() && entities::MovesWork() && entities::HitscanWorks() && entities::OneHitWorks() ? nullptr : "One of these did not find what it needs in the game and is left alone. FarCry5Trainer.log says which.";
+}
+
+static void ProjectilesPage() {
+    cheats::Settings& s = cheats::settings;
+    bool changed = false;
+    auto choice = [&](const char* name, float& value, const char* const* names, int count) {
+        int i = std::min(std::max(int(value), 0), count - 1);
+        if (!ui::Choice(name, &i, names, count)) return;
+        value = float(i);
+        changed = true;
+    };
+    ui::BeginCards();
+    ui::BeginCard("PROJECTILES");
+    changed |= ui::Switch("Enabled##flight", &s.flight);
+    changed |= ui::Switch("Bullets", &s.flightBullets);
+    changed |= ui::Switch("Arrows and rockets", &s.flightArrows);
+    changed |= ui::Switch("Throwables", &s.flightThrows);
+    ui::Hint(s.flight && s.hitscan ? "Hitscan bullets is on (Player page), so bullets are left out." : "Changes how your shots and throws fly. The aimbot takes it into account.");
+    ui::EndCard();
+    ui::BeginCard("SPEED AND DROP");
+    changed |= ui::Slider("Speed", &s.flightSpeed, 0.05f, 5, "%.2fx");
+    changed |= ui::Slider("Gravity", &s.flightGravity, -3, 10, "%.1fx");
+    static const char* const kFalls[] = {"As usual", "At once", "After a distance"};
+    choice("Starts to drop", s.flightFalls, kFalls, 3);
+    if (int(s.flightFalls) == entities::kFallsLater) changed |= ui::Slider("Straight for", &s.flightStraight, 0, 300, "%.0f m");
+    changed |= ui::Slider("Bullet range", &s.flightRange, 0.05f, 5, "%.2fx");
+    ui::Hint("0 is no drop, and below 0 they rise.");
+    if (ui::Button("Back to normal")) {
+        s.flightSpeed = s.flightGravity = s.flightRange = s.flightOthers = 1;
+        s.flightFalls = s.flightPath = s.flightBounces = 0;
+        s.flightThrough = false;
+        changed = true;
+    }
+    ui::EndCard();
+    if (s.flight) CheatsStatus(entities::BallisticsWork() ? nullptr : "Something in the game was not as expected, so some projectiles fly as usual until the next start. Details are in FarCry5Trainer.log.");
+    ui::NextColumn();
+    ui::BeginCard("FLIGHT PATH");
+    static const char* const kPaths[] = {"Normal", "Homing", "Guided by view", "Corkscrew", "Wave", "Zigzag", "Drunk", "Boomerang"};
+    static const char* const kAbout[] = {"", "They turn to the nearest target ahead. The Aim page says who counts.", "They fly to what is under your crosshair, also when you look elsewhere on the way. The aimbot leaves them alone.", "", "", "", "", "They come back to you."};
+    choice("Path", s.flightPath, kPaths, entities::kFlightPaths);
+    int path = std::min(std::max(int(s.flightPath), 0), entities::kFlightPaths - 1);
+    if (path >= entities::kSpiralWay && path <= entities::kDrunkWay) {
+        changed |= ui::Slider("Width", &s.flightSize, 0.1f, 5, "%.1f m");
+        changed |= ui::Slider("Length", &s.flightLength, 2, 60, "%.0f m");
+    } else if (path) changed |= ui::Slider("Turning circle", &s.flightRadius, 1, 60, "%.0f m");
+    if (path == entities::kBoomerangWay) changed |= ui::Slider("Comes back after", &s.flightBack, 5, 150, "%.0f m");
+    if (*kAbout[path]) ui::Hint("%s", kAbout[path]);
+    ui::EndCard();
+    ui::BeginCard("BULLET HITS");
+    changed |= ui::Slider("Bounces", &s.flightBounces, 0, 20, "%.0f");
+    changed |= ui::Switch("Through everything", &s.flightThrough);
+    ui::Hint(s.flightThrough ? "Bullets do not stop at walls or people, so they do not bounce either." : "Bullets bounce off walls and the ground, not off people.");
+    ui::EndCard();
+    ui::BeginCard("EVERYBODY ELSE");
+    changed |= ui::Slider("Speed##others", &s.flightOthers, 0.05f, 3, "%.2fx");
+    ui::Hint("Of the bullets, arrows and rockets that others shoot. Slow ones can be dodged.");
+    ui::EndCard();
+    ui::EndCards();
+    if (changed) {
+        cheats::Apply();
+        g_cheatsDirty = true;
+    }
 }
 
 static void PlayerPage() {
@@ -1425,6 +1488,7 @@ void DrawMenu() {
         {nullptr, "Hits", ui::kStrokes, HitmarkerPage},
         {nullptr, "View", ui::kEye, ViewPage},
         {"Cheats", "Aim", ui::kCross, AimPage},
+        {nullptr, "Projectiles", ui::kBullet, ProjectilesPage},
         {nullptr, "Player", ui::kShield, PlayerPage},
         {nullptr, "Items", ui::kBag, ItemsPage},
         {nullptr, "Fun", ui::kSpin, FunPage},
@@ -1437,7 +1501,7 @@ void DrawMenu() {
     g_previewModel = false;
 
     ImVec2 screen = ImGui::GetIO().DisplaySize;
-    ImVec2 window(std::min(Px(780), screen.x), std::min(Px(800), screen.y));
+    ImVec2 window(std::min(Px(780), screen.x), std::min(Px(872), screen.y));
     ImGui::SetNextWindowPos(ImVec2(std::min(Px(60), (screen.x - window.x) / 2), std::min(Px(60), (screen.y - window.y) / 2)), ImGuiCond_FirstUseEver);
     ImGui::SetNextWindowSize(window);
     if (ImGui::Begin("IceWare", nullptr, ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse)) {

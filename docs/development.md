@@ -57,11 +57,13 @@ Without the script: `cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release`, t
 - `blur`: turns off the depth of field
 - `moves`: bunnyhop, and firing while sprinting
 - `projectiles`: hitscan bullets, and arrows and rockets that go to the target
+- `flight`: how projectiles fly (speed, drop, paths, bounces), and throws that go to the target
 - `classics`: stamina, oxygen, speed, stealth, slow motion, jammed weapons, countdowns, money, perks, crafting, the shop and fishing. Each part ends by itself when something is not as expected
 - `spin`: the spinbot
 - `body`: reads the bones of the player's own body for the model, and hides what the game draws
 - `tracers`: follows bullets for tracers and hitmarkers
 - `throws`: works out where a throw will land, and follows what is thrown
+- `melee`: how a bat, shovel or pipe would fly when it is thrown now
 - `visuals`: draws chams, boxes, skeletons, health bars, tracers and the preview
 - `labels`: the letters, and where the health bar and the texts around a box go
 - `cheats`: the settings of the Aim, Player, Fun and View pages

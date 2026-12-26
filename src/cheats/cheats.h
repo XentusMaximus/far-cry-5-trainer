@@ -26,6 +26,9 @@ struct Settings {
     // Aim assistance, see entities::Aim. The key is what has to be held to turn the view, or 0 for always.
     float aimMode = 0, aimPart = 0, aimDegrees = 10, aimDistance = 200, aimSmooth = 0, aimKey = VK_RBUTTON;
     bool aimMagic = false, aimVisible = true, aimEnemies = true, aimFriendlies = false, aimAnimals = false, aimShoot = false;
+    // How projectiles fly, see entities::Ballistics.
+    bool flight = false, flightBullets = true, flightArrows = true, flightThrows = true, flightThrough = false;
+    float flightSpeed = 1, flightGravity = 1, flightFalls = 0, flightStraight = 100, flightRange = 1, flightPath = 0, flightSize = 1, flightLength = 15, flightRadius = 15, flightBack = 30, flightBounces = 0, flightOthers = 1;
     // The body in third person, see entities::Spin.
     float yawMode = 0, yawAngle = 0, yawSpeed = 1.5f, yawWidth = 60;
     float pitchMode = 0, pitchAngle = 0, pitchSpeed = 1, pitchWidth = 60;

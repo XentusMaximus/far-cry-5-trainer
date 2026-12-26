@@ -3,6 +3,7 @@
 #include "blur.h"
 #include "classics.h"
 #include "damage.h"
+#include "flight.h"
 #include "hud.h"
 #include "moves.h"
 #include "projectiles.h"
@@ -30,6 +31,7 @@ static const struct { const char* key; bool Settings::*value; } kKeys[] = {
     {"speed", &Settings::fast}, {"jump", &Settings::jump}, {"noragdoll", &Settings::noRagdoll}, {"bunnyhop", &Settings::hop}, {"sprintfire", &Settings::sprintFire}, {"hitscan", &Settings::hitscan}, {"onehit", &Settings::oneHit}, {"slowmotion", &Settings::slow},
     {"fov", &Settings::fov}, {"viewmodel", &Settings::hands}, {"viewmodel.closer", &Settings::closer}, {"third", &Settings::third},
     {"aim.magic", &Settings::aimMagic}, {"aim.visible", &Settings::aimVisible}, {"aim.enemies", &Settings::aimEnemies}, {"aim.friendlies", &Settings::aimFriendlies}, {"aim.animals", &Settings::aimAnimals}, {"aim.shoot", &Settings::aimShoot},
+    {"flight", &Settings::flight}, {"flight.bullets", &Settings::flightBullets}, {"flight.arrows", &Settings::flightArrows}, {"flight.throws", &Settings::flightThrows}, {"flight.through", &Settings::flightThrough},
     {"pitch.middle", &Settings::pitchMiddle}, {"watermark", &Settings::watermark}, {"hidehud", &Settings::hideHud}, {"noblur", &Settings::noBlur}};
 static const struct { const char* key; float Settings::*value; } kNumbers[] = {
     {"rapidfire.speed", &Settings::rapidSpeed}, {"speed.times", &Settings::fastSpeed}, {"jump.times", &Settings::jumpTimes}, {"slowmotion.times", &Settings::slowSpeed},
@@ -38,6 +40,9 @@ static const struct { const char* key; float Settings::*value; } kNumbers[] = {
     {"third.back", &Settings::thirdBack}, {"third.right", &Settings::thirdRight}, {"third.up", &Settings::thirdUp}, {"third.key", &Settings::thirdKey}, {"menu.key", &Settings::menuKey}, {"crosshair.key", &Settings::crosshairKey}, {"hidehud.key", &Settings::hudKey},
     {"aim.mode", &Settings::aimMode}, {"aim.part", &Settings::aimPart}, {"aim.degrees", &Settings::aimDegrees}, {"aim.distance", &Settings::aimDistance},
     {"aim.smooth", &Settings::aimSmooth}, {"aim.key", &Settings::aimKey},
+    {"flight.speed", &Settings::flightSpeed}, {"flight.gravity", &Settings::flightGravity}, {"flight.falls", &Settings::flightFalls}, {"flight.straight", &Settings::flightStraight},
+    {"flight.range", &Settings::flightRange}, {"flight.path", &Settings::flightPath}, {"flight.size", &Settings::flightSize}, {"flight.length", &Settings::flightLength},
+    {"flight.radius", &Settings::flightRadius}, {"flight.back", &Settings::flightBack}, {"flight.bounces", &Settings::flightBounces}, {"flight.others", &Settings::flightOthers},
     {"yaw.mode", &Settings::yawMode}, {"yaw.angle", &Settings::yawAngle}, {"yaw.speed", &Settings::yawSpeed}, {"yaw.width", &Settings::yawWidth},
     {"pitch.mode", &Settings::pitchMode}, {"pitch.angle", &Settings::pitchAngle}, {"pitch.speed", &Settings::pitchSpeed}, {"pitch.width", &Settings::pitchWidth},
     {"look.mode", &Settings::lookMode}, {"look.angle", &Settings::lookAngle}, {"look.speed", &Settings::lookSpeed}, {"look.width", &Settings::lookWidth}};
@@ -106,6 +111,26 @@ void Apply() {
     a.distance = in(s.aimDistance, 10, 500);
     a.smooth = in(s.aimSmooth, 0, 2);
     entities::SetAim(a);
+    entities::Ballistics b;
+    if (!g_suspended && s.flight) {
+        b.bullets = s.flightBullets;
+        b.arrows = s.flightArrows;
+        b.throws = s.flightThrows;
+        b.speed = in(s.flightSpeed, 0.05f, 10);
+        b.gravity = in(s.flightGravity, -3, 10);
+        b.range = in(s.flightRange, 0.05f, 10);
+        b.falls = int(in(s.flightFalls, 0, entities::kFallStarts - 1));
+        b.straight = in(s.flightStraight, 0, 500);
+        b.path = int(in(s.flightPath, 0, entities::kFlightPaths - 1));
+        b.size = in(s.flightSize, 0, 10);
+        b.length = in(s.flightLength, 2, 100);
+        b.radius = in(s.flightRadius, 1, 100);
+        b.back = in(s.flightBack, 2, 300);
+        b.bounces = int(in(s.flightBounces, 0, 20) + 0.5f);
+        b.through = s.flightThrough;
+        b.others = in(s.flightOthers, 0.05f, 3);
+    }
+    entities::SetBallistics(b);
     entities::Spin spin;
     // Backwards is only for yaw.
     auto mode = [](float v, bool backwards) { int m = int(v); return m < 0 || m > entities::kSpinStatic || (m == entities::kSpinBackwards && !backwards) ? 0 : m; };

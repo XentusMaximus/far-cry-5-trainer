@@ -16,8 +16,8 @@ HeldWeaponFn g_heldGadget;
 AimThrowFn g_aimThrow;
 TerrainHeightFn g_terrainHeight;
 bool g_throwsReady;
-
-struct Launch { Vector from, speed; };
+Launch g_meleeLaunch;
+double g_meleeTime = -1;
 
 // Something that flies, or may do so soon.
 struct Thrown {
@@ -57,7 +57,10 @@ struct InHand { Object* handle; uint64_t id; Launch launch; bool aimed; double l
 InHand g_inHand;
 uint64_t g_letGo;  // the last thing that has left the hand
 
-Vector After(const Launch& l, float t) { return l.from + l.speed * t + Vector{0, 0, -0.5f * kThrowGravity * t * t}; }
+Vector After(const Launch& l, float t) {
+    float first = std::min(t, l.straight), then = t - first;
+    return l.from + l.speed * t + Vector{0, 0, -0.5f * l.falls * first * first - l.falls * first * then - 0.5f * l.later * then * then};
+}
 
 Object* EntityOf(Object* handle, uint64_t id) {
     if (!handle || At<uint64_t>(handle, 0) != id) return nullptr;
@@ -184,8 +187,10 @@ void WorkOutPath(Object* pawn, Object* handle, const Launch& launch, ThrowPath& 
     auto ground = [&](const Vector& p) { return At<Object*>(g_game.base, kTerrain) ? g_terrainHeight(nullptr, p.x, p.y) : -1; };
     bool above = at.z > ground(at) - 0.3f;  // not in a cave, which is below the terrain
     stop = "nothing";
+    Course course;
+    bool planned = PlanThrow(At<uint64_t>(handle, 0), launch.from, launch.speed, course);
     for (int i = 1; i <= kMostSteps; i++) {
-        Vector next = After(launch, i * kStep), place = next, normal = {0, 0, 1};
+        Vector next = planned ? Planned(course, at, kStep) : After(launch, i * kStep), place = next, normal = {0, 0, 1};
         out.lands = around.world && FindSolid(around, at, next, place, normal, stop);
         if (above && place.z < ground(place)) {
             Vector high = at, low = place;
@@ -255,7 +260,7 @@ void Follow(Object* handle, uint64_t id, uint32_t table) {
 void LogThrow(const Thrown& t, const char* how) {
     static volatile LONG lines;
     if (InterlockedIncrement(&lines) > 40) return;
-    const float* end = t.way.shot.points[t.way.shot.count - 1];
+    const float* end = t.way.shot.points[t.way.shot.count - 1].data();
     Vector hoped = After(t.launch, float(t.lands));
     Log("Throws: %s, class %x, %s after %.2f s and %.1f m at %.1f %.1f %.1f; predicted %.2f s to %.1f %.1f %.1f, off by %.2f m until then", t.mine ? "the player's" : "somebody's",
         t.table, how, t.moving - t.started, t.way.flown, end[0], end[1], end[2], t.known ? t.lands : 0, hoped.x, hoped.y, hoped.z, t.off);
@@ -381,6 +386,22 @@ void FollowThrows(Object* pawn) {
         InterlockedExchange(&g_pathWorks, 0);
         Log("Throws: what the player throws is not built as expected, so there is no prediction until the next start");
     }
+    static bool meleeWorks = true;
+    auto melee = [&] {
+        Launch launch;
+        Object* held = nullptr;
+        double lands = 0;
+        const char* stop = nullptr;
+        if (At<uint8_t*>(pawn, 0) != g_game.base + kHold.table || !MeleeLaunch(pawn, held, launch) || !Sensible(launch)) return;
+        WorkOutPath(pawn, held, launch, path, lands, stop);
+        aimed = true;
+        g_meleeLaunch = launch;
+        g_meleeTime = Seconds();
+    };
+    if (g_predictThrows && !aimed && meleeWorks && g_pathWorks && !Guarded(melee)) {
+        aimed = meleeWorks = false;
+        Log("Throws: a melee weapon is not built as expected, so there is no prediction for them until the next start");
+    }
     double now = Seconds();
     Vector player = {};
     auto place = [&] { player = At<Vector>(At<Object*>(At<Object*>(pawn, 8), 0x10), 0x60); };
@@ -437,6 +458,7 @@ void InstallThrows() {
                 Resolve(kDropFilter, g_dropFilter) && Resolve(kDropHits, g_dropHits) && Resolve(kPhysicsOf, g_physicsOf) && Resolve(kBodiesOf, g_bodiesOf) &&
                 Resolve(kBodyOf, g_bodyOf) && Resolve(kTerrainHeight, g_terrainHeight);
     if (!path) InterlockedExchange(&g_pathWorks, 0);
+    InstallMelee();
     bool ok = InstallFlyers(false);
     if (!ok) InterlockedExchange(&g_throwsWork, 0);
     g_throwsReady = ok;

@@ -45,7 +45,7 @@ set(TRAINER
 # What reads and changes the game itself
 set(INGAME
   src/game/entities.cpp src/game/hidden.cpp src/game/memory.cpp src/game/names.cpp
-  src/cheats/aim.cpp src/cheats/blur.cpp src/cheats/bob.cpp src/cheats/body.cpp src/cheats/classics.cpp src/cheats/damage.cpp src/cheats/grip.cpp src/cheats/hud.cpp src/cheats/moves.cpp src/cheats/projectiles.cpp src/cheats/reticle.cpp src/cheats/spin.cpp src/cheats/throws.cpp src/cheats/tracers.cpp src/cheats/view.cpp src/cheats/weapons.cpp)
+  src/cheats/aim.cpp src/cheats/blur.cpp src/cheats/bob.cpp src/cheats/body.cpp src/cheats/classics.cpp src/cheats/damage.cpp src/cheats/flight.cpp src/cheats/grip.cpp src/cheats/hud.cpp src/cheats/melee.cpp src/cheats/moves.cpp src/cheats/projectiles.cpp src/cheats/reticle.cpp src/cheats/spin.cpp src/cheats/throws.cpp src/cheats/tracers.cpp src/cheats/view.cpp src/cheats/weapons.cpp)
 add_library(FarCry5Trainer SHARED ${TRAINER} ${INGAME})
 # The same trainer with made-up people, for the stand-in
 add_library(FarCry5TrainerTest SHARED EXCLUDE_FROM_ALL ${TRAINER} tests/fake_entities.cpp)

@@ -63,7 +63,7 @@ The **Tracers** page draws a line along the way of each bullet, from the muzzle 
 - **Stay for** is how long a line stays after the hit, and **Fade out over** is how long it then takes to disappear.
 - **Show through walls** draws the parts behind something faintly. Without it they are left out.
 - **Hitmarker** puts a cross where a tracer hits a person, an animal or anything else with health. It fades with its line. The mark over the crosshair is on a page of its own, see below.
-- **Throw prediction** draws the way of dynamite, a grenade or a knife while you aim it, up to the first solid thing it hits, with a ring where it lands. Leaves do not stop it. The line changes its color when somebody is in the way. What happens after the first hit, such as bouncing or rolling, is not predicted.
+- **Throw prediction** draws the way of dynamite, a grenade, a knife or a melee weapon such as a bat or a shovel while you aim to throw it, up to the first solid thing it hits, with a ring where it lands. Leaves do not stop it. The line changes its color when somebody is in the way. What happens after the first hit, such as bouncing or rolling, is not predicted.
 - **Throw tracers** draw the way that a thrown thing really took, with all its bounces, until it is gone or lies still. Yours and everybody else's have their own switch and color. The times, the thickness and showing through walls are the same as for bullets.
 - Arrows, rockets and other projectiles use the colors and switches of the bullets. They have no hitmarker. Flames have no tracers. The settings are saved in `visuals.ini`.
 
@@ -72,7 +72,7 @@ The **Tracers** page draws a line along the way of each bullet, from the muzzle 
 The **Aim** page, for the solo campaign only:
 
 - **Snap** turns your view to the target while you hold the key you choose. **Smoothing** is about how long the turn takes.
-- **Silent** leaves your view alone and turns only the bullets, arrows and rockets you fire.
+- **Silent** leaves your view alone and turns only the bullets, arrows and rockets you fire and what you throw.
 - **Autoshoot** fires by itself as soon as a target can be hit. With snap it waits until your view is on the target. It works with guns, not with bows, launchers, flamethrowers or melee weapons, and not while the menu is open.
 - **Magic bullet** starts your bullets right in front of the target, so cover does not stop them. It works with every mode, also with the mode off.
 - **Targets**: enemies, friendlies and animals each have a switch. Neutral people are never targets. Animals are all of them, also tame ones.
@@ -80,7 +80,8 @@ The **Aim** page, for the solo campaign only:
 - Snap and silent aim ahead of moving targets and a little higher when the bullet falls.
 - Arrows and rockets are aimed by their own speed and fall, so bows, crossbows and launchers work with every mode. Arrows first fly straight and only then begin to fall, and both parts count. An arrow is aimed once, when it leaves the bow. A rocket keeps following its target. With snap this only corrects a few degrees, so your view has to be on the target.
 - Very slow projectiles have a limit: a target that is out of reach is aimed at directly.
-- It works on foot. Thrown things only follow the snap.
+- It works on foot.
+- **Throws** are aimed too: grenades, knives, and melee weapons such as bats and shovels. With silent aim they are led to the target all the way, and thrown harder when it is far away, so that they arrive in about a second.
 
 The settings are saved in `cheats.ini`, the circle in `visuals.ini`.
 
@@ -236,6 +237,18 @@ The **Player** page has the cheats for your body, your weapons and your enemies,
 - **Line won't break**: the fishing line stays whole.
 
 Money, perk points and what you buy or craft are saved in your save game. Copy the save game first if you want to go back.
+
+## How projectiles fly
+
+The **Projectiles** page changes how your bullets, arrows, rockets and throwables fly. Switch on **Enabled**, then choose for which of them. The aimbot aims for the new speed and drop, tracers show the new way, and the prediction of throws does too. The settings are saved in `cheats.ini`.
+
+- **Speed** and **Gravity** are times the usual. With 0 gravity nothing drops, below 0 it rises. **Starts to drop** decides when: as the weapon does it, at once, or after a distance.
+- **Bullet range** makes bullets vanish sooner or fly farther. A slowed bullet is gone after 15 seconds, or later when it would have flown for longer by itself.
+- **Path**: *Homing* turns to the nearest target ahead, which the Aim page chooses. *Guided by view* flies to the exact spot under your crosshair and follows when you look elsewhere. People and animals close to the crosshair count as well, moving ones are led, and the aimbot and magic bullet leave guided shots alone. *Boomerang* turns around after a distance and comes back. *Corkscrew*, *Wave*, *Zigzag* and *Drunk* go around the usual way, as wide and as long as you set.
+- **Bounces** lets bullets bounce off walls and the ground. **Through everything** lets them pass through walls and people.
+- **Everybody else** makes the shots of others slower or faster, so that you can dodge them.
+
+Guns whose bullets hit at once in the game get bullets that need time to fly (300 meters per second at normal speed) as soon as you change more than **Through everything**. **Hitscan bullets** on the Player page wins over all this for bullets. Flames and thrown fire are left alone.
 
 ## If something does not work
 

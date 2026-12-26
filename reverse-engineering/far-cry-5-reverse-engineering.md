@@ -312,6 +312,24 @@ The person confirmed hitscan bullets, aimed bows and tracers of projectiles in t
 - `0xceaff0(entity, place, 0)` moves an entity, `0xce9420(entity, angles)` turns it, `0x252c00(angles, direction)` makes angles from a direction.
 - Strategies: arrows `0x443d5c8`, projectiles `0x443b7b0`, automatic crossbow `0x443d898`.
 
+### Changing how projectiles fly
+
+Confirmed in the game by the person: shots guided to the spot under the crosshair, and grenades and melee weapons that go to a target. The other paths, bounces and going through walls are only tested with imitated projectiles.
+
+- **What a hit costs a bullet:** each bullet has an energy at `+0x64`. In `0x1dd3320` each thing it hits takes that thing's number x `+0x710` of the strategy, and a number of 999999 stops everything. With 0 at `+0x710` a bullet goes through all.
+- **Turning a bullet:** the step `+0x1C` and the way `+0x28` before phase 1. The velocity `+0x34` only counts for guns with byte `+0x510` of the values set, once the bullet has flown far enough to fall.
+- **Moving anything else:** `0xad8700(handle*)` gives the component that moves an entity. Its method 9 wakes it up, 56 sets the velocity and 58 gets it. For `CRigidPhysComponent` (`0x4237c10`) these are `0xba4fb0` and `0xb73b90` with the body at `+0xE8`, for `CParticlePhysComponent` (`0x423c2d0`) `0xba4f90` with the body at `+0x150`. Grenades and thrown melee weapons are rigid bodies.
+- To hit somebody with a throw, turning it once was not enough. The trainer sets the velocity again in each update.
+
+### Thrown melee weapons
+
+- A bat, shovel or pipe that is thrown is **an arrow**: `CWeaponFireProjectileStrategy` (`0x443b7b0`, weapon `+0x1E0` while a throw is aimed) launches a `CArrow` that has a rigid body, so `0xf48d00` gives null for it. `CWeaponThrowStrategy` (`0x443df48`) looks like the right class, but its method 12 (`0x1e38060`) never ran for the player's throws.
+- **In the strategy:** `+0xB98` handle of the thing that is loaded, `+0xAD0` values, `+0xADC` bone where it starts. `0x10f6d40(handle*)` gives the `CArrow`. The weapon's `+0x550` (aimed) goes above 0 while the throw is aimed.
+- **Start and direction:** method 79 (`0x1e0f480`) asks method 83 (`0x1d8ced0`), which takes the bone's place (`0xc44c10`), the player's eye and view (`0x1d92380`), moves and tilts them by the weapon's values (`0x1d6e0a0`), turns the way to what is under the crosshair (`0x1d6a8e0`) and adds the spread (`0x1d6ba30`, which changes the strategy, so the prediction leaves it out). Launch: `0x1d8dcb0`, then `0x1d2a5f0` of the arrow.
+- **Speed:** `+0x38` of the arrow's values x the curve at `+0x78` for the arrow's `+0x238` x the arrow's `+0x680`. A curve is read with `0x2f3970(curve, x)`. A share of the player's speed is added: `+0x98C` right, `+0x990` up, `+0x994` ahead, in the strategy's values.
+- **Fall:** the same two parts as for arrows. Seen in the game for one weapon: 35 m/s, no gravity for 0.1 s, then 10 m/s².
+- **How well the prediction fits:** start and direction were right in almost every throw (0.00 m, 0.2 degrees). The speed was right for throws that were aimed fully (35 m/s). Quick ones left slower than predicted, such as 27.4 instead of 30.9 and 18.1 instead of 25.1 m/s, so the speed still changes at the very end. In full throws without a target the weapon was 2.2 to 2.6 m off after one second and about 33 m, and more later. So something slows it down in the air, such as damping of the rigid body. That was not looked into.
+
 ### What rays and bodies collide with
 
 - The collision filter is Havok's hkpGroupFilter, changed by the game: `0x35EC060(filter, out, info, info)`. A body's info has its layer in the lowest 5 bits. A ray's info is `0x10000` plus a mask, where bit n is for layer n + 1; layer 0 always counts. Two bodies are looked up in the filter's table at `+0x50`, one row of 32 bits for each layer.
@@ -679,6 +697,7 @@ No name was found for `zm_dlc2_pap06`, `dlc3_pap_01`, `dlc3_pap_03`, `pap_dlc4_0
 - The buffer value `FireGlowEV` in `CGlobalShaderParameterProvider` exists and is not used yet.
 - `properties.csv` is incomplete, and it was read by a script that pairs each name with the number next to it. **Check an offset before writing to it.** Entries of nested groups can count from the start of the group.
 
+- What slows a thrown melee weapon down in the air (section 9) is not known.
 - How thrown things bounce and roll is not worked out, so the prediction ends at the first hit.
 - Which class moves things thrown by others was not seen.
 - Whether opened shop items stay open in a save game, and which countdowns on the screen are activities and which have names, was not tried.
