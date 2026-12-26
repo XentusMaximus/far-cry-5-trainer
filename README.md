@@ -4,7 +4,7 @@ An internal trainer for the single-player campaign of Far Cry 5. It runs inside 
 
 ![The Chams page with its preview](docs/chams.png)
 
-> **Solo campaign only.** Do not use it in co-op or Arcade. The trainer does not start while Easy Anti-Cheat is running, and it does nothing to get around it.
+> **Solo campaign only.** Do not use it in co-op or Arcade (most of the things wont work, since we are not using the online structs for them anyway).
 
 ## Features
 
