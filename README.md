@@ -33,11 +33,11 @@ An internal trainer for the single-player campaign of Far Cry 5. It runs inside 
   <img src="docs/player.png" width="49%" alt="The Player page">
 </p>
 <p>
-  <img src="docs/model.png" width="49%" alt="The Model page with the joints of a model">
+  <img src="docs/projectiles.png" width="49%" alt="The Projectiles page">
   <img src="docs/view.png" width="49%" alt="The View page">
 </p>
 <p>
-  <img src="docs/projectiles.png" width="49%" alt="The Projectiles page">
+  <img src="docs/model.png" width="49%" alt="The Model page with the joints of a model">
 </p>
 
 The [user guide](docs/guide.md) explains every page, and the [player model guide](docs/player-model.md) shows how to use your own character.
