@@ -212,13 +212,13 @@ bool Line(FILE* f, uint8_t* out, int width) {
 
 }  // namespace
 
-bool Contents(const std::wstring& path, std::vector<uint8_t>& out) {
+bool Contents(const std::wstring& path, std::vector<uint8_t>& out, int64_t most) {
     HANDLE f = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, 0, nullptr);
     if (f == INVALID_HANDLE_VALUE) return false;
     LARGE_INTEGER size = {};
     DWORD got = 0;
     out.clear();
-    if (GetFileSizeEx(f, &size) && size.QuadPart > 0 && size.QuadPart <= (256 << 20)) {
+    if (GetFileSizeEx(f, &size) && size.QuadPart > 0 && size.QuadPart <= most) {
         out.resize(size_t(size.QuadPart));
         if (!ReadFile(f, out.data(), DWORD(out.size()), &got, nullptr)) got = 0;
     }

@@ -28,7 +28,7 @@ Look at the license before you share a model or pictures of it.
 | **Shape** | One character that is built like a person. Size and direction don't matter, it is turned upright and made as tall as the game's body |
 | **Bones** | Best with bones. The names used by Mixamo, VRoid, Daz, Unreal, Valve, 3ds Max Biped, Character Creator and Rigify are known, and so are most others. Without them, IceWare makes its own |
 | **Textures** | Inside of the file, or beside it under the name that the model has for them. The type may differ, so `Skin.png` is found for `Skin.tga` |
-| **Limits** | 256 MB and 2 million triangles. GLB files must not use Draco or Meshopt compression |
+| **Limits** | 2 GB and 10 million triangles. A very detailed model costs frames. GLB files must not use Draco or Meshopt compression |
 
 ## Models from Blender
 

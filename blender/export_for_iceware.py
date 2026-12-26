@@ -23,7 +23,7 @@ import mathutils.kdtree
 # game is not found. Example: FOLDER = r"D:\Games\Far Cry 5\bin\FarCry5Trainer\models"
 FOLDER = r""
 
-MOST_TRIANGLES = 1900000  # IceWare reads up to 2 million
+MOST_TRIANGLES = 10000000  # that IceWare reads. The export never makes a model simpler, it only says when there are more
 MARK = "--iceware"
 
 
@@ -170,7 +170,7 @@ def pick():
 
 # ---------------------------------------------------------------- hair that is made of single strands
 
-MOST_STRANDS = 24000
+MOST_STRANDS = 300000  # of one kind of hair
 POINTS = 7  # along each strand
 
 
@@ -792,23 +792,6 @@ def triangles_of(objects):
     return count
 
 
-def lighten(objects):
-    """Takes smoothing down until IceWare can read it, and thins it out if that is not enough."""
-    for o in objects:
-        for m in o.modifiers:
-            if m.type == "SUBSURF":
-                m.levels = min(m.levels, 1)
-            elif m.type == "MULTIRES":
-                m.levels = min(m.levels, 2)
-    bpy.context.view_layer.update()
-    count = triangles_of(objects)
-    if count > MOST_TRIANGLES:
-        for o in objects:
-            if o.type == "MESH":
-                o.modifiers.new("IceWare", "DECIMATE").ratio = 0.9 * MOST_TRIANGLES / count
-        bpy.context.view_layer.update()
-
-
 def export(target, folder):
     if bpy.context.object and bpy.context.object.mode != "OBJECT":
         bpy.ops.object.mode_set(mode="OBJECT")
@@ -836,9 +819,9 @@ def export(target, folder):
             done.add(o.data.name)
             one_layer(o, used)
     count = triangles_of(objects)
+    say("%d triangles." % count)
     if count > MOST_TRIANGLES:
-        say("This model is very detailed (%d triangles), so it is made simpler." % count)
-        lighten(objects)
+        say("CAREFUL: that is more than IceWare can read, which is 10 million. Turn down its subdivision or hair in Blender.")
     for o in bpy.context.view_layer.objects:
         o.select_set(False)
     if bones:

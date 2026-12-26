@@ -19,7 +19,7 @@ struct Pixels {
 std::wstring Wide(const std::string& text);
 std::string Narrow(const std::wstring& text);
 
-bool Contents(const std::wstring& path, std::vector<uint8_t>& out);  // all of a file, at most 256 MB
+bool Contents(const std::wstring& path, std::vector<uint8_t>& out, int64_t most = 256 << 20);  // all of a file, unless it is larger
 
 // Whatever Windows can read. A picture with a side above "largest" is made smaller.
 bool Read(IWICImagingFactory* factory, const std::wstring& path, UINT largest, Pixels& out);

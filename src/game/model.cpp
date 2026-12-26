@@ -142,7 +142,8 @@ struct Raw {
     explicit Raw(Model& m) : out(m) { given.fill(-1); }
 };
 
-constexpr size_t kMostTriangles = 2000000;
+constexpr size_t kMostTriangles = 10000000;
+constexpr int64_t kLargest = 2000ll << 20;  // of a file
 
 struct Folder {
     IWICImagingFactory* factory;
@@ -299,7 +300,7 @@ bool ReadFbx(const Folder& folder, const std::wstring& name, const std::vector<u
         const ufbx_mesh* mesh = n->mesh;
         if (!mesh || !n->visible || !mesh->num_triangles) continue;
         total += mesh->num_triangles;
-        if (total > kMostTriangles) { ufbx_free_scene(scene); told = "This model has too many triangles. 2 million is the most."; return false; }
+        if (total > kMostTriangles) { ufbx_free_scene(scene); told = "This model has too many triangles. 10 million is the most."; return false; }
         const ufbx_skin_deformer* skin = mesh->skin_deformers.count ? mesh->skin_deformers.data[0] : nullptr;
         if (skin && !skins.count(skin)) {
             Skin s;
@@ -370,7 +371,7 @@ bool ReadFbx(const Folder& folder, const std::wstring& name, const std::vector<u
 
 cgltf_result ReadWide(const cgltf_memory_options*, const cgltf_file_options*, const char* path, cgltf_size* size, void** data) {
     std::vector<uint8_t> bytes;
-    if (!picture::Contents(picture::Wide(path), bytes) || (*size && bytes.size() < *size)) return cgltf_result_file_not_found;
+    if (!picture::Contents(picture::Wide(path), bytes, kLargest) || (*size && bytes.size() < *size)) return cgltf_result_file_not_found;
     *data = malloc(bytes.size());
     if (!*data) return cgltf_result_out_of_memory;
     memcpy(*data, bytes.data(), bytes.size());
@@ -544,7 +545,7 @@ bool ReadGltf(const Folder& folder, const std::wstring& name, const std::vector<
             if (!at || part.type != cgltf_primitive_type_triangles) continue;
             const size_t count = part.indices ? part.indices->count : at->count;
             total += count / 3;
-            if (total > kMostTriangles) { told = "This model has too many triangles. 2 million is the most."; return false; }
+            if (total > kMostTriangles) { told = "This model has too many triangles. 10 million is the most."; return false; }
             const uint32_t base = uint32_t(out.vertices.size()), first = uint32_t(out.indices.size());
             for (size_t i = 0; i < at->count; i++) {
                 Vertex v = {};
@@ -987,7 +988,7 @@ bool Read(IWICImagingFactory* factory, const std::wstring& path, Model& out, std
     out = {};
     told.clear();
     std::vector<uint8_t> bytes;
-    if (!picture::Contents(path, bytes)) { told = "This file can't be opened, or it is larger than 256 MB."; return false; }
+    if (!picture::Contents(path, bytes, kLargest)) { told = "This file can't be opened, or it is larger than 2 GB."; return false; }
     const size_t slash = path.find_last_of(L'\\') + 1, dot = path.find_last_of(L'.');
     const Folder folder = {factory, path.substr(0, slash)};
     const std::wstring name = path.substr(slash), end = path.substr(dot);

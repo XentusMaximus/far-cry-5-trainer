@@ -511,6 +511,8 @@ void Take(const std::shared_ptr<Loaded>& loaded) {
     if (g_vertices && g_indices && MakeLooks()) return;
     Log("Model: there is not enough memory on the graphics card");
     DropModel();
+    FileLock lock;
+    g_told = "The graphics card has no room for this model.";
 }
 
 void DropSamplePicture() {

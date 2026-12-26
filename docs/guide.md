@@ -182,7 +182,7 @@ Which files work:
 - **Blender files** (`.blend`) have to be exported first, and the `blender` folder does that for you. Drop the file on `Export for IceWare.bat`. Or open it in Blender, click **Scripting**, **Open**, choose `export_for_iceware.py` and press the play button. It takes the character without floor, lights and cameras, simplifies its materials to their color textures, and saves a GLB in the `models` folder. The `.blend` file itself is not changed.
 - **Textures** are looked for in the folder of the model and in `textures` inside of it. Each one needs the name that the model has for it, or the name of its material. The type doesn't matter, so `Skin.tga.png` is found for `Skin.tga`. The Model page lists the ones that are missing, and a texture that is added later shows up by itself.
 - **Size and direction** don't matter, it is turned upright and made as tall as the game's body.
-- Files up to 256 MB and 2 million triangles. GLB files with Draco or Meshopt compression have to be exported again without it.
+- Files up to 2 GB and 10 million triangles. A very detailed model costs frames. GLB files with Draco or Meshopt compression have to be exported again without it.
 
 The model moves like the player, its feet stand on the ground, and its hands hold the weapon. It is lit by the game and has a shadow. The spinbot turns it, and the chams of your own body work on it. Hair, clothes and faces don't move by themselves. **Hands on the weapon** can be switched off when the arms look strange, which can happen with very short or long ones. The settings are saved in `model.ini`.
 
