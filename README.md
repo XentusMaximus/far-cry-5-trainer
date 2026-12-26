@@ -20,7 +20,7 @@ An internal trainer for the single-player campaign of Far Cry 5. It runs inside 
 | **Tracers** | Lines that follow each bullet and each throw, hitmarkers, and where a throw will land |
 | **Crosshair** | Your own crosshair: a few shapes or one that you draw yourself, with color, outline and rotation |
 | **Hits** | A mark that you draw yourself and a sound of your choice when you hurt somebody |
-| **View** | Field of view, weapon position, third person, no depth of field, hiding the game's HUD and a watermark |
+| **View** | Field of view, weapon position, third person, no depth of field, hiding the game's HUD, a watermark and the menu's theme |
 | **Aim** | Aimbot (snap or silent) for guns, bows, launchers and throws, with autoshoot, and magic bullets, with a choice of targets |
 | **Projectiles** | Speed, drop and range of bullets, arrows, rockets and throws, homing, guided and other flight paths, bouncing bullets, slower enemy shots |
 | **Player** | God mode, infinite ammo, throwables, stamina and oxygen, no spread, recoil, overheat or camera bob, rapid fire, shooting while sprinting, hitscan bullets, super speed, higher jumps, no ragdoll, auto bunnyhop, one hit kill, stealth, jammed enemy weapons |
@@ -38,6 +38,7 @@ An internal trainer for the single-player campaign of Far Cry 5. It runs inside 
 </p>
 <p>
   <img src="docs/model.png" width="49%" alt="The Model page with the joints of a model">
+  <img src="docs/gamesense.png" width="49%" alt="The Chams page in the Gamesense theme">
 </p>
 
 The [user guide](docs/guide.md) explains every page, and the [player model guide](docs/player-model.md) shows how to use your own character.

@@ -76,7 +76,8 @@ Without the script: `cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release`, t
 - `hitsound`: reads and plays the hit sound
 - `drawing`: the field to draw them on
 - `preview`: the window with the preview, and its drag and drop
-- `widgets`: the look of the menu and its controls
+- `widgets`: the look of the menu and its controls, in both themes. Take colors from `ui::palette`, so that they fit the theme
+- `gamesense`: what only the Gamesense theme has, such as its window, sidebar and icons
 - `input`: keeps the mouse and keyboard away from the game while the menu is open
 
 ## Tests and libraries

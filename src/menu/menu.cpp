@@ -664,6 +664,11 @@ static void ViewPage() {
     ui::Hint("The name, frames per second and time at the top right. It stays when the menu is closed.");
     ui::EndCard();
     ui::BeginCard("MENU");
+    int theme = int(s.theme);
+    if (ui::Choice("Theme", &theme, ui::kThemeNames, ui::kThemes)) {
+        s.theme = float(theme);
+        changed = true;
+    }
     changed |= KeyRow(s, kMenuKey);
     ui::EndCard();
     ui::EndCards();
@@ -1099,15 +1104,12 @@ void DrawWatermark() {
 // A list of the pictures in the folder. Returns true when another one was chosen.
 static bool ImageChoice(std::string& file, const std::vector<std::string>& images) {
     bool changed = false;
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(ui::Px(9), ui::Px(8)));
-    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(ui::Px(8), ui::Px(8)));
-    if (ImGui::BeginCombo("##image", file.empty() ? "The game's own" : file.c_str())) {
-        if (ImGui::Selectable("The game's own", file.empty()) && !file.empty()) file.clear(), changed = true;
+    if (ui::BeginList("##image", file.empty() ? "The game's own" : file.c_str())) {
+        if (ui::ListItem("The game's own", file.empty())) file.clear(), changed = true;
         for (const std::string& n : images)
-            if (ImGui::Selectable(n.c_str(), n == file) && n != file) file = n, changed = true;
-        ImGui::EndCombo();
+            if (ui::ListItem(n.c_str(), n == file)) file = n, changed = true;
+        ui::EndList();
     }
-    ImGui::PopStyleVar(2);
     return changed;
 }
 
@@ -1286,8 +1288,8 @@ static void BonesCard() {
     const float scale = std::min(high * .97f, wide / 2 / most * .97f);
     auto place = [&](const rigger::Point& p) { return ImVec2(at.x + wide / 2 - p.x * scale, at.y + high / 2 - (p.z - .5f) * scale); };
     ImDrawList* d = ImGui::GetWindowDrawList();
-    d->AddRectFilled(at, ImVec2(at.x + wide, at.y + high), IM_COL32(8, 14, 23, 255), ui::Px(6));
-    for (const auto& r : outline.runs) d->AddRectFilled(place({r.to, r.z + outline.cell}), place({r.from, r.z}), IM_COL32(58, 74, 96, 255));
+    d->AddRectFilled(at, ImVec2(at.x + wide, at.y + high), ui::palette.picture, ui::Round(6));
+    for (const auto& r : outline.runs) d->AddRectFilled(place({r.to, r.z + outline.cell}), place({r.from, r.z}), ui::palette.shape);
     const ImVec2 mouse = ImGui::GetIO().MousePos;
     if (pressed) {
         float least = ui::Px(14) * ui::Px(14);
@@ -1473,26 +1475,26 @@ static void ConfigsPage() {
 // ---------------------------------------------------------------- the window
 
 void DrawMenu() {
-    static const struct Page { const char *section, *name; ui::Icon icon; void (*draw)(); } kPages[] = {
-        {"World", "Lighting", ui::kSun, LightPage},
-        {nullptr, "Things", ui::kDrop, ThingsPage},
-        {nullptr, "Picker", ui::kTarget, PickerPage},
-        {nullptr, "Textures", ui::kPicture, TexturesPage},
-        {nullptr, "Skybox", ui::kDome, SkyPage},
-        {"Visuals", "Chams", ui::kPerson, ChamsPage},
-        {nullptr, "ESP", ui::kBox, EspPage},
-        {nullptr, "Local", ui::kHand, LocalPage},
-        {nullptr, "Model", ui::kPerson, ModelPage},
-        {nullptr, "Tracers", ui::kBullet, TracersPage},
-        {nullptr, "Crosshair", ui::kPlus, CrosshairPage},
-        {nullptr, "Hits", ui::kStrokes, HitmarkerPage},
-        {nullptr, "View", ui::kEye, ViewPage},
-        {"Cheats", "Aim", ui::kCross, AimPage},
-        {nullptr, "Projectiles", ui::kBullet, ProjectilesPage},
-        {nullptr, "Player", ui::kShield, PlayerPage},
-        {nullptr, "Items", ui::kBag, ItemsPage},
-        {nullptr, "Spinbot", ui::kSpin, FunPage},
-        {"Settings", "Configs", ui::kFile, ConfigsPage},
+    static const struct Page { const char *section, *name; ui::Icon icon; void (*draw)(); ui::Group group; } kPages[] = {
+        {"World", "Lighting", ui::kSun, LightPage, ui::kWorldGroup},
+        {nullptr, "Things", ui::kDrop, ThingsPage, ui::kWorldGroup},
+        {nullptr, "Picker", ui::kTarget, PickerPage, ui::kWorldGroup},
+        {nullptr, "Textures", ui::kPicture, TexturesPage, ui::kWorldGroup},
+        {nullptr, "Skybox", ui::kDome, SkyPage, ui::kWorldGroup},
+        {"Visuals", "Chams", ui::kPerson, ChamsPage, ui::kVisualsGroup},
+        {nullptr, "ESP", ui::kBox, EspPage, ui::kVisualsGroup},
+        {nullptr, "Local", ui::kHand, LocalPage, ui::kVisualsGroup},
+        {nullptr, "Model", ui::kPerson, ModelPage, ui::kModelGroup},
+        {nullptr, "Tracers", ui::kBullet, TracersPage, ui::kVisualsGroup},
+        {nullptr, "Crosshair", ui::kPlus, CrosshairPage, ui::kVisualsGroup},
+        {nullptr, "Hits", ui::kStrokes, HitmarkerPage, ui::kVisualsGroup},
+        {nullptr, "View", ui::kEye, ViewPage, ui::kVisualsGroup},
+        {"Cheats", "Aim", ui::kCross, AimPage, ui::kAimGroup},
+        {nullptr, "Projectiles", ui::kBullet, ProjectilesPage, ui::kAimGroup},
+        {nullptr, "Player", ui::kShield, PlayerPage, ui::kPlayerGroup},
+        {nullptr, "Items", ui::kBag, ItemsPage, ui::kPlayerGroup},
+        {nullptr, "Spinbot", ui::kSpin, FunPage, ui::kModelGroup},
+        {"Settings", "Configs", ui::kFile, ConfigsPage, ui::kConfigsGroup},
     };
     static int current = 0;
     using ui::Px;
@@ -1501,50 +1503,89 @@ void DrawMenu() {
     g_previewModel = false;
 
     ImVec2 screen = ImGui::GetIO().DisplaySize;
-    ImVec2 window(std::min(Px(780), screen.x), std::min(Px(872), screen.y));
+    ImVec2 window(std::min(Px(780), screen.x), std::min(Px(ui::Gamesense() ? 780 : 872), screen.y));
     ImGui::SetNextWindowPos(ImVec2(std::min(Px(60), (screen.x - window.x) / 2), std::min(Px(60), (screen.y - window.y) / 2)), ImGuiCond_FirstUseEver);
     ImGui::SetNextWindowSize(window);
     if (ImGui::Begin("IceWare", nullptr, ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse)) {
-        float side = Px(172);
         ImVec2 at = ImGui::GetWindowPos(), size = ImGui::GetWindowSize();
         menuAt = at;
         menuSize = size;
-        ImDrawList* d = ImGui::GetWindowDrawList();
-        d->AddRectFilled(at, ImVec2(at.x + side, at.y + size.y), IM_COL32(10, 17, 27, 255), Px(10), ImDrawFlags_RoundCornersLeft);
-        d->AddLine(ImVec2(at.x + side, at.y), ImVec2(at.x + side, at.y + size.y), ImGui::GetColorU32(ImGuiCol_Border));
-
-        ImGui::PushStyleColor(ImGuiCol_ChildBg, IM_COL32(0, 0, 0, 0));
-        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(Px(12), Px(16)));
-        ImGui::BeginChild("sidebar", ImVec2(side, 0), ImGuiChildFlags_AlwaysUseWindowPadding, ImGuiWindowFlags_NoScrollbar);
-        ui::Logo("IceWare", "Far Cry 5");
-        ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(ImGui::GetStyle().ItemSpacing.x, Px(3)));
-        for (int i = 0; i < IM_ARRAYSIZE(kPages); i++) {
-            if (kPages[i].section) ui::Heading(kPages[i].section);
-            if (ui::NavItem(kPages[i].name, kPages[i].icon, i == current)) current = i;
-        }
-        ImGui::PopStyleVar();
-        if (ImGui::GetCursorPosY() <= ImGui::GetWindowHeight() - Px(74)) {  // left out when a small screen has no room
-            ImGui::SetCursorPosY(ImGui::GetWindowHeight() - Px(74));
-            ImGui::SetCursorPosX(ImGui::GetCursorPosX() + Px(8));
-            ImGui::BeginGroup();
-            char key[32];
+        if (ui::Gamesense()) {
+            // The groups are icons at the left, and the pages of a group are tabs above the page.
+            static int last[ui::kGroupCount] = {-1, -1, -1, -1, -1, -1};
+            const ui::Group group = kPages[current].group;
+            last[group] = current;
+            ui::WindowBack();
+            const float edge = Px(8), side = Px(84);
+            ImGui::SetCursorPos(ImVec2(edge, edge));
+            ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(0, 0));
+            ImGui::BeginChild("groups", ImVec2(side, size.y - edge * 2), 0, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
+            for (int g = 0; g < ui::kGroupCount; g++) {
+                if (!ui::GroupItem(ui::Group(g), g == group) || g == group) continue;
+                current = last[g];
+                for (int i = 0; current < 0; i++) if (kPages[i].group == g) current = i;
+            }
+            char key[32], below[64];
             input::KeyName(cheats::MenuKey(), key, sizeof(key));
-            ui::Hint("%.0f FPS\n%s: show or hide\nEnd: switch off", ImGui::GetIO().Framerate, key);
-            ImGui::EndGroup();
-        }
-        ImGui::EndChild();
+            snprintf(below, sizeof(below), "%.0f FPS\n[%s]", ImGui::GetIO().Framerate, key);
+            ui::SidebarNote(below);
+            ImGui::EndChild();
 
-        ImGui::SameLine(0, 0);
-        ImGui::PopStyleVar();
-        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(Px(18), Px(16)));
-        ImGui::PushID(current);  // each page keeps its own scroll position
-        ImGui::BeginChild("page", ImVec2(0, 0), ImGuiChildFlags_AlwaysUseWindowPadding);
-        ImGui::PopStyleVar();
-        ImGui::PopStyleColor();
-        ui::Title(kPages[current].name);
-        kPages[current].draw();
-        ImGui::EndChild();
-        ImGui::PopID();
+            const ImVec2 room(size.x - edge * 2 - side - Px(26), size.y - edge * 2 - Px(28));
+            ImGui::SetCursorPos(ImVec2(edge + side + Px(20), edge + Px(12)));
+            ImGui::BeginChild("tabs", ImVec2(room.x, Px(24)), 0, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
+            for (int i = 0; i < IM_ARRAYSIZE(kPages); i++)
+                if (kPages[i].group == kPages[current].group && ui::PageTab(kPages[i].name, i == current)) current = i;
+            ImGui::EndChild();
+            ImGui::PopStyleVar();
+            ImGui::SetCursorPos(ImVec2(edge + side + Px(20), edge + Px(12) + Px(34)));
+            ImGui::PushID(current);
+            ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, 0));
+            ImGui::BeginChild("page", ImVec2(room.x + Px(6), room.y - Px(20)));  // the scrollbar is beside the cards
+            ImGui::PopStyleVar();
+            ui::KeepWidth(Px(6));
+            kPages[current].draw();
+            ImGui::EndChild();
+            ImGui::PopID();
+        } else {
+            float side = Px(172);
+            ImDrawList* d = ImGui::GetWindowDrawList();
+            d->AddRectFilled(at, ImVec2(at.x + side, at.y + size.y), IM_COL32(10, 17, 27, 255), Px(10), ImDrawFlags_RoundCornersLeft);
+            d->AddLine(ImVec2(at.x + side, at.y), ImVec2(at.x + side, at.y + size.y), ImGui::GetColorU32(ImGuiCol_Border));
+
+            ImGui::PushStyleColor(ImGuiCol_ChildBg, IM_COL32(0, 0, 0, 0));
+            ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(Px(12), Px(16)));
+            ImGui::BeginChild("sidebar", ImVec2(side, 0), ImGuiChildFlags_AlwaysUseWindowPadding, ImGuiWindowFlags_NoScrollbar);
+            ui::Logo("IceWare", "Far Cry 5");
+            ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(ImGui::GetStyle().ItemSpacing.x, Px(3)));
+            for (int i = 0; i < IM_ARRAYSIZE(kPages); i++) {
+                if (kPages[i].section) ui::Heading(kPages[i].section);
+                if (ui::NavItem(kPages[i].name, kPages[i].icon, i == current)) current = i;
+            }
+            ImGui::PopStyleVar();
+            if (ImGui::GetCursorPosY() <= ImGui::GetWindowHeight() - Px(74)) {  // left out when a small screen has no room
+                ImGui::SetCursorPosY(ImGui::GetWindowHeight() - Px(74));
+                ImGui::SetCursorPosX(ImGui::GetCursorPosX() + Px(8));
+                ImGui::BeginGroup();
+                char key[32];
+                input::KeyName(cheats::MenuKey(), key, sizeof(key));
+                ui::Hint("%.0f FPS\n%s: show or hide\nEnd: switch off", ImGui::GetIO().Framerate, key);
+                ImGui::EndGroup();
+            }
+            ImGui::EndChild();
+
+            ImGui::SameLine(0, 0);
+            ImGui::PopStyleVar();
+            ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(Px(18), Px(16)));
+            ImGui::PushID(current);  // each page keeps its own scroll position
+            ImGui::BeginChild("page", ImVec2(0, 0), ImGuiChildFlags_AlwaysUseWindowPadding);
+            ImGui::PopStyleVar();
+            ImGui::PopStyleColor();
+            ui::Title(kPages[current].name);
+            kPages[current].draw();
+            ImGui::EndChild();
+            ImGui::PopID();
+        }
         ui::DraggedColor();
     }
     ImGui::End();

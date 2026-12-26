@@ -14,7 +14,6 @@ namespace {
 using ui::Px;
 using namespace visuals;
 
-constexpr ImU32 kAccent = IM_COL32(0, 164, 236, 255);
 const char* const kNames[kElements] = {"Health bar", "Health", "Weapon", "Distance"};
 const ImVec2 kNoPlace(-1e6f, -1e6f);
 
@@ -60,9 +59,9 @@ bool Put(Style& style, int element, const ImRect& box, const ImRect* rooms, ImVe
 
 // A label that is lit while its element is on.
 void Chip(ImDrawList* d, const ImRect& r, const char* name, bool on, bool hovered) {
-    d->AddRectFilled(r.Min, r.Max, on ? IM_COL32(0, 92, 142, hovered ? 255 : 210) : hovered ? IM_COL32(28, 42, 60, 255) : IM_COL32(18, 28, 42, 255), Px(5));
+    d->AddRectFilled(r.Min, r.Max, on ? ImGui::GetColorU32(ui::palette.lit, hovered ? 1.0f : 0.824f) : hovered ? ui::palette.fieldHovered : ui::palette.field, ui::Round(5));
     ImVec2 size = ImGui::CalcTextSize(name);
-    d->AddText(ImFloor(r.GetCenter() - size * 0.5f), on ? IM_COL32(232, 242, 250, 255) : IM_COL32(116, 132, 152, 255), name);
+    d->AddText(ImFloor(r.GetCenter() - size * 0.5f), on ? IM_COL32(232, 242, 250, 255) : ui::palette.muted, name);
 }
 
 // A window beside the menu. End it also when this returns false.
@@ -74,10 +73,12 @@ bool Begin(const char* name, ImVec2 menu, ImVec2 size) {
     x = std::max(0.0f, std::min(x, screen.x - window.x));
     ImGui::SetNextWindowPos(ImVec2(x, std::max(0.0f, std::min(menu.y, screen.y - window.y))));
     ImGui::SetNextWindowSize(window);
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(Px(12), Px(10)));
+    const bool plain = ui::Gamesense();
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(Px(plain ? 20 : 12), Px(plain ? 18 : 10)));
     bool open = ImGui::Begin(name, nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings |
                                                                      ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoScrollWithMouse);
     ImGui::PopStyleVar();
+    if (open) ui::WindowBack();
     return open;
 }
 
@@ -100,8 +101,8 @@ bool Draw(int group, bool walls, ImVec2 menu, ImVec2 size) {
     ImRect picture(ImGui::GetCursorScreenPos(), ImGui::GetCursorScreenPos() + ImVec2(std::floor(room.x), std::floor(room.y - footer)));
     WantPreview(UINT(picture.GetWidth()), UINT(picture.GetHeight()), Px(100) / 100, group, walls && occluded);
     if (ID3D11ShaderResourceView* view = Preview())
-        d->AddImageRounded(ImTextureRef(ImTextureID(reinterpret_cast<uintptr_t>(view))), picture.Min, picture.Max, ImVec2(0, 0), ImVec2(1, 1), IM_COL32_WHITE, Px(6));
-    d->AddRect(picture.Min, picture.Max, ImGui::GetColorU32(ImGuiCol_Border), Px(6));
+        d->AddImageRounded(ImTextureRef(ImTextureID(reinterpret_cast<uintptr_t>(view))), picture.Min, picture.Max, ImVec2(0, 0), ImVec2(1, 1), IM_COL32_WHITE, ui::Round(6));
+    d->AddRect(picture.Min, picture.Max, ImGui::GetColorU32(ImGuiCol_Border), ui::Round(6));
 
     if (elements) {
         Style& style = settings.groups[group];
@@ -124,7 +125,7 @@ bool Draw(int group, bool walls, ImVec2 menu, ImVec2 size) {
                 ImGui::PopID();
                 if (ImGui::IsItemActivated()) g_dragged = e;
                 if (!ImGui::IsItemHovered()) continue;
-                d->AddRect(grab.Min, grab.Max, kAccent, Px(3));
+                d->AddRect(grab.Min, grab.Max, ui::palette.accent, ui::Round(3));
                 ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
             }
 
@@ -146,7 +147,7 @@ bool Draw(int group, bool walls, ImVec2 menu, ImVec2 size) {
             }
         }
         ImVec2 below(picture.Min.x, picture.Max.y + Px(8) + rows * Px(34));
-        d->AddText(ImGui::GetFont(), Px(13), below - ImVec2(0, Px(2)), IM_COL32(116, 132, 152, 255), "Click to switch, drag to place, drop off to remove.");
+        d->AddText(ImGui::GetFont(), Px(13), below - ImVec2(0, Px(2)), ui::palette.muted, ui::Gamesense() ? "Drag to place, drop off to remove." : "Click to switch, drag to place, drop off to remove.");
 
         if (g_pressed >= 0 && ImGui::IsMouseDragging(ImGuiMouseButton_Left, Px(5))) {
             g_dragged = g_pressed;
@@ -167,14 +168,14 @@ bool Draw(int group, bool walls, ImVec2 menu, ImVec2 size) {
                 zone.Expand(-Px(4));
                 if (zone.IsInverted()) continue;
                 bool here = inside && style.spots[g_dragged].side == side;
-                d->AddRectFilled(zone.Min, zone.Max, here ? IM_COL32(0, 164, 236, 40) : IM_COL32(255, 255, 255, 8), Px(4));
-                d->AddRect(zone.Min, zone.Max, here ? IM_COL32(0, 164, 236, 170) : IM_COL32(255, 255, 255, 34), Px(4));
+                d->AddRectFilled(zone.Min, zone.Max, here ? ImGui::GetColorU32(ui::palette.accent, 0.157f) : IM_COL32(255, 255, 255, 8), ui::Round(4));
+                d->AddRect(zone.Min, zone.Max, here ? ImGui::GetColorU32(ui::palette.accent, 0.667f) : IM_COL32(255, 255, 255, 34), ui::Round(4));
             }
             ImDrawList* front = ImGui::GetForegroundDrawList();
             const char* name = inside ? kNames[g_dragged] : "Remove";
             ImVec2 text = ImGui::CalcTextSize(name), corner = ImFloor(mouse + ImVec2(Px(14), Px(12)));
-            front->AddRectFilled(corner, corner + text + ImVec2(Px(16), Px(8)), IM_COL32(10, 17, 27, 235), Px(5));
-            front->AddRect(corner, corner + text + ImVec2(Px(16), Px(8)), inside ? kAccent : IM_COL32(220, 80, 80, 255), Px(5));
+            front->AddRectFilled(corner, corner + text + ImVec2(Px(16), Px(8)), ui::palette.floating, ui::Round(5));
+            front->AddRect(corner, corner + text + ImVec2(Px(16), Px(8)), inside ? ui::palette.accent : IM_COL32(220, 80, 80, 255), ui::Round(5));
             front->AddText(corner + ImVec2(Px(8), Px(4)), IM_COL32_WHITE, name);
         }
     }
@@ -221,14 +222,14 @@ void DrawModel(ImVec2 menu, ImVec2 size) {
     wish.width = UINT(picture.GetWidth());
     wish.height = UINT(picture.GetHeight());
     avatar::WantPreview(wish);
-    d->AddRectFilled(picture.Min, picture.Max, IM_COL32(8, 14, 23, 255), Px(6));
+    d->AddRectFilled(picture.Min, picture.Max, ui::palette.picture, ui::Round(6));
     if (ID3D11ShaderResourceView* view = avatar::Preview())
-        d->AddImageRounded(ImTextureRef(ImTextureID(reinterpret_cast<uintptr_t>(view))), picture.Min, picture.Max, ImVec2(0, 0), ImVec2(1, 1), IM_COL32_WHITE, Px(6));
+        d->AddImageRounded(ImTextureRef(ImTextureID(reinterpret_cast<uintptr_t>(view))), picture.Min, picture.Max, ImVec2(0, 0), ImVec2(1, 1), IM_COL32_WHITE, ui::Round(6));
     else {
         const char* text = avatar::settings.file.empty() ? "No model chosen" : "No picture yet";
-        d->AddText(ImFloor(picture.GetCenter() - ImGui::CalcTextSize(text) * 0.5f), IM_COL32(116, 132, 152, 255), text);
+        d->AddText(ImFloor(picture.GetCenter() - ImGui::CalcTextSize(text) * 0.5f), ui::palette.muted, text);
     }
-    d->AddRect(picture.Min, picture.Max, ImGui::GetColorU32(ImGuiCol_Border), Px(6));
+    d->AddRect(picture.Min, picture.Max, ImGui::GetColorU32(ImGuiCol_Border), ui::Round(6));
     ImGui::SetCursorScreenPos(ImVec2(picture.Min.x, picture.Max.y + Px(8)));
     static const char* const poses[] = {"Walking", "At rest", "As in the game"};
     ui::Choice("Pose", &wish.pose, poses, 3);

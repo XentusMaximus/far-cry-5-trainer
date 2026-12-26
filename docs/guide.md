@@ -194,7 +194,14 @@ The **View** page changes your camera. The settings are saved in `cheats.ini`.
 
 It also has the switch for the **watermark** at the top right: the name, your frames per second and your PC's time. It stays while the menu is closed, and End hides it.
 
-The **Menu** card sets the **hotkey** that shows and hides the menu. Click the button, then press the new key or mouse button. Escape or a click cancels. End, Escape, the left Ctrl, Alt and the Windows key are not possible, and neither are keys that the trainer already uses for something else. Pick a key that the game does not use, because the game notices it too. If you forget the key, look for it in the lower left of the menu, or delete the line `menu.key` in `cheats.ini` to get Insert back.
+The **Menu** card at the end of the page has the **Theme** of the menu. It changes at once, is remembered, and leaves all other settings alone:
+
+- **Original**: the blue look, with every page in the list on the left.
+- **Gamesense**: a dark look with green checkboxes, after the CS2 menu of that name. The large icons on the left are groups: Aim, Visuals, World, Player, Model and Configs. The pages of a group are the tabs at the top. The minus and plus at the ends of a slider change it in small steps, and a box that is too long for the window scrolls by itself.
+
+![The Chams page in the Gamesense theme](gamesense.png)
+
+The same card sets the **hotkey** that shows and hides the menu. Click the button, then press the new key or mouse button. Escape or a click cancels. End, Escape, the left Ctrl, Alt and the Windows key are not possible, and neither are keys that the trainer already uses for something else. Pick a key that the game does not use, because the game notices it too. If you forget the key, look for it in the lower left of the menu, or delete the line `menu.key` in `cheats.ini` to get Insert back.
 
 - **Field of view** replaces the one from the game's options. Aiming down sights still zooms in. It goes up to 170 degrees, past the 120 where the game stops by itself.
 - **Viewmodel** has its own field of view for your hands and weapon, and moves them left or right, back or forward, down or up. The position returns to normal while you aim, so the sights still line up. **Show the back of the gun** draws what is nearer than 10 cm to your eyes, which the game cuts off. It only acts while one of the two fields of view is on. Turn it off if shadows or other effects look odd.

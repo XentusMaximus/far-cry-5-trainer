@@ -57,18 +57,19 @@ bool Drawing::Canvas(ImU32 color) {
         m_lastX = -1;
 
     ImDrawList& list = *ImGui::GetWindowDrawList();
-    list.AddRectFilled(at, end, IM_COL32(18, 28, 42, 255));
+    list.AddRectFilled(at, end, ui::palette.field);
     const int middle = kSide / 2;
     for (int y = 0; y < kSide; y++)
         for (int x = 0; x < kSide; x++) {
             const ImVec2 from(at.x + square * float(x), at.y + square * float(y)), to(from.x + square, from.y + square);
             if (Filled(x, y)) list.AddRectFilled(from, to, color);
-            else if (x == middle || y == middle) list.AddRectFilled(from, to, IM_COL32(32, 50, 70, 255));
+            else if (x == middle || y == middle) list.AddRectFilled(from, to, ui::palette.grid);
         }
+    const ImU32 line = ui::Gamesense() ? IM_COL32(140, 140, 140, 40) : IM_COL32(108, 141, 165, 50);
     for (int i = 0; i <= kSide; i++) {
         const float off = float(i) * square;
-        list.AddLine(ImVec2(at.x + off, at.y), ImVec2(at.x + off, end.y), IM_COL32(108, 141, 165, 50));
-        list.AddLine(ImVec2(at.x, at.y + off), ImVec2(end.x, at.y + off), IM_COL32(108, 141, 165, 50));
+        list.AddLine(ImVec2(at.x + off, at.y), ImVec2(at.x + off, end.y), line);
+        list.AddLine(ImVec2(at.x, at.y + off), ImVec2(end.x, at.y + off), line);
     }
     const ImVec2 center(at.x + middle * square, at.y + middle * square);
     list.AddRect(center, ImVec2(center.x + square, center.y + square), IM_COL32(255, 197, 95, 255));
@@ -84,7 +85,7 @@ void Drawing::Replace(const std::string& with) {
 ImVec2 BeginPreview() {
     const ImVec2 at = ImGui::GetCursorScreenPos(), size(ImGui::GetContentRegionAvail().x, ui::Px(130)), end(at.x + size.x, at.y + size.y);
     ImDrawList& list = *ImGui::GetWindowDrawList();
-    const ImU32 dark = IM_COL32(15, 28, 43, 255), light = IM_COL32(208, 191, 152, 255);
+    const ImU32 dark = ui::Gamesense() ? IM_COL32(24, 24, 24, 255) : IM_COL32(15, 28, 43, 255), light = IM_COL32(208, 191, 152, 255);
     list.PushClipRect(at, end, true);
     list.AddRectFilledMultiColor(at, end, dark, light, light, dark);
     ImGui::Dummy(size);

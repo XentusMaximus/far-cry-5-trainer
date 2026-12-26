@@ -349,6 +349,7 @@ void Render(IDXGISwapChain* chain) {
     ImGui_ImplDX11_NewFrame();
     ImGui_ImplWin32_NewFrame();
     if (g_open && input::Working()) input::Feed();
+    ui::UseTheme(int(cheats::settings.theme));
     ImGui::NewFrame();
     crosshair::Draw();
     hitmarker::Draw();
