@@ -14,6 +14,7 @@ struct Settings {
     float fastSpeed = 2, slowSpeed = 0.4f;  // how many times as fast the player and the game are
     float jumpTimes = 3;                    // how many times as high
     bool watermark = true;  // name, frames per second and time in the corner of the screen
+    bool noBlur = false;    // the game's depth of field
     bool hideHud = false;   // the game's own
     // The field of view, and the hands with the weapon: degrees, and centimeters to the right, forward and up.
     bool fov = false, hands = false, closer = true;

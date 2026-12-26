@@ -583,6 +583,17 @@ Confirmed in the game.
 - **Sun, moon and clouds are drawn later**, each on its own. They are known by names in the pixel shader: `FlareDiffuseSampler` or `CCelestialBodyShaderParameterProvider` for sun, glow and moon, and `CloudTexture`, `CloudTexture_Layer1` or `CloudHighMipTexture_Layer1` for clouds. That stars use a texture starting with `Star` is a guess.
 - The light on the world is not changed by any of this.
 
+### Turning off depth of field
+
+Confirmed in the game.
+
+- **What the world looks like** is kept by one object, `[[0x4CCBFF8] + 0x10]`. It mixes layers in every frame: list at `+0xB60`, count at `+0xB6C`, 0x110 bytes each. Weapons and aiming add layers of their own, with a weight at `+0xFC` of the layer.
+- **The settings of a layer** are at its `+0x40`, a `CEnvironmentDepthOfField` (table `0x4162390`): `+0x08` on, `+0x0C` focus distance, `+0x10` end of the near blur, `+0x14` start of the far blur, `+0x18` circle of confusion, `+0x1C` and `+0x1D` two switches. The settings of scripts and cutscenes are at `+0xD78` of the object itself.
+- **The mix:** `0x10BEE90(object, effect)` writes them into a `CScenePostFxDepthOfField`: `+0x10` on, then the four numbers from `+0x18`. It is on when any layer is on. `0x10EBEA0` does this once per frame, and adds the settings of scripts and those at `+0xAE0` (their meaning is a guess: zones or weather).
+- **Where the effect is:** `[object + 0x1110]` is a list of pointers, one for each kind of effect. The number for depth of field is at `0x4EBADC4`. The pointer goes to its second table, so take 8 off.
+- **Turning it off:** the trainer clears the "on" byte of all these settings after the camera's update, and sets it again later.
+- The render settings also have `GameDepthOfField` ("Disable the InGame Depth of Field", an int at `+0x48` of a quality preset) and `bEnableDoF` (`+0x26` of `CSceneViewportRenderConfig`). Neither was tried.
+
 ### Replacing textures
 
 Confirmed in the game.

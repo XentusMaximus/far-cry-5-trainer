@@ -367,6 +367,14 @@ constexpr int kClipIsThere = 1, kClipShow = 23;             // methods of the cl
 constexpr int kReticleHolder = 0x48, kReticleExtra = 0x80, kReticleExtraPlace = 0x144;
 constexpr int kWeaponReticle = 0x4E4;                       // in a weapon: the same place, before it is drawn
 
+// Depth of field. What the world looks like is mixed from layers, each with a pointer to its CEnvironmentDepthOfField.
+// Behind the layers is the one of scripts, and the effects that the mix is written to, one pointer for each kind.
+constexpr Function kMixBlur = {0x10bee90, {0x48, 0x89, 0x5c, 0x24, 0x08, 0x48, 0x89, 0x74}};
+constexpr uint32_t kWorldLook = 0x4ccbff8, kBlurTable = 0x4162390, kBlurPlace = 0x4ebadc4;  // the place among the effects
+constexpr int kLookLayers = 0xB60, kLayerSize = 0x110, kLayerBlur = 0x40, kLookScriptBlur = 0xD78, kLookEffects = 0x1110;
+constexpr int kBlurOn = 8;       // after it: focus distance, end of the near blur, start of the far one, circle of confusion
+constexpr int kMixOn = 0x10 - 8;  // the pointer goes to its second table
+
 // The game's HUD. CFCXHudService holds a list of players, each with two movies and 18 parts with their reasons to be hidden.
 // CUILayoutFire draws one layout of the newer UI.
 constexpr uint32_t kHudService = 0x508e798;

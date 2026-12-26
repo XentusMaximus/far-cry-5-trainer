@@ -49,6 +49,8 @@ GameView GamesView() { return {75, 55}; }
 void SetReticle(bool, bool) {}
 void SetHudHidden(bool) {}
 bool HudWorks() { return true; }
+bool BlurWorks() { return true; }
+void SetBlurOff(bool) {}
 bool ReticleWorks() { return true; }
 ReticlePlace PlaceOfReticle(float, float height) { return {0, height * 0.05f}; }
 static bool g_watch;

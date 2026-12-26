@@ -255,6 +255,7 @@ void CameraUpdate(Object* camera, float seconds, uint64_t phase, uint64_t unused
         if (!Guarded(start)) return ViewFailed("the camera");
         closer = view.closer ? 100 : closer - 1;
     }
+    FollowBlur();
     auto aim = [&] { AimView(camera); };
     if (AimRuns() && g_aimReady && g_aimWorks && !Guarded(aim)) AimFailed("the way the player looks");
     auto third = [&] { ThirdPerson(camera, view); };

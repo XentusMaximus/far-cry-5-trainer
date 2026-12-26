@@ -1,5 +1,6 @@
 #include "cheats.h"
 #include "aim.h"
+#include "blur.h"
 #include "classics.h"
 #include "damage.h"
 #include "hud.h"
@@ -29,7 +30,7 @@ static const struct { const char* key; bool Settings::*value; } kKeys[] = {
     {"speed", &Settings::fast}, {"jump", &Settings::jump}, {"noragdoll", &Settings::noRagdoll}, {"bunnyhop", &Settings::hop}, {"sprintfire", &Settings::sprintFire}, {"hitscan", &Settings::hitscan}, {"onehit", &Settings::oneHit}, {"slowmotion", &Settings::slow},
     {"fov", &Settings::fov}, {"viewmodel", &Settings::hands}, {"viewmodel.closer", &Settings::closer}, {"third", &Settings::third},
     {"aim.magic", &Settings::aimMagic}, {"aim.visible", &Settings::aimVisible}, {"aim.enemies", &Settings::aimEnemies}, {"aim.friendlies", &Settings::aimFriendlies}, {"aim.animals", &Settings::aimAnimals}, {"aim.shoot", &Settings::aimShoot},
-    {"pitch.middle", &Settings::pitchMiddle}, {"watermark", &Settings::watermark}, {"hidehud", &Settings::hideHud}};
+    {"pitch.middle", &Settings::pitchMiddle}, {"watermark", &Settings::watermark}, {"hidehud", &Settings::hideHud}, {"noblur", &Settings::noBlur}};
 static const struct { const char* key; float Settings::*value; } kNumbers[] = {
     {"rapidfire.speed", &Settings::rapidSpeed}, {"speed.times", &Settings::fastSpeed}, {"jump.times", &Settings::jumpTimes}, {"slowmotion.times", &Settings::slowSpeed},
     {"fov.degrees", &Settings::degrees}, {"viewmodel.degrees", &Settings::handsDegrees},
@@ -83,6 +84,7 @@ void Apply() {
     entities::SetClassics(classics);
     entities::SetMoves(!g_suspended && s.hop, !g_suspended && s.sprintFire, !g_suspended && s.noRagdoll);
     entities::SetOneHit(!g_suspended && s.oneHit);
+    entities::SetBlurOff(!g_suspended && s.noBlur);
     entities::SetHudHidden(!g_suspended && s.hideHud);
     entities::SetHitscan(!g_suspended && s.hitscan);
     entities::View v;

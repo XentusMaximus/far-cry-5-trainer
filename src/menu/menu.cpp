@@ -7,6 +7,7 @@
 #include "game/avatar.h"
 #include "game/capture.h"
 #include "cheats/aim.h"
+#include "cheats/blur.h"
 #include "cheats/body.h"
 #include "cheats/camo.h"
 #include "cheats/cheats.h"
@@ -647,6 +648,10 @@ static void ViewPage() {
         changed = true;
     }
     ui::Hint("The position returns to normal while you aim.");
+    ui::EndCard();
+    ui::BeginCard("DEPTH OF FIELD");
+    changed |= ui::Switch("Turn off", &s.noBlur);
+    ui::Hint(entities::BlurWorks() ? "The game's blur of what is not in focus." : "The game's blur was not found, so it stays.");
     ui::EndCard();
     ui::BeginCard("GAME'S HUD");
     changed |= ui::Switch("Hide", &s.hideHud);

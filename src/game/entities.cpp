@@ -431,7 +431,7 @@ void Poll() {
         if (!installed) InstallTracers();
         installed = true;
     }
-    bool view = v.fov || v.hands || v.third || g_watchSights || g_traceMine || g_gripOn || AimRuns() || g_noBob || g_noHeat || g_fireSpeed != 100;
+    bool view = v.fov || v.hands || v.third || g_watchSights || g_traceMine || g_gripOn || AimRuns() || g_noBob || g_noHeat || g_fireSpeed != 100 || g_blurOff;
     if (view && Status() == State::kRunning) {
         static bool installed;
         if (!installed) InstallView();

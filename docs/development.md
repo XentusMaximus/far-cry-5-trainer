@@ -54,6 +54,7 @@ Without the script: `cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release`, t
 - `camo`: the camos from Black Ops 3: how each is put together, and reading its images from an installed copy of the game. The images belong to its makers, so don't add them to this project
 - `view`: field of view, the weapon's place and third person
 - `bob.cpp`, `steady.h`: no camera bob
+- `blur`: turns off the depth of field
 - `moves`: bunnyhop, and firing while sprinting
 - `projectiles`: hitscan bullets, and arrows and rockets that go to the target
 - `classics`: stamina, oxygen, speed, stealth, slow motion, jammed weapons, countdowns, money, perks, crafting, the shop and fishing. Each part ends by itself when something is not as expected

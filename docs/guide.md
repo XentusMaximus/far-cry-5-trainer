@@ -197,6 +197,7 @@ The **Menu** card sets the **hotkey** that shows and hides the menu. Click the b
 
 - **Field of view** replaces the one from the game's options. Aiming down sights still zooms in. It goes up to 170 degrees, past the 120 where the game stops by itself.
 - **Viewmodel** has its own field of view for your hands and weapon, and moves them left or right, back or forward, down or up. The position returns to normal while you aim, so the sights still line up. **Show the back of the gun** draws what is nearer than 10 cm to your eyes, which the game cuts off. It only acts while one of the two fields of view is on. Turn it off if shadows or other effects look odd.
+- **Depth of field** turns off the game's blur of what is not in focus, which the game's options can't do. It looks wrong with another field of view, because the game sets it up for its own.
 - **Game's HUD** hides everything that the game draws over the world, for screenshots. **F9** switches it, and the **Hotkey** button changes that key. The game's menus stay. What IceWare draws has its own switches, such as the watermark.
 - **Third person** puts the camera behind you, with a distance and a shift to the side and up. **F7** switches it. To set another **hotkey**, click its button and press the new key, or Backspace for none. The camera stops at walls. Shots still go where the game aims them, so at short range they can land a little beside the middle of the screen.
 

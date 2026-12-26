@@ -9,6 +9,7 @@
 #include "../src/game/hidden.cpp"
 #include "../src/game/names.cpp"
 #include "../src/cheats/aim.cpp"
+#include "../src/cheats/blur.cpp"
 #include "../src/cheats/bob.cpp"
 #include "../src/cheats/classics.cpp"
 #include "../src/cheats/damage.cpp"
@@ -640,6 +641,38 @@ static void TestReticle(uint8_t* base) {
     CHECK(!ReticleWorks());
     Put(base, kGamePointer, game);
     SetReticle(false, false);
+}
+
+// The depth of field, mixed by the game's own function from two layers.
+static void TestBlur(uint8_t* base) {
+    uint8_t *holder = New(64), *look = New(0x2000), *layers = New(0x400), *effects = New(0x400), *mix = New(0x100), *settings[3] = {New(64), New(64), New(64)};
+    void *worldWas = At<void*>(base, kWorldLook); const uint32_t placeWas = At<uint32_t>(base, kBlurPlace);
+    for (int i = 0; i < 3; i++) { Put(settings[i], 0, base + kBlurTable); Put(settings[i], kBlurOn, uint8_t(1)); Put(settings[i], 0xC, 5.0f); }
+    Put(base, kWorldLook, holder); Put(holder, 0x10, look); Put(base, kBlurPlace, 7u);
+    Put(look, kLookLayers, layers); Put(look, kLookLayers + 0xC, 2);
+    for (int i = 0; i < 2; i++) { Put(layers, size_t(i * kLayerSize + kLayerBlur), settings[i]); Put(layers, size_t(i * kLayerSize + kLayerBlur + 0xBC), 0.5f); }
+    Put(look, kLookScriptBlur, settings[2]);
+    Put(look, kLookEffects, effects); Put(effects, 7 * 8, mix + 8);
+    Put(base, 0x4ebcc68 + 0x18, 1);  // the class is already known, so that the game does not add it to its list here
+    auto mixed = [&] { reinterpret_cast<void (*)(uint8_t*, uint8_t*)>(base + kMixBlur.at)(look, mix); return int(mix[0x10]); };
+    CHECK(mixed() == 1 && At<float>(mix, 0x18) == 5);
+    FollowBlur();
+    CHECK(mix[0x10] == 1 && mixed() == 1);  // nothing is asked for
+    SetBlurOff(true);
+    FollowBlur();
+    CHECK(mix[0x10] == 0 && !settings[0][kBlurOn] && !settings[1][kBlurOn] && !settings[2][kBlurOn] && mixed() == 0 && BlurWorks());
+    settings[1][kBlurOn] = 1;  // the game brings another one
+    FollowBlur();
+    CHECK(mixed() == 0);
+    Put(settings[2], 0, uint64_t(0));  // one is gone
+    SetBlurOff(false);
+    FollowBlur();
+    CHECK(settings[0][kBlurOn] == 1 && settings[1][kBlurOn] == 1 && !settings[2][kBlurOn] && mixed() == 1);
+    Put(look, kLookLayers, uint64_t(0x1234)); SetBlurOff(true);
+    FollowBlur();
+    CHECK(!BlurWorks());
+    SetBlurOff(false); InterlockedExchange(&g_blurWorks, 1);
+    Put(base, kWorldLook, worldWas); Put(base, kBlurPlace, placeWas);
 }
 
 static int g_cleared, g_rendered;
@@ -2889,6 +2922,7 @@ int main(int argc, char** argv) {
     TestDamage(base, player, enemy);
     TestReticle(base);
     TestHud(base);
+    TestBlur(base);
     TestClassics(base, player, enemy);
     TestMoves(base, player, enemy.pawn);
     printf(g_bad ? "%d FAILED\n" : "all ok\n", g_bad);

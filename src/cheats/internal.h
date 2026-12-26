@@ -218,6 +218,11 @@ void InstallBody();                                 // after InstallSpin
 extern volatile LONG g_gripOn, g_gripWorks;
 void FollowGrip(Object* camera);  // after the camera of each frame
 
+// ---------------------------------------------------------------- blur.cpp
+
+extern volatile LONG g_blurOff, g_blurWorks;
+void FollowBlur();  // after the camera of each frame
+
 // ---------------------------------------------------------------- hud.cpp
 
 extern volatile LONG g_hideHud;
