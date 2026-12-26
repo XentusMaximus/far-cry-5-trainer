@@ -38,7 +38,7 @@ A `.blend` file has to be exported first. The script in the [`blender`](../blend
 
 1. Open your file and click **Scripting** at the top.
 2. Click **Open** and choose `export_for_iceware.py`.
-3. Press the play button.
+3. Press the play button. Blender does not react while it works. The Python console (the part with `>>>`) says `IceWare: DONE` when the model is saved.
 
 It leaves out floor, lights and cameras, turns the materials into plain color textures, and saves a GLB file in the `models` folder. If the script does not find the game, the file is saved beside your `.blend` file. You can also write the folder into the line `FOLDER` near the top of the script.
 

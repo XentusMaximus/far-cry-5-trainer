@@ -7,9 +7,11 @@
 
 import math
 import os
+import re
 import subprocess
 import sys
 import tempfile
+import time
 import traceback
 
 import bpy
@@ -329,9 +331,161 @@ def pictures_before(socket, seen):
     return found
 
 
-def color_like(node):
-    name = (node.image.name + " " + os.path.basename(node.image.filepath)).lower()
-    return not any(word in name for word in NOT_COLOR) and node.image.colorspace_settings.name.lower() not in {"non-color", "raw"}
+def color_like(node, others=()):
+    """Whether a picture looks like one of colors, by its name. A word that other pictures of the material have at the same
+    place is a part of the model's name: in Gloss_Head_CL and Gloss_Head_N it is not about gloss."""
+    if node.image.colorspace_settings.name.lower() in {"non-color", "raw"}:
+        return False
+
+    def parts(image):
+        return re.split(r"[_\-. ]+", os.path.splitext(re.sub(r"\.\d{3}$", "", image.name.lower()))[0])
+    mine = parts(node.image)
+    same = 0
+    for other in {o.image for o in others if o.image != node.image}:
+        both = 0
+        for a, b in zip(mine, parts(other)):
+            if a != b:
+                break
+            both += 1
+        same = max(same, both)
+    name = "_" + "_".join(mine[same:] if same < len(mine) else mine)
+    return not any(word in name for word in NOT_COLOR)
+
+
+# What the sockets of a group are called that take the color of a material, the best first.
+COLOR_SOCKETS = ("base color", "basecolor", "albedo", "litdiffuse", "lit diffuse", "diffuse", "main tex", "maintex", "color")
+OTHER_SOCKETS = ("shad", "emis", "spec", "rim", "outline", "line", "normal", "tint", "mask", "sss", "subsurface", "ssc", "coat", "sheen")
+PASSED_ON = {"HUE_SAT": "Color", "GAMMA": "Color", "BRIGHTCONTRAST": "Color", "CURVE_RGB": "Color", "INVERT": "Color", "REROUTE": None}
+
+
+def outside(link, groups):
+    """Where a value comes from: the node, its socket and the groups around it. Goes into groups and out of them."""
+    node, socket = link.from_node, link.from_socket
+    if node.type == "GROUP_INPUT" and groups:
+        inner = next((i for i, o in enumerate(node.outputs) if o == socket), 0)
+        return groups[-1].inputs[inner], groups[:-1]
+    if node.type == "GROUP" and node.node_tree:
+        end = next((n for n in node.node_tree.nodes if n.type == "GROUP_OUTPUT" and n.is_active_output), None)
+        which = next((i for i, o in enumerate(node.outputs) if o == socket), 0)
+        if end and which < len(end.inputs):
+            return end.inputs[which], groups + (node,)
+    return None, groups
+
+
+def number(socket, groups, depth=0):
+    """What a socket is worth, or None when that is not the same everywhere on the model."""
+    if not socket.links:
+        value = getattr(socket, "default_value", None)
+        return float(value) if isinstance(value, (int, float)) else None
+    node = socket.links[0].from_node
+    if depth > 40:
+        return None
+    if node.type == "VALUE":
+        return float(node.outputs[0].default_value)
+    if node.type == "REROUTE":
+        return number(node.inputs[0], groups, depth + 1)
+    if node.type == "MATH":
+        values = [number(i, groups, depth + 1) for i in node.inputs if i.enabled]
+        if None in values or not values:
+            return None
+        a, b = values[0], values[1] if len(values) > 1 else 0
+        done = {"ADD": a + b, "SUBTRACT": a - b, "MULTIPLY": a * b, "DIVIDE": a / b if b else 0, "GREATER_THAN": float(a > b),
+                "LESS_THAN": float(a < b), "MINIMUM": min(a, b), "MAXIMUM": max(a, b)}.get(node.operation)
+        return None if done is None else min(max(done, 0), 1) if node.use_clamp else done
+    inner, around = outside(socket.links[0], groups)
+    return number(inner, around, depth + 1) if inner else None
+
+
+def by_name(node):
+    """The input of a group that takes the color, if its name tells."""
+    named = [i for i in node.inputs if i.type in {"RGBA", "VECTOR"} and i.links and not any(w in i.name.lower() for w in OTHER_SOCKETS)]
+    for word in COLOR_SOCKETS:
+        for i in named:
+            if word in i.name.lower():
+                return i
+    return None
+
+
+def color_of(socket, groups, others, depth=0):
+    """Follows the color of a material back to (picture, color). Both are None when it can't be told."""
+    if not socket.links:
+        value = getattr(socket, "default_value", None)
+        return None, tuple(value) if socket.type == "RGBA" else None
+    node = socket.links[0].from_node
+    if depth > 60:
+        return None, None
+
+    def go(s, g=groups):
+        return color_of(s, g, others, depth + 1)
+    if node.type == "TEX_IMAGE":
+        good = node.image and node.outputs[0] == socket.links[0].from_socket and color_like(node, others)
+        return (node if good else None), None
+    if node.type == "RGB":
+        return None, tuple(node.outputs[0].default_value)
+    if node.type in PASSED_ON:
+        return go(node.inputs[PASSED_ON[node.type]] if PASSED_ON[node.type] else node.inputs[0])
+    if node.type in {"MIX", "MIX_RGB"}:
+        usable = [i for i in node.inputs if i.enabled]
+        if len(usable) < 3:
+            return None, None
+        much, usable = number(usable[0], groups), usable[-2:]
+        plain = node.blend_type == "MIX"
+        first = go(usable[0])
+        if much is not None and much < 0.02:
+            return first
+        second = go(usable[1])
+        if plain and much is not None and much > 0.98:
+            return second
+        if first[0] or second[0]:
+            better = second if not first[0] or (plain and second[0] and much is not None and much > 0.5) else first
+            return better
+        if plain and first[1] and second[1]:
+            m = 0.5 if much is None else much
+            return None, tuple(a + (b - a) * m for a, b in zip(first[1], second[1]))
+        return None, None
+    if node.type == "GROUP":
+        named = by_name(node)
+        found = go(named) if named else (None, None)
+        if found[0]:
+            return found
+    inner, around = outside(socket.links[0], groups)
+    return go(inner, around) if inner else (None, None)
+
+
+def color_of_surface(socket, groups, others, depth=0):
+    """The same from the end of a material, through what mixes or changes its surfaces."""
+    if not socket.links or depth > 60:
+        return None, None
+    node = socket.links[0].from_node
+
+    def go(s, g=groups):
+        return color_of_surface(s, g, others, depth + 1)
+    if node.type == "REROUTE":
+        return go(node.inputs[0])
+    if node.type == "GROUP_INPUT":
+        inner, around = outside(socket.links[0], groups)
+        return go(inner, around) if inner else (None, None)
+    if node.type in {"MIX_SHADER", "ADD_SHADER"}:
+        usable = [i for i in node.inputs if i.type == "SHADER"]
+        much = number(node.inputs[0], groups) if node.type == "MIX_SHADER" else None
+        if much is not None and much > 0.5:
+            usable.reverse()
+        tried = [go(i) for i in usable[:1 if much is not None and not 0.02 < much < 0.98 else 2]]
+        return next((t for t in tried if t[0]), next((t for t in tried if t[1]), (None, None)))
+    named = next((node.inputs[n] for n in KNOWN_INPUTS if n in node.inputs), None)
+    if node.type != "GROUP":
+        return color_of(named, groups, others) if named and node.type not in {"BSDF_TRANSPARENT", "BSDF_GLOSSY", "BSDF_GLASS"} | HAIR_NODES else (None, None)
+    before = next((i for i in node.inputs if i.type == "SHADER" and i.links), None)  # it changes another surface
+    named = by_name(node)
+    if named and not before:
+        found = color_of(named, groups, others)
+        if found[0] or found[1]:
+            return found
+    inner, around = outside(socket.links[0], groups)
+    found = go(inner, around) if inner else (None, None)
+    if found[0] or found[1] or not before:
+        return found
+    return next((f for f in (go(i) for i in node.inputs if i.type == "SHADER" and i.links) if f[0] or f[1]), found)
 
 
 def hair_color(node):
@@ -355,24 +509,30 @@ def simplify(material):
     surface.sort(key=lambda n: (n.type != "BSDF_PRINCIPLED", not any(s.is_linked for s in n.inputs)))
     main = surface[0] if surface else None
     color, picture, alpha, pictures = (0.8, 0.8, 0.8, 1), None, False, []
+    end = next((n for n in tree.nodes if n.type == "OUTPUT_MATERIAL" and n.is_active_output), None)
+    every = pictures_before(end.inputs[0], set()) if end else []
+    followed = color_of_surface(end.inputs[0], (), every) if end else (None, None)
     if main:
         socket = next((main.inputs[n] for n in KNOWN_INPUTS if n in main.inputs), None)
         if socket:
             color = tuple(socket.default_value)
             pictures = pictures_before(socket, set())
-            picture = next((p for p in pictures if color_like(p)), None)
+            picture = next((p for p in pictures if color_like(p, every)), None)
         if main.type in HAIR_NODES:
             color = hair_color(main) or color
         if "Alpha" in main.inputs:
             alpha = main.inputs["Alpha"].is_linked
     if not picture:
-        ends = [n for n in tree.nodes if n.type == "OUTPUT_MATERIAL"]
-        pictures = [p for n in ends for p in pictures_before(n.inputs[0], set())]
-        picture = next((p for p in pictures if color_like(p)), None)
+        pictures = every
+        picture = next((p for p in pictures if color_like(p, every)), None)
+    if followed[0]:
+        picture = followed[0]
+    elif followed[1] and not (main and main.type in HAIR_NODES):  # one color, whatever pictures there are around it
+        picture, color = None, followed[1]
     if picture and any(n.type == "BSDF_TRANSPARENT" for n in tree.nodes):
         alpha = True
     image = picture.image if picture else None
-    note("material %s: %s, picture %s of %s, alpha %s" % (material.name, main.type if main else "nothing known", image.name if image else None, [p.image.name for p in pictures], alpha))
+    note("material %s: %s, %s, picture %s, color %s of %s, alpha %s" % (material.name, main.type if main else "nothing known", "followed" if followed[0] or followed[1] else "guessed", image.name if image else None, [round(c, 2) for c in color], [p.image.name for p in pictures], alpha))
     layer = None
     if picture:
         for link in picture.inputs[0].links:
@@ -568,17 +728,41 @@ def show(lines, icon):
     bpy.context.window_manager.popup_menu(draw, title="IceWare", icon=icon)
 
 
+def tell(lines, kind="OUTPUT"):
+    """Writes into the Python console of Blender (the one with >>>), wherever one is open."""
+    for window in bpy.context.window_manager.windows:
+        for area in window.screen.areas:
+            region = next((r for r in area.regions if r.type == "WINDOW"), None)
+            if area.type != "CONSOLE" or not region:
+                continue
+            try:
+                with bpy.context.temp_override(window=window, area=area, region=region):
+                    for line in lines:
+                        bpy.ops.console.scrollback_append(text="IceWare: " + line, type=kind)
+                area.tag_redraw()
+            except Exception as error:  # the export matters more than this
+                print("IceWare: the console could not be written to: %s" % error)
+
+
 def in_window():
     """Lets a second Blender work on a copy, so that nothing changes in the open file."""
     file = bpy.data.filepath
     if not file:
         show(["Open your .blend file first, then run this again."], "ERROR")
+        tell(["Open your .blend file first, then run this again."], "ERROR")
         return
+    start = time.time()
+    text = getattr(bpy.context.space_data, "text", None)  # the one in the editor, with the changes made there; asked before
+    # the redraw, which forgets the editor
+    tell(["Working. This can take a minute, and Blender does not react until it is done."], "INFO")
+    try:
+        bpy.ops.wm.redraw_timer(type="DRAW_WIN_SWAP", iterations=1)  # else the line only shows up at the end
+    except Exception:
+        pass
     with tempfile.TemporaryDirectory() as temp:
         copy = os.path.join(temp, "copy.blend")
         bpy.ops.wm.save_as_mainfile(filepath=copy, copy=True)
         script = os.path.join(temp, "export.py")
-        text = getattr(bpy.context.space_data, "text", None)  # the one in the editor, with the changes made there
         with open(script, "w", encoding="utf-8") as f:
             f.write(text.as_string() if text and MARK in text.as_string() else open(os.path.abspath(__file__), encoding="utf-8").read())
         done = subprocess.run([bpy.app.binary_path, "--background", copy, "--python", script, "--", MARK, file],
@@ -586,7 +770,12 @@ def in_window():
     lines = [l[len("IceWare: "):] for l in done.stdout.splitlines() if l.startswith("IceWare: ")]
     good = any(l.startswith("DONE") for l in lines)
     print(done.stdout)
-    show(lines if good else (lines or ["It did not work."]) + done.stdout.strip().splitlines()[-3:], "CHECKMARK" if good else "ERROR")
+    if not good:
+        lines = (lines or ["It did not work."]) + done.stdout.strip().splitlines()[-3:]
+    tell(lines, "OUTPUT" if good else "ERROR")
+    if good:
+        tell(["Finished after %d seconds." % (time.time() - start)], "INFO")
+    show(lines, "CHECKMARK" if good else "ERROR")
 
 
 if MARK in sys.argv:
