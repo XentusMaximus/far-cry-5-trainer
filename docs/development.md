@@ -66,7 +66,7 @@ Without the script: `cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release`, t
 - `melee`: how a bat, shovel or pipe would fly when it is thrown now
 - `visuals`: draws chams, boxes, skeletons, health bars, tracers and the preview
 - `labels`: the letters, and where the health bar and the texts around a box go
-- `cheats`: the settings of the Aim, Player, Fun and View pages
+- `cheats`: the settings of the Aim, Player, Spinbot and View pages
 - `internal.h`: what the cheats share with each other
 
 `src/menu`: the window

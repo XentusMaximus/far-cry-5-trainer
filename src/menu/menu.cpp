@@ -1491,7 +1491,7 @@ void DrawMenu() {
         {nullptr, "Projectiles", ui::kBullet, ProjectilesPage},
         {nullptr, "Player", ui::kShield, PlayerPage},
         {nullptr, "Items", ui::kBag, ItemsPage},
-        {nullptr, "Fun", ui::kSpin, FunPage},
+        {nullptr, "Spinbot", ui::kSpin, FunPage},
         {"Settings", "Configs", ui::kFile, ConfigsPage},
     };
     static int current = 0;

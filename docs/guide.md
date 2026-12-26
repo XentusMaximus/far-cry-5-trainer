@@ -87,7 +87,7 @@ The settings are saved in `cheats.ini`, the circle in `visuals.ini`.
 
 ## Spinbot
 
-The **Fun** page turns your drawn body. You see it in third person, which you can switch on there too.
+The **Spinbot** page turns your drawn body. You see it in third person, which you can switch on there too.
 
 - **Spinbot yaw** turns you around.
 - **Spinbot pitch** bends your head and back as if you looked up or down, up to 89 degrees. It is added to how your body already looks.

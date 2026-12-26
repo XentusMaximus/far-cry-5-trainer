@@ -25,7 +25,7 @@ An internal trainer for the single-player campaign of Far Cry 5. It runs inside 
 | **Projectiles** | Speed, drop and range of bullets, arrows, rockets and throws, homing, guided and other flight paths, bouncing bullets, slower enemy shots |
 | **Player** | God mode, infinite ammo, throwables, stamina and oxygen, no spread, recoil, overheat or camera bob, rapid fire, shooting while sprinting, hitscan bullets, super speed, higher jumps, no ragdoll, auto bunnyhop, one hit kill, stealth, jammed enemy weapons |
 | **Items** | Infinite money, perk points, components and homeopathics, free crafting, unlocked shop, slow motion, more time for countdowns, a fishing line that holds |
-| **Fun** | Spinbot for your own character in third person |
+| **Spinbot** | Spins or turns your own character, visible in third person |
 | **Configs** | Save your colors under a name, load them again, share them as a file |
 
 <p>
