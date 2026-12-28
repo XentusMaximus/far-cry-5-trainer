@@ -156,6 +156,7 @@ bool ReadPerson(Object* self, Kind kind, Object* player, Person& p) {
             if (!(p.maxHealth > 0 && p.maxHealth < 1e7f)) p.maxHealth = 0;
             else if (!(p.health > 0)) return false;
         }
+    ShowDummyHealth(p);
     if (player && kind != kVehicle)
         if (Object* agent = Component(entity, kind == kAnimal ? g_game.animalAgentClass() : g_game.agentClass())) {
             const Relations& r = kind == kAnimal ? kAnimalRelations : kPersonRelations;
@@ -259,6 +260,15 @@ void AfterPlayer(Object* pawn) {
     };
     if (!Guarded(read)) return Stop();
     if (!handle) return;
+    // In a vehicle the player's own place may stay where they got in, so the vehicle's is taken.
+    float vehicle[3];
+    if (VehiclePosition(vehicle)) {
+        float off = 0;
+        for (int i = 0; i < 3; i++) off = std::max(off, std::fabs(vehicle[i] - position[i]));
+        static volatile LONG logged;
+        if (off > 10 && !InterlockedExchange(&logged, 1)) Log("Vehicle: the player's own place stays behind in a vehicle, by %.0f m", off);
+        if (off > 3) memcpy(position, vehicle, sizeof(position));
+    }
     static volatile LONG bodyFailed;
     auto body = [&] {
         Object* state = At<Object*>(pawn, kPawnState);
@@ -292,10 +302,12 @@ void AfterPlayer(Object* pawn) {
 
 template <int N>
 void Update(Object* self, float seconds, uint64_t phase, uint64_t unused) {
-    g_original[N](self, seconds, phase, unused);
+    if (kUpdates[N].actor == kCar && g_state == LONG(State::kRunning) && WatchesVehicles()) ToughenVehicle(self);
+    if (kUpdates[N].actor != kPerson || g_state != LONG(State::kRunning) || !HoldsDummy(self)) g_original[N](self, seconds, phase, unused);
     if (g_state != LONG(State::kRunning)) return;
     constexpr Actor kActor = kUpdates[N].actor;
     if (kActor == kPlayer) {
+        FollowOwnVehicle(self);
         AfterPlayer(self);
         UpdateGodMode();
         FollowThrows(self);
@@ -304,7 +316,11 @@ void Update(Object* self, float seconds, uint64_t phase, uint64_t unused) {
         UpdateMoves(self);
         NoteHands(self);
         Autoshoot(self);
-    } else if (g_wanted || g_aimOn || g_bendOn || g_predictThrows || g_jam || g_oneHit) {
+        FollowClock();
+        FollowAura();
+        FollowBurning();
+        FollowDummy(self);
+    } else if (g_wanted || g_aimOn || g_bendOn || g_predictThrows || g_jam || g_oneHit || g_auraOn || g_dummyOn) {
         AfterAi(self, kActor == kPerson ? kHuman : kActor == kBeast ? kAnimal : kVehicle);
     }
 }
@@ -408,7 +424,7 @@ void Poll() {
         installed = true;
     }
     PollClassics();
-    bool hits = g_oneHit || g_watchHits;
+    bool hits = g_oneHit || g_watchHits || g_dummyOn, others = g_dummyOn || g_clockMode || g_auraOn || g_tough || g_burnOn;
     if (hits && Status() == State::kRunning) {
         static bool installed;
         if (!installed) InstallDamage();
@@ -432,7 +448,7 @@ void Poll() {
         if (!installed) InstallTracers();
         installed = true;
     }
-    bool view = v.fov || v.hands || v.third || g_watchSights || g_traceMine || g_gripOn || AimRuns() || g_noBob || g_noHeat || g_fireSpeed != 100 || g_blurOff;
+    bool view = v.fov || v.hands || v.third || g_watchSights || g_traceMine || g_gripOn || AimRuns() || g_wallsWatched || g_dummyOn || g_noBob || g_noHeat || g_fireSpeed != 100 || g_blurOff;
     if (view && Status() == State::kRunning) {
         static bool installed;
         if (!installed) InstallView();
@@ -443,7 +459,7 @@ void Poll() {
         if (!installed) InstallBob();
         installed = true;
     }
-    if (AimRuns() && Status() == State::kRunning) {
+    if ((AimRuns() || g_wallsWatched || g_dummyOn) && Status() == State::kRunning) {
         static bool installed;
         if (!installed) InstallAim();
         installed = true;
@@ -459,7 +475,7 @@ void Poll() {
         if (!installed) InstallThrows(), InstallFlight();
         installed = true;
     }
-    if (!(g_wanted || cheats || view || tracers || throws || reticle || hits) || (Status() != State::kOff && Status() != State::kWaiting)) return;
+    if (!(g_wanted || cheats || view || tracers || throws || reticle || hits || others) || (Status() != State::kOff && Status() != State::kWaiting)) return;
     uint8_t* base = reinterpret_cast<uint8_t*>(GetModuleHandleW(L"FC_m64.dll"));
     if (!base) { InterlockedExchange(&g_state, LONG(State::kWaiting)); return; }
     StartGuard();

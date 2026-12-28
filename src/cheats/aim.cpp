@@ -29,6 +29,16 @@ struct Shoots { Object* weapon; Flying flying; ULONGLONG time; };
 
 Shoots g_shoots[8];
 Object* g_inHands;
+ULONGLONG g_handsTime;
+
+using MaterialOfFn = Object* (*)(uint8_t number);
+
+MaterialOfFn g_materialOf;
+ClassFn g_vehicleClass;
+volatile LONG g_wallsWork = 1;
+
+Object* InHands();
+bool IsGun(Object* weapon);
 
 Aim CurrentAim() {
     AcquireSRWLockShared(&g_lock);
@@ -57,8 +67,41 @@ Flying NextFlying() {
     return f;
 }
 
+// While the game loads another place, a weapon or a person can be gone from one moment to the next. So it pauses, and only
+// ends when that happens again and again.
+constexpr ULONGLONG kAimPause = 1500, kAimCalm = 60000;
+constexpr int kAimFailures = 6;
+ULONGLONG g_aimFailed;   // when, guarded by g_lock like the next one
+int g_aimFailures;       // in a short time
+
 void AimFailed(const char* what) {
-    if (InterlockedExchange(&g_aimWorks, 0)) Log("Aim: %s is not built as expected, so there is no aim assistance until the next start", what);
+    if (!InterlockedExchange(&g_aimWorks, 0)) return;
+    const ULONGLONG now = GetTickCount64();
+    AcquireSRWLockExclusive(&g_lock);
+    if (now - g_aimFailed > kAimCalm) g_aimFailures = 0;
+    g_aimFailed = now;
+    const int times = ++g_aimFailures;
+    g_inHands = nullptr;
+    g_target = {};
+    ReleaseSRWLockExclusive(&g_lock);
+    if (times < kAimFailures) Log("Aim: %s could not be read, trying again in a moment", what);
+    else Log("Aim: %s is not built as expected, so there is no aim assistance until the next start", what);
+}
+
+// In the update of the player, which does not run while the game loads.
+void ResumeAim() {
+    if (g_aimWorks) return;
+    AcquireSRWLockShared(&g_lock);
+    const bool again = g_aimFailures && g_aimFailures < kAimFailures && GetTickCount64() - g_aimFailed > kAimPause;
+    ReleaseSRWLockShared(&g_lock);
+    if (again) InterlockedExchange(&g_aimWorks, 1);
+}
+
+bool AimPaused() {
+    AcquireSRWLockShared(&g_lock);
+    const bool paused = g_aimFailures < kAimFailures;
+    ReleaseSRWLockShared(&g_lock);
+    return paused;
 }
 
 // The part of the body to aim at. forward is only used to find the nearest part.
@@ -139,6 +182,96 @@ bool CanSee(Object* pawn, const Vector& from, const Vector& to) {
     return free;
 }
 
+// Follows a bullet of this weapon through everything in its way, with the same sum that the game does when a bullet hits
+// something. meets is asked about everybody and everything with an id. Returns the full damage, or 0 when it isn't known.
+float FollowBullet(Object* pawn, Object* weapon, const Vector& from, const Vector& to, BulletWay& way, const std::function<Meets(uint64_t)>& meets) {
+    way = {};
+    Object *world = At<Object*>(g_game.base, kPhysicsWorld), *strategy = At<Object*>(weapon, kWeaponStrategy);
+    if (!world || !strategy) return 0;
+    const float damage = At<float>(strategy, kShotDamage), cost = At<float>(strategy, kEnergyCost);
+    if (!(damage > 0 && damage < 1e6f) || !(cost >= 0 && cost < 1e6f)) return 0;
+    struct Thing { float far_; int body, part, material; } things[256];
+    Object *physics = g_physicsOf(pawn, 0), *mine = At<Object*>(pawn, 8);
+    alignas(16) uint8_t filter[128] = {};
+    Hits hits = {};
+    Vector along = to - from;
+    void* made = g_makeFilter(filter, kBulletRays, 0);
+    g_castRay(world, &from, &along, &hits, made, physics ? g_bodiesOf(physics) : nullptr, kAllHits);
+    uint32_t found = hits.first ? hits.count & 0x7fffffff : 0;
+    int count = 0;
+    for (uint32_t i = 0; i < found && i < 256; i++) {
+        Object* hit = hits.first + i * kHitSize;
+        things[count++] = {Length(At<Vector>(hit, 0), from), At<int>(hit, kHitBody), At<uint8_t>(hit, kHitPart), At<uint8_t>(hit, kHitMaterial)};
+    }
+    g_dropHits(&hits);
+    g_dropFilter(filter);
+    std::sort(things, things + count, [](const Thing& a, const Thing& b) { return a.far_ < b.far_; });
+    way.left = way.behind = damage;
+    way.all = found <= 256;
+    float length = std::sqrt(Dot(along, along));
+    int body = -1, part = 0;
+    float stopped = length;
+    for (int i = 0; i < count; i++) {
+        const Thing& t = things[i];
+        // Where it is stopped, somebody close behind still counts as met: the bullet does not get to them.
+        if (length - t.far_ < 0.3f || t.far_ > stopped + 10) break;
+        Object* hit = g_bodyOf(world, t.body);
+        Object* handle = hit ? At<Object*>(hit, 8) : nullptr;
+        Object* entity = handle ? At<Object*>(handle, 0x10) : nullptr;
+        if (entity && handle == mine) continue;
+        if (entity) {
+            Meets met = meets(At<uint64_t>(handle, 0));
+            if (met == kEndsHere) break;
+            if (met == kNotThrough) { way.left = 0; break; }
+        }
+        // The game does not take anything for the same thing twice in a row: a wall's back, or more of a building in one piece.
+        bool again = t.body == body && !(t.part != part && entity && Component(entity, g_vehicleClass()));
+        body = t.body;
+        part = t.part;
+        if (again || way.left <= 0) continue;
+        Object* material = g_materialOf(uint8_t(t.material));
+        float takes = kUsualCost;
+        if (material) {
+            using KindFn = int (*)(Object*);
+            bool stops = hit && At<KindFn*>(hit, 0)[kBodyKindIndex](hit) == kStopsAll;
+            takes = stops ? kMostCost : float(At<int>(material, kResistance));
+        }
+        way.left -= takes * cost;
+        way.things++;
+        if (way.left > 0) way.passed++, way.behind = way.left;
+        if (way.left <= 0) stopped = t.far_;
+        static volatile LONG lines;
+        if (InterlockedIncrement(&lines) <= 40)
+            Log("Autowall: material %d takes %.0f x %.2f, %.0f of %.0f damage left, %.1f m away", t.material, takes, cost, std::max(way.left, 0.0f), damage, t.far_);
+    }
+    return damage;
+}
+
+// What is left of a bullet's damage once it has gone through everything before the target, from 0 to 1, for the weapon
+// in the player's hands.
+float DamageLeft(Object* pawn, Object* weapon, const Vector& from, const Vector& to, uint64_t target, const Aim& aim) {
+    BulletWay way;
+    const float damage = FollowBullet(pawn, weapon, from, to, way, [&](uint64_t id) {
+        if (id == target) return kEndsHere;
+        AcquireSRWLockShared(&g_lock);
+        auto other = g_people.find(id);
+        bool spared = other != g_people.end() && (other->second.person.kind == kHuman || other->second.person.kind == kAnimal) && !IsWanted(other->second.person, aim);
+        ReleaseSRWLockShared(&g_lock);
+        return spared ? kNotThrough : kGoesOn;  // never through somebody who is not a target
+    });
+    if (!(damage > 0) || !way.all || way.left <= 0) return 0;
+    static volatile LONG through;
+    if (way.things && InterlockedIncrement(&through) <= 20) Log("Autowall: %.0f%% of the damage gets through %d things", 100 * way.left / damage, way.things);
+    return way.left / damage;
+}
+
+bool ReachesThrough(Object* pawn, const Vector& from, const Vector& to, uint64_t target, const Aim& aim) {
+    Object* weapon = InHands();
+    if (!g_wallsWork || !weapon || !IsGun(weapon)) return false;
+    if (GoesThroughAll()) return true;
+    return DamageLeft(pawn, weapon, from, to, target, aim) >= aim.left;
+}
+
 // Picks who is nearest to the middle of the view. A target that was picked before is kept while it fits.
 void PickTarget(Object* pawn, const Vector& from, const Vector& forward, const Aim& aim) {
     struct Choice { uint64_t id; float off; Vector point; } choices[6];
@@ -168,7 +301,8 @@ void PickTarget(Object* pawn, const Vector& from, const Vector& forward, const A
     uint64_t id = 0;
     bool clear = false;
     for (int i = 0; i < count && !id; i++) {
-        clear = aim.magic || ((aim.visible || aim.shoot) && CanSee(pawn, from, choices[i].point));
+        clear = aim.magic || ((aim.visible || aim.shoot) && (CanSee(pawn, from, choices[i].point) ||
+                              (aim.wall && ReachesThrough(pawn, from, choices[i].point, choices[i].id, aim))));
         if (clear || !aim.visible) id = choices[i].id;
     }
     AcquireSRWLockExclusive(&g_lock);
@@ -266,18 +400,21 @@ bool IsGun(Object* weapon) {
 
 Object* InHands() {
     AcquireSRWLockShared(&g_lock);
-    Object* held = g_inHands;
+    // The game may have thrown it away when the player was not updated for a while, as after a fast travel.
+    Object* held = GetTickCount64() > g_handsTime + 200 ? nullptr : g_inHands;
     ReleaseSRWLockShared(&g_lock);
     return held;
 }
 
 void NoteHands(Object* pawn) {
-    if (!g_heldWeapon || !g_aimWorks || !(g_aimOn || g_traceMine || g_bendOn)) return;
+    ResumeAim();
+    if (!g_heldWeapon || !g_aimWorks || !(g_aimOn || g_traceMine || g_bendOn || g_wallsWatched)) return;
     Object* held = nullptr;
     auto hands = [&] { held = HeldWeapon(pawn); };
     if (!Guarded(hands)) { held = nullptr; AimFailed("the weapon in the player's hands"); }
     AcquireSRWLockExclusive(&g_lock);
     g_inHands = held;
+    g_handsTime = GetTickCount64();
     ReleaseSRWLockExclusive(&g_lock);
 }
 
@@ -382,6 +519,10 @@ void InstallAim() {
         g_wish = nullptr;
         Log("Aim: the trigger was not found, so there is no autoshoot");
     }
+    if (!Resolve(kMaterialOf, g_materialOf) || !Resolve(kVehicleClass, g_vehicleClass)) {
+        InterlockedExchange(&g_wallsWork, 0);
+        Log("Aim: the materials were not found, so there is no autowall");
+    }
     if (!ok) InterlockedExchange(&g_aimWorks, 0);
     Log(ok ? "Aim: ready" : "Aim: the game's code is not what was expected");
     if (ok) InstallFlyers(true);
@@ -397,7 +538,8 @@ void SetAim(const Aim& aim) {
 
 void AllowShooting(bool allowed) { InterlockedExchange(&g_mayShoot, allowed); }
 void HoldAim(bool held) { InterlockedExchange(&g_aimHeld, held); }
-bool AimWorks() { return g_aimWorks && g_viewWorks && g_tracersWork; }
+bool WallsWork() { return g_wallsWork; }
+bool AimWorks() { return (g_aimWorks || AimPaused()) && g_viewWorks && g_tracersWork; }
 
 bool HasTarget() {
     AcquireSRWLockShared(&g_lock);

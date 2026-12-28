@@ -47,16 +47,18 @@ bool IsEnemy(Object* victim) {
 }
 
 float Damage(Object* service, Object* hit, Object** victim, const float* where, Object** other, float most) {
-    bool kills = false, ours = false, enemy = false;
-    if ((g_oneHit || g_watchHits) && !g_oneHitFailed) {
+    bool kills = false, ours = false, enemy = false, harmless = false, dummy = false;
+    if ((g_oneHit || g_watchHits || g_dummyOn) && !g_oneHitFailed) {
         auto look = [&] {
             Object* from = At<Object*>(hit, kDamageFrom);
             ours = *victim && IsPlayersHandle(from) && !IsPlayersHandle(*victim);
+            dummy = IsDummysHandle(*victim);
+            harmless = IsDummysHandle(from);
             kills = g_oneHit && KillsAtOnce(from, *victim);
             enemy = ours && IsEnemy(*victim);
         };
         if (!Guarded(look)) {
-            kills = ours = enemy = false;
+            kills = ours = enemy = harmless = dummy = false;
             if (!InterlockedExchange(&g_oneHitFailed, 1)) Log("Damage: a hit is not built as expected, so one hit kill, the hitmarker and the hit sound are off until the next start");
         }
     }
@@ -64,6 +66,8 @@ float Damage(Object* service, Object* hit, Object** victim, const float* where, 
     if (!(change < 0)) return change;  // no damage, or it heals
     if (ours) InterlockedIncrement(&g_hitCount[!enemy]);
     if (ours && !g_lastHit.exchange(GetTickCount64())) Log("Damage: the player's first hit, for %.1f", -change);
+    if (harmless) return 0;
+    if (dummy) return HurtDummy(change, ours);
     if (!kills) return change;
     static volatile LONG logged;
     if (InterlockedIncrement(&logged) <= 5) Log("Damage: a hit of the player for %.1f kills at once", -change);

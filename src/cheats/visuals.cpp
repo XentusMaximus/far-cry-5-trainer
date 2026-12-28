@@ -5,7 +5,9 @@
 #include "labels.h"
 #include "throws.h"
 #include "tracers.h"
+#include "vehicle.h"
 #include "game/dxbc.h"
+#include "aura.h"
 #include "cheats.h"
 #include "game/entities.h"
 #include "game/fade.h"
@@ -31,7 +33,7 @@ namespace {
 
 constexpr UINT kRows = entities::kJoints + 3;  // per person: joints, position + has skeleton, health, group + kind
 constexpr UINT kMaxPeople = 256;
-constexpr UINT kMaxTrails = 65536;
+constexpr UINT kMaxTrails = 65536, kTrail = 16;  // pieces, and the numbers of each
 constexpr UINT kLines = 19;
 constexpr UINT kMaxQuads = 12288;
 
@@ -44,7 +46,7 @@ cbuffer Camera : register(b0) {
     float4 CameraPosition : packoffset(c43);
 };
 cbuffer Look : register(b1) {
-    float4 Screen;    // width, height, line width, tracer width
+    float4 Screen;    // width, height, how large a pixel of a height of 1080 is
     float4 Visible[8], Hidden[8], Box[8], Bones[8];  // by group. The a of Bones is 0 without a skeleton
     float4 Use[8];    // by group: chams, box style (1 full, 2 corners), -, chams through walls
     float4 Mode[8];   // by group: the look of the chams, the width of the lines of a wireframe, which camo, how bright that is
@@ -52,7 +54,7 @@ cbuffer Look : register(b1) {
     float4 More;      // whether the player's arms are shown, seconds, -, the vehicle that the player is in or -1
     float4 Scene;     // width and height of Depth and the layer, how far things are shown, how many are in People
     float4 Glow[8];   // by group: the outline. The a is 0 without one
-    float4 Spread[8]; // by group: its thickness in pixels, its strength
+    float4 Spread[8]; // by group: its thickness in pixels, its strength, how thick the lines of the box and of the skeleton are
     float4 Stage;     // 1 while the shapes for the outline are drawn instead of the chams, the largest thickness
     float4 Fixed;     // for the preview: the rectangle around the figure, which does not change while it turns
     float4 Grips[40]; // where the gun was in the last 8 frames, 5 rows each. See Grip in grip.h
@@ -64,7 +66,12 @@ Texture2D<float4> Depth : register(t1);
 Texture2D<float4> ModelColor : register(t2);
 Texture2D<float4> ModelNormal : register(t3);
 Texture2D<float4> ModelDepth : register(t4);
-Texture2D<uint2> ModelKind : register(t5);  // y is 1 for weapons and 2 for vehicles
+Texture2D<uint2> ModelKind : register(t5);  // y is what was drawn, see KindAt
+// The same for weapons (1) and vehicles (2), so that they don't cut holes into the people behind them.
+Texture2D<float4> ThingColor : register(t60);
+Texture2D<float4> ThingNormal : register(t61);
+Texture2D<float4> ThingDepth : register(t62);
+Texture2D<uint2> ThingKind : register(t63);
 Texture2D<float4> Camo[20] : register(t11);  // the images in use, see camo.h
 Texture2D<float4> MoreCamo[28] : register(t32);
 StructuredBuffer<float4> Camos : register(t31);  // what is known about each camo, see Rows in camo.cpp
@@ -438,12 +445,18 @@ float Outside(uint person, float3 p) {
     return best;
 }
 
+// Which of the two layers the functions below read.
+static bool Things = false;
+float DepthAt(int2 at) { return Things ? ThingDepth.Load(int3(at, 0)).r : ModelDepth.Load(int3(at, 0)).r; }
+uint StencilAt(int2 at) { return Things ? ThingKind.Load(int3(at, 0)).y : ModelKind.Load(int3(at, 0)).y; }
+float3 NormalAt(int2 at) { return Things ? ThingNormal.Load(int3(at, 0)).xyz : ModelNormal.Load(int3(at, 0)).xyz; }
+
 // Brightness of the model's own color. The game stores the square root of a color as Y, and Co or Cg.
-float Brightness(int2 at) { float y = ModelColor.Load(int3(at, 0)).x; return y * y; }
+float Brightness(int2 at) { float y = Things ? ThingColor.Load(int3(at, 0)).x : ModelColor.Load(int3(at, 0)).x; return y * y; }
 
 // The stencil of the layer: what was drawn there, and a mark on the lines of its triangles.
 static const uint kLineMark = 128;
-uint KindAt(int2 at) { return ModelKind.Load(int3(at, 0)).y & (kLineMark - 1); }
+uint KindAt(int2 at) { return StencilAt(at) & (kLineMark - 1); }
 
 // How much of a pixel is covered by the lines of the triangles. Lines of something behind or in front don't count.
 float LinesAt(int2 at, float depth, float width) {
@@ -451,9 +464,9 @@ float LinesAt(int2 at, float depth, float width) {
     int reach = int(ceil(width * 0.5 - 0.5));
     [loop] for (int y = -reach; y <= reach; y++)
         [loop] for (int x = -reach; x <= reach; x++) {
-            int3 there = int3(at + int2(x, y), 0);
-            if (ModelKind.Load(there).y < kLineMark) continue;
-            float other = ModelDepth.Load(there).r;
+            int2 there = at + int2(x, y);
+            if (StencilAt(there) < kLineMark) continue;
+            float other = DepthAt(there);
             if (other < depth * 0.93 || other > depth * 1.07) continue;
             covered = max(covered, saturate(width * 0.5 + 0.5 - length(float2(x, y))));
         }
@@ -488,7 +501,7 @@ void HoldGun(inout float3 p, inout float3 way, inout float3 n) {
 // Paints a pixel of the layer. unit is as in Ray, t the distance.
 // zero: a point that moves with the model, seen from the camera. The arms and the weapon hang on the gun instead.
 float4 PaintModel(float2 uv, int2 at, float3 dir, float unit, float t, uint group, float3 zero) {
-    float depth = ModelDepth.Load(int3(at, 0)).r;
+    float depth = DepthAt(at);
     float scene = unit / FullDepth(Depth.Load(int3(uv * Scene.xy, 0)).r);
     bool seen = group > 5 || scene > t - max(0.08, t * 0.004);  // the arms and the weapon are in front of everything
     if (!seen && Use[group].w == 0) discard;
@@ -497,8 +510,8 @@ float4 PaintModel(float2 uv, int2 at, float3 dir, float unit, float t, uint grou
 
     float edge = 0;  // softer at the outline
     static const int2 kSide[4] = {int2(1, 0), int2(-1, 0), int2(0, 1), int2(0, -1)};
-    [unroll] for (int e = 0; e < 4; e++) edge += ModelDepth.Load(int3(at + kSide[e], 0)).r > depth * 0.8 ? 0.25 : 0;
-    float3 n = ModelNormal.Load(int3(at, 0)).xyz * 2.007874 - 1;
+    [unroll] for (int e = 0; e < 4; e++) edge += DepthAt(at + kSide[e]) > depth * 0.8 ? 0.25 : 0;
+    float3 n = NormalAt(at) * 2.007874 - 1;
     n = dot(n, n) > 0.01 ? normalize(n) : -dir;
     float detail = 0.35 + 1.5 * sqrt(Brightness(at));
     float4 look = seen ? Visible[group] : Hidden[group];
@@ -512,6 +525,8 @@ float4 PaintModel(float2 uv, int2 at, float3 dir, float unit, float t, uint grou
     PixelSize = PixelAt(uv, dir, t);
     return float4(Paint(group, look.rgb, n, dir, detail, p, inward, across), Opacity(group, look.a) * (0.4 + 0.6 * edge));
 }
+
+static const float kReach = 1.2, kBarrel = 1.5;  // how far the player's own arms and weapon can be from the camera
 
 // Whether a point is in the box of a vehicle, or close to it.
 bool InVehicle(uint vehicle, float3 p) {
@@ -530,23 +545,30 @@ bool InVehicle(uint vehicle, float3 p) {
 float4 VehiclePS(float4 pos : SV_Position) : SV_Target {
     float2 uv = pos.xy / Screen.xy;
     int2 at = int2(uv * Scene.xy);
-    float depth = ModelDepth.Load(int3(at, 0)).r;
+    Things = true;
+    float depth = DepthAt(at);
     if (depth <= 0 || KindAt(at) != 2) discard;
     float3 dir;
     float unit;
     Ray(uv, dir, unit);
     float t = unit / FullDepth(depth);
     if (t > Scene.z || (More.w >= 0 && InVehicle(uint(More.w), dir * t))) discard;
+    // Somebody who is in plain sight in front of it is not covered by it. Those behind a wall are painted over it later.
+    float person = ModelDepth.Load(int3(at, 0)).r;
+    if (person > depth) {
+        float there = unit / FullDepth(person);
+        if (there < kReach || abs(unit / FullDepth(Depth.Load(int3(at, 0)).r) - there) < max(0.08, there * 0.004)) discard;
+    }
     return PaintModel(uv, at, dir, unit, t, 4, -CameraPosition.xyz);
 }
 
 // The player's arms and weapon. Nothing says that they are the player's, but nothing else is this close to
 // the camera, except for somebody who stands right in front of it.
-static const float kReach = 1.2, kBarrel = 1.5;
 float4 HandsPS(float4 pos : SV_Position) : SV_Target {
     float2 uv = pos.xy / Screen.xy;
     int2 at = int2(uv * Scene.xy);
-    float depth = ModelDepth.Load(int3(at, 0)).r;
+    Things = ThingDepth.Load(int3(at, 0)).r > ModelDepth.Load(int3(at, 0)).r;  // whichever is in front
+    float depth = DepthAt(at);
     uint kind = KindAt(at), group = kind == 1 ? 7 : 6;
     if (depth <= 0 || kind > 1 || Use[group].x == 0) discard;
     float3 dir;
@@ -572,16 +594,19 @@ float4 ModelPS(ChamsIn i) : SV_Target {
     Ray(uv, dir, unit);
     float t = unit / FullDepth(depth);
     float3 p = dir * t;
+    // The weapon in the player's own hands stays in front of everybody.
+    float gun = ThingDepth.Load(int3(at, 0)).r;
+    if (More.x > 0 && gun > depth && (ThingKind.Load(int3(at, 0)).y & (kLineMark - 1)) == 1 && unit / FullDepth(gun) < kBarrel) discard;
 
     // The layer has every character. This pixel belongs to whoever is nearest to it.
     float mine = Outside(i.person, p);
     // Behind walls the model can be a little out of step with the bones, so there is more room for those. In plain sight
     // the picture has the model itself, at the same depth.
     bool covered = abs(unit / FullDepth(Depth.Load(int3(at, 0)).r) - t) > max(0.03, t * 0.0005);
-    if (mine > (More.x > 0 && t < kReach ? 0.1 : covered ? 0.5 : Kind(i.person) == kAnimal ? 0.5 : 0.3)) discard;
-    float4 info = Joint(i.person, kJoints + 1);
-    [loop] for (uint k = 0; k < 2; k++) {
-        int other = int(k == 0 ? info.z : info.w);
+    if (mine > (More.x > 0 && t < kReach ? 0.1 : covered ? 0.5 : Kind(i.person) == kAnimal ? 0.5 : 0.3) + max(Joint(i.person, kJoints).w - 1, 0)) discard;
+    float4 others = float4(Joint(i.person, kJoints + 1).zw, Joint(i.person, kJoints + 2).zw);
+    [loop] for (uint k = 0; k < 4; k++) {
+        int other = int(others[k]);
         if (other < 0) continue;
         float theirs = Outside(uint(other), p);
         if (theirs < mine || (theirs == mine && uint(other) < i.person)) discard;
@@ -609,7 +634,7 @@ float4 LineAt(uint v, uint n) {
     float2 s = Pixel(p), e = Pixel(q), along = e - s;
     along /= max(length(along), 1e-3);
     float2 corner = Corner(v);
-    return Position(lerp(s, e, corner.x) + float2(-along.y, along.x) * (corner.y - 0.5) * Screen.z);
+    return Position(lerp(s, e, corner.x) + float2(-along.y, along.x) * (corner.y - 0.5) * Spread[Group(n / 19)].w);
 }
 LineIn LineVS(uint v : SV_VertexID, uint n : SV_InstanceID) {
     LineIn o;
@@ -621,7 +646,7 @@ float4 LinePS(LineIn i) : SV_Target { return Bones[i.group]; }
 
 // ---- tracers
 
-StructuredBuffer<float4> Trails : register(t6);  // for each piece: its start, its end, and a color with how strong it is. w of the first is 2 for
+StructuredBuffer<float4> Trails : register(t6);  // for each piece: its start, its end, a color with how strong it is, and how thick it is. w of the first is 2 for
 // a stroke of a hitmarker: its middle on the screen, then where it starts and ends, in pixels of 1080.
 // It is 3 for a piece of the circle for aiming: from where the player looks, as the tangent of the angle
 struct TrailIn {
@@ -629,29 +654,32 @@ struct TrailIn {
     noperspective float across : ACROSS;  // pixels from the middle
     noperspective float depth : DEPTH;    // near / distance, like in Depth
     nointerpolation float4 color : COLOR;
+    nointerpolation float width : WIDTH;
 };
 static const float kGlow = 3.5;
 TrailIn MarkStroke(uint v, uint n) {
     TrailIn o;
-    float4 p = Clip(Trails[n * 3].xyz), ends = Trails[n * 3 + 1] * Screen.y / 1080;
-    if (Trails[n * 3].w == 3) {
+    float4 p = Clip(Trails[n * 4].xyz), ends = Trails[n * 4 + 1] * Screen.y / 1080;
+    if (Trails[n * 4].w == 3) {
         // Straight ahead is beside the middle of the screen, as the game moves the middle of its lens.
         float3 ahead = normalize(ViewProjection[3].xyz), up = ViewProjection[1].xyz;
         p = float4(dot(ViewProjection[0].xyz, ahead), dot(up, ahead), 0, length(ViewProjection[3].xyz));
-        ends = Trails[n * 3 + 1] * length(up - ahead * dot(up, ahead)) * 0.5 * Screen.y;
+        ends = Trails[n * 4 + 1] * length(up - ahead * dot(up, ahead)) * 0.5 * Screen.y;
     }
     float2 along = normalize(ends.zw - ends.xy), corner = Corner(v);
-    o.color = Trails[n * 3 + 2];
-    o.across = (corner.y - 0.5) * 2 * (Screen.w * kGlow + 1);
+    o.color = Trails[n * 4 + 2];
+    o.width = Trails[n * 4 + 3].x * Screen.z;
+    o.across = (corner.y - 0.5) * 2 * (o.width * kGlow + 1);
     o.depth = 1e9;  // never behind anything
     o.at = p.w < kNear ? kNowhere : Position(Pixel(p) + lerp(ends.xy, ends.zw, corner.x) + float2(-along.y, along.x) * o.across);
     return o;
 }
 TrailIn TrailVS(uint v : SV_VertexID, uint n : SV_InstanceID) {
     TrailIn o;
-    if (Trails[n * 3].w > 1.5) return MarkStroke(v, n);
-    float4 p = Clip(Trails[n * 3].xyz), q = Clip(Trails[n * 3 + 1].xyz);
-    o.color = Trails[n * 3 + 2];
+    if (Trails[n * 4].w > 1.5) return MarkStroke(v, n);
+    float4 p = Clip(Trails[n * 4].xyz), q = Clip(Trails[n * 4 + 1].xyz);
+    o.color = Trails[n * 4 + 2];
+    o.width = Trails[n * 4 + 3].x * Screen.z;
     o.across = o.depth = 0;
     o.at = kNowhere;
     if (p.w < kNear && q.w < kNear) return o;
@@ -659,14 +687,14 @@ TrailIn TrailVS(uint v : SV_VertexID, uint n : SV_InstanceID) {
     if (q.w < kNear) q = lerp(q, p, (kNear - q.w) / (p.w - q.w));
     float2 s = Pixel(p), e = Pixel(q), along = e - s, corner = Corner(v);
     along /= max(length(along), 1e-3);
-    o.across = (corner.y - 0.5) * 2 * (Screen.w * kGlow + 1);
+    o.across = (corner.y - 0.5) * 2 * (o.width * kGlow + 1);
     o.depth = lerp(p.z / p.w, q.z / q.w, corner.x);
     o.at = Position(lerp(s, e, corner.x) + float2(-along.y, along.x) * o.across);
     return o;
 }
 float4 TrailPS(TrailIn i) : SV_Target {
-    float a = abs(i.across), radius = Screen.w * 0.5;
-    float core = saturate(radius + 0.5 - a), glow = pow(saturate(1 - a / (Screen.w * kGlow)), 2) * 0.4;
+    float a = abs(i.across), radius = i.width * 0.5;
+    float core = saturate(radius + 0.5 - a), glow = pow(saturate(1 - a / (i.width * kGlow)), 2) * 0.4;
     float strength = max(core, glow) * i.color.a;
     float scene = Depth.Load(int3(i.at.xy / Screen.xy * Scene.xy, 0)).r;
     if (scene > i.depth * 1.03) strength *= Pose.z;
@@ -682,14 +710,14 @@ BoxIn BoxVS(uint v : SV_VertexID, uint person : SV_InstanceID) {
     bool2 state = Rectangle(person, 0.1, o.r);
     o.r = round(o.r);
     o.group = Group(person);
-    float margin = Screen.z * 2;
+    float margin = 2;
     o.at = Use[o.group].y > 0 && all(state == bool2(true, false)) ? Position(lerp(o.r.xy - margin, o.r.zw + margin, Corner(v))) : kNowhere;
     return o;
 }
 
 float4 BoxPS(BoxIn i) : SV_Target {
     float2 p = i.at.xy;
-    float w = max(1, round(Screen.z * 0.75));
+    float w = max(1, round(Spread[i.group].z));
     bool full = Use[i.group].y < 1.5;
     float2 inside = min(p - i.r.xy, i.r.zw - p);
     float edge = min(inside.x, inside.y);
@@ -946,7 +974,7 @@ std::unordered_set<void*> g_skinned;             // vertex shaders
 std::unordered_map<void*, std::string> g_vertexNames;  // what each vertex shader reads
 enum Material { kNoMaterial, kCharacter, kWeaponMaterial, kVehicle };
 std::unordered_map<void*, Material> g_materials;      // pixel shaders
-Layer g_layer;
+Layer g_layers[2];  // characters, then weapons and vehicles, which is only made when it is needed
 ID3D11DepthStencilState *g_layerState, *g_wireState;
 struct Rasters { ID3D11RasterizerState *solid, *wires; };
 std::unordered_map<ID3D11RasterizerState*, Rasters> g_rasters;  // the game's own, which are kept alive -> what a wireframe uses instead
@@ -1069,7 +1097,7 @@ bool Init(ID3D11Device* device) {
     D3D11_BUFFER_DESC people = {kRows * kMaxPeople * 16, D3D11_USAGE_DYNAMIC, D3D11_BIND_SHADER_RESOURCE, D3D11_CPU_ACCESS_WRITE,
                                 D3D11_RESOURCE_MISC_BUFFER_STRUCTURED, 16};
     D3D11_BUFFER_DESC trails = people;
-    trails.ByteWidth = 3 * kMaxTrails * 16;
+    trails.ByteWidth = kTrail * kMaxTrails * 4;
     D3D11_BUFFER_DESC quads = people;
     quads.ByteWidth = kMaxQuads * sizeof(labels::Quad);
     static_assert(camo::kRows == 22 && camo::kSlots <= 48, "as in the shader");
@@ -1144,20 +1172,20 @@ bool MakeShapes(ID3D11Device* device, UINT width, UINT height) {
     return true;
 }
 
-void DropLayer() {
-    for (auto& t : g_layer.textures) Drop(t);
-    for (auto& t : g_layer.targets) Drop(t);
-    for (auto& v : g_layer.views) Drop(v);
-    Drop(g_layer.depth);
-    g_layer = {};
+void DropLayer(Layer& l) {
+    for (auto& t : l.textures) Drop(t);
+    for (auto& t : l.targets) Drop(t);
+    for (auto& v : l.views) Drop(v);
+    Drop(l.depth);
+    l = {};
 }
+void DropLayers() { for (Layer& l : g_layers) DropLayer(l); }
 
 // Call with g_modelLock held.
-bool MakeLayer(ID3D11DeviceContext* context, UINT width, UINT height) {
-    DropLayer();
+bool MakeLayer(ID3D11DeviceContext* context, Layer& l, UINT width, UINT height) {
+    DropLayer(l);
     ID3D11Device* device = nullptr;
     context->GetDevice(&device);
-    Layer& l = g_layer;
     l.width = width;
     l.height = height;
     constexpr DXGI_FORMAT kFormats[2] = {DXGI_FORMAT_R8G8B8A8_UNORM, DXGI_FORMAT_R10G10B10A2_UNORM};
@@ -1202,8 +1230,8 @@ bool MakeLayer(ID3D11DeviceContext* context, UINT width, UINT height) {
         ok = ok && SUCCEEDED(device->CreateDepthStencilState(&s, &g_wireState));
     }
     device->Release();
-    Log("Visuals: %s a %ux%u layer for the characters", ok ? "made" : "could not make", width, height);
-    if (!ok) { DropLayer(); g_layerFailed = true; }
+    Log("Visuals: %s a %ux%u layer for the %s", ok ? "made" : "could not make", width, height, &l == g_layers ? "characters" : "weapons and vehicles");
+    if (!ok) { DropLayers(); g_layerFailed = true; }
     return ok;
 }
 
@@ -1276,8 +1304,7 @@ int GroupOf(const entities::Person& p) {
 
 bool Shown(const entities::Person& p) {
     if (p.distance > settings.distance) return false;
-    float player[3];
-    if (p.kind == entities::kVehicle && entities::PlayerPosition(player) && entities::Inside(p, player, 0.5f)) return false;
+    if (entities::SitsIn(p)) return false;
     return settings.groups[GroupOf(p)].Any();
 }
 
@@ -1293,35 +1320,60 @@ bool Fill(ID3D11DeviceContext* context, ID3D11Buffer* buffer, const T* data, siz
     return true;
 }
 
+// How far the picture can be from the bones because somebody moves quickly, such as on a vehicle: the way of two frames.
+float Lag(const entities::Person& p) {
+    struct Seen { float at[3]; double time; float speed; };
+    static std::unordered_map<uint64_t, Seen> seen;
+    LARGE_INTEGER now, second;
+    QueryPerformanceCounter(&now);
+    QueryPerformanceFrequency(&second);
+    const double time = double(now.QuadPart) / double(second.QuadPart);
+    if (seen.size() > 500) seen.clear();
+    Seen& s = seen[p.id];
+    float way = 0;
+    for (int a = 0; a < 3; a++) way += (p.position[a] - s.at[a]) * (p.position[a] - s.at[a]);
+    const double passed = time - s.time;
+    if (way > 1e-6f || passed > 0.25) {
+        s.speed = passed > 0.001 && passed < 0.25 ? std::sqrt(way) / float(passed) : 0;
+        memcpy(s.at, p.position, sizeof(s.at));
+        s.time = time;
+    }
+    return s.speed < 8 || s.speed > 120 ? 0 : std::min(s.speed * 0.033f, 1.2f);  // slower than 8 m/s there is room enough
+}
+
 std::vector<float> Rows(const std::vector<entities::Person>& people) {
     std::vector<float> rows;
     rows.reserve(people.size() * kRows * 4);
     for (const entities::Person& p : people) {
-        // The two closest others within reach, so that each pixel goes to the right person.
-        float reach[2] = {2.5f * 2.5f, 2.5f * 2.5f}, other[2] = {-1, -1};
+        // The closest others within reach, so that each pixel goes to the right person.
+        constexpr int kOthers = 4;
+        float reach[kOthers], other[kOthers];
+        for (int i = 0; i < kOthers; i++) reach[i] = 2.5f * 2.5f, other[i] = -1;
         for (size_t k = 0; k < people.size(); k++) {
             const entities::Person& q = people[k];
             if (&q == &p || !q.skeleton || q.kind == entities::kVehicle) continue;
             float d = 0;
             for (int a = 0; a < 3; a++) d += (q.position[a] - p.position[a]) * (q.position[a] - p.position[a]);
-            int slot = d < reach[0] ? 0 : d < reach[1] ? 1 : 2;
-            if (slot == 0) { reach[1] = reach[0]; other[1] = other[0]; }
-            if (slot < 2) { reach[slot] = d; other[slot] = float(k); }
+            if (d >= reach[kOthers - 1]) continue;
+            int slot = kOthers - 1;
+            for (; slot > 0 && d < reach[slot - 1]; slot--) reach[slot] = reach[slot - 1], other[slot] = other[slot - 1];
+            reach[slot] = d;
+            other[slot] = float(k);
         }
         rows.insert(rows.end(), &p.joints[0][0], &p.joints[0][0] + entities::kJoints * 4);
-        rows.insert(rows.end(), {p.position[0], p.position[1], p.position[2], p.skeleton ? 1.0f : 0.0f});
+        rows.insert(rows.end(), {p.position[0], p.position[1], p.position[2], p.skeleton ? 1.0f + Lag(p) : 0.0f});
         rows.insert(rows.end(), {p.maxHealth > 0 ? std::min(1.0f, p.health / p.maxHealth) : 0, p.maxHealth > 0 ? 1.0f : 0.0f, other[0], other[1]});
-        rows.insert(rows.end(), {float(GroupOf(p)), float(p.kind), 0, 0});
+        rows.insert(rows.end(), {float(GroupOf(p)), float(p.kind), other[2], other[3]});
     }
     return rows;
 }
 
-Look MakeLook(float width, float height, float line) {
+Look MakeLook(float width, float height) {
     const Settings& s = settings;
     Look look = {};
     look.screen[0] = width;
     look.screen[1] = height;
-    look.screen[2] = line;
+    look.screen[2] = height / 1080;
     auto color = [](float (&out)[4], const float (&c)[3], float a) { memcpy(out, fade::Now(c), sizeof(c)); out[3] = a; };
     for (int g = 0; g < kStyles; g++) {
         color(look.visible[g], s.groups[g].visible, s.strength);
@@ -1339,6 +1391,8 @@ Look MakeLook(float width, float height, float line) {
         color(look.glow[g], style.glow, style.outline);
         look.spread[g][0] = std::min(style.thickness * std::max(height / 1080, 0.5f), 100.0f);
         look.spread[g][1] = style.strength;
+        look.spread[g][2] = style.boxWidth * height / 1080;
+        look.spread[g][3] = std::max(style.boneWidth * height / 1080, 1.0f);
         if (style.outline) look.pass[1] = std::max(look.pass[1], look.spread[g][0]);
     }
     look.more[1] = float(GetTickCount64() % 1000000) / 1000;
@@ -1391,8 +1445,9 @@ void End(ID3D11DeviceContext* context) {
     list->Release();
 }
 
-// Three rows for each piece of each tracer, see Trails in the shader. The newest come last and stay.
+// Four rows for each piece of each tracer, see Trails in the shader. The newest come last and stay.
 bool AimCircle() { return settings.circle.on && cheats::settings.Aims() && cheats::settings.aimDegrees <= 60; }
+bool AuraCircle() { return settings.ring.on && cheats::settings.aura; }
 std::vector<float> TrailRows() {
     static std::vector<entities::Shot> shots;
     const Tracers& t = settings.tracers;
@@ -1403,25 +1458,27 @@ std::vector<float> TrailRows() {
         constexpr int kPieces = 72;
         for (int i = 0; i < kPieces; i++) {
             float a = 6.2831853f * i / kPieces, b = 6.2831853f * (i + 1) / kPieces;
-            rows.insert(rows.end(), {0, 0, 0, 3, std::cos(a) * size, std::sin(a) * size, std::cos(b) * size, std::sin(b) * size, c[0], c[1], c[2], 0.6f});
+            rows.insert(rows.end(), {0, 0, 0, 3, std::cos(a) * size, std::sin(a) * size, std::cos(b) * size, std::sin(b) * size, c[0], c[1], c[2], 0.6f, settings.circle.width, 0, 0, 0});
         }
     }
     // A line through points, three numbers each.
-    auto line = [&](const float* points, int count, const float* c, float strength) {
+    auto line = [&](const float* points, int count, const float* c, float strength, float width) {
         for (int i = 0; i + 1 < count; i++, points += 3)
-            rows.insert(rows.end(), {points[0], points[1], points[2], 1, points[3], points[4], points[5], 1, c[0], c[1], c[2], strength});
+            rows.insert(rows.end(), {points[0], points[1], points[2], 1, points[3], points[4], points[5], 1, c[0], c[1], c[2], strength, width, 0, 0, 0});
     };
+    static std::vector<float> ring;
+    if (AuraCircle() && entities::AuraRing(ring)) line(ring.data(), int(ring.size() / 3), fade::Now(settings.ring.color), 1, settings.ring.width);
     auto strengthOf = [&](const entities::Shot& s) { return std::min(1 - (s.ended - t.show) / std::max(t.fade, 0.01f), 1.0f); };
     const Throws& w = settings.throws;
     if (w.mine || w.others) {
         entities::Throws(shots);
         for (const entities::Shot& s : shots)
-            if (strengthOf(s) > 0) line(s.points[0].data(), s.count, fade::Now(s.mine ? w.mineColor : w.othersColor), strengthOf(s));
+            if (strengthOf(s) > 0) line(s.points[0].data(), s.count, fade::Now(s.mine ? w.mineColor : w.othersColor), strengthOf(s), w.width);
     }
     static entities::ThrowPath path;
     if (w.predict && entities::PredictThrow(path) && path.points.size() >= 6) {
         const float* c = fade::Now(path.somebody ? w.hitColor : w.pathColor);
-        line(path.points.data(), int(path.points.size() / 3), c, 1);
+        line(path.points.data(), int(path.points.size() / 3), c, 1, w.pathWidth);
         if (path.lands) {  // two rings that lie on the ground or the wall
             const float *end = &path.points[path.points.size() - 3], *n = path.normal;
             float side[3] = {n[1], -n[0], 0}, size = std::sqrt(side[0] * side[0] + side[1] * side[1]);
@@ -1435,7 +1492,7 @@ std::vector<float> TrailRows() {
                     float a = 6.2831853f * i / kPieces, x = std::cos(a) * radius, y = std::sin(a) * radius;
                     for (int k = 0; k < 3; k++) ring[i * 3 + k] = end[k] + n[k] * 0.03f + side[k] * x + up[k] * y;
                 }
-                line(ring, kPieces + 1, c, 1);
+                line(ring, kPieces + 1, c, 1, w.pathWidth);
             }
         }
     }
@@ -1445,15 +1502,15 @@ std::vector<float> TrailRows() {
         float strength = strengthOf(s);
         if (strength <= 0) continue;
         const float* c = fade::Now(s.mine ? t.mineColor : t.othersColor);
-        line(s.points[0].data(), s.count, c, strength);
+        line(s.points[0].data(), s.count, c, strength, t.width);
         if (!t.marks || !s.struck) continue;
         const float *m = fade::Now(t.markColor), end = t.markSize * 0.7071f, start = end * 0.4f;
         for (int i = 0; i < 4; i++) {
             float x = i & 1 ? 1.0f : -1.0f, y = i & 2 ? 1.0f : -1.0f;
-            rows.insert(rows.end(), {s.mark[0], s.mark[1], s.mark[2], 2, x * start, y * start, x * end, y * end, m[0], m[1], m[2], strength});
+            rows.insert(rows.end(), {s.mark[0], s.mark[1], s.mark[2], 2, x * start, y * start, x * end, y * end, m[0], m[1], m[2], strength, t.markWidth, 0, 0, 0});
         }
     }
-    constexpr size_t kMost = kMaxTrails * 12;
+    constexpr size_t kMost = kMaxTrails * kTrail;
     if (rows.size() > kMost) rows.erase(rows.begin(), rows.end() - kMost);
     return rows;
 }
@@ -1470,8 +1527,7 @@ void Draw(IDXGISwapChain* chain, ID3D11DeviceContext* context, const View& view,
     if (FAILED(hr)) return;
 
     const Settings& s = settings;
-    Look look = MakeLook(float(td.Width), float(td.Height), std::max(1.5f, td.Height / 720.0f));
-    look.screen[3] = s.tracers.width * td.Height / 1080;
+    Look look = MakeLook(float(td.Width), float(td.Height));
     look.sample[2] = s.tracers.throughWalls ? 0.35f : 0;
     look.scene[0] = float(view.width);
     look.scene[1] = float(view.height);
@@ -1480,18 +1536,18 @@ void Draw(IDXGISwapChain* chain, ID3D11DeviceContext* context, const View& view,
     look.more[0] = entities::FirstPerson() ? 1.0f : 0.0f;
     entities::Grip grip;
     if (entities::CurrentGrip(grip)) memcpy(look.grips, grip.rows, sizeof(look.grips));
-    float player[3];
-    if (entities::PlayerPosition(player))
-        for (size_t i = 0; i < people.size(); i++)
-            if (entities::Inside(people[i], player, 0.5f)) look.more[3] = float(i);
+    for (size_t i = 0; i < people.size(); i++)
+        if (entities::SitsIn(people[i])) look.more[3] = float(i);
 
     ID3D11DeviceContext* c = g_deferred;
     AcquireSRWLockShared(&g_modelLock);
-    bool model = g_layer.depth && g_layer.width == view.width && g_layer.height == view.height;
+    auto fits = [&](const Layer& l) { return l.depth && l.width == view.width && l.height == view.height; };
+    const bool things = fits(g_layers[1]), model = fits(g_layers[0]) || things;
     if (Begin(target, view.camera, Rows(people), look)) {
         ID3D11ShaderResourceView* resources[5] = {view.srv};
-        if (model) c->CopyResource(g_layer.textures[3], g_layer.textures[2]);
-        if (model) memcpy(resources + 1, g_layer.views, sizeof(g_layer.views));
+        for (const Layer& l : g_layers) if (fits(l)) c->CopyResource(l.textures[3], l.textures[2]);
+        if (fits(g_layers[0])) memcpy(resources + 1, g_layers[0].views, sizeof(g_layers[0].views));
+        if (things) c->PSSetShaderResources(60, 4, g_layers[1].views);
         c->VSSetShaderResources(1, 5, resources);
         c->PSSetShaderResources(1, 5, resources);
         // The shaders leave out the groups that do not have it switched on.
@@ -1539,7 +1595,7 @@ void Draw(IDXGISwapChain* chain, ID3D11DeviceContext* context, const View& view,
         }
         if (!trails.empty() && Fill(c, g_trails, trails.data(), trails.size())) {
             c->VSSetShaderResources(6, 1, &g_trailsView);
-            Pass(g_trailVS, g_trailPS, UINT(trails.size() / 12));
+            Pass(g_trailVS, g_trailPS, UINT(trails.size() / kTrail));
         }
     }
     ReleaseSRWLockShared(&g_modelLock);
@@ -1647,11 +1703,12 @@ void DrawSample(ID3D11Device* device, ID3D11DeviceContext* context) {
     memcpy(camera[43], eye, sizeof(eye));
 
     const Settings& s = settings;
-    Look look = MakeLook(float(width), float(height), 3);
+    Look look = MakeLook(float(width), float(height));
+    look.screen[2] = 2;  // the preview is shown at half its size
     const float sample[4] = {float(g_sample.group), g_sample.occluded ? 1.0f : 0.0f, 0, 0};
     memcpy(look.sample, sample, sizeof(sample));
     for (auto& m : look.mode) m[1] = s.wireWidth * 2;
-    for (int g = 0; g < kStyles; g++) look.spread[g][0] = s.groups[g].thickness * 2;
+    for (int g = 0; g < kStyles; g++) look.spread[g][0] = s.groups[g].thickness * 2, look.spread[g][2] = s.groups[g].boxWidth * 2, look.spread[g][3] = s.groups[g].boneWidth * 2;
     if (!hands) BoxOf(g_sample.group, clip, float(width), float(height), look.fixed);
     float swing = std::sin(float(GetTickCount64() % 1000000) / (car || wolf ? 2600 : hands ? 1900 : 1600));
     entities::Person figure = Model(g_sample.group, swing);
@@ -1723,6 +1780,8 @@ void Load(HMODULE self) {
     fade::Add("throws.others", settings.throws.othersColor);
     fade::Add("aim.color", settings.circle.color);
     fade::Add("aim.found", settings.circle.found);
+    fade::Add("aura.color", settings.ring.color);
+    fade::Add("burning.color", settings.burning.color);
     wchar_t path[MAX_PATH];
     DWORD n = GetModuleFileNameW(self, path, MAX_PATH);
     if (!n || n >= MAX_PATH) return;
@@ -1733,6 +1792,7 @@ void Load(HMODULE self) {
     if (!f) return;
     char line[256], key[32];
     float v[6];
+    bool widths = false;
     Settings& s = settings;
     Tracers& t = s.tracers;
     // Files from before every group had its own switches: one of each, and whom to show.
@@ -1751,12 +1811,27 @@ void Load(HMODULE self) {
             t.show = in(v[3], 0, 30);
             t.fade = in(v[4], 0, 30);
             t.width = in(v[5], 0.5f, 20);
+            if (!widths) t.markWidth = s.throws.width = s.throws.pathWidth = s.circle.width = s.ring.width = t.width;  // from before each had its own
+        }
+        else if (is("widths", 5)) {
+            float* const to[] = {&t.markWidth, &s.throws.width, &s.throws.pathWidth, &s.circle.width, &s.ring.width};
+            for (int i = 0; i < 5; i++) *to[i] = v[i] >= 0.5f ? std::min(v[i], 20.0f) : 0.5f;
+            widths = true;
         }
         else if (is("tracers.marks", 5)) {
             t.marks = v[0] != 0;
             t.markSize = v[1] >= 2 ? std::min(v[1], 60.0f) : 2;
             memcpy(t.markColor, v + 2, 12);
         }
+        else if (is("aura.circle", 1)) s.ring.on = v[0] != 0;
+        else if (is("aura.color", 3)) memcpy(s.ring.color, v, 12);
+        else if (is("burning", 3)) {
+            s.burning.on = v[0] != 0;
+            s.burning.steps = std::min(std::max(v[1], -10.0f), 10.0f);
+            s.burning.recolor = v[2] != 0;
+        }
+        else if (is("burning.width", 1)) s.burning.width = std::min(std::max(v[0], 1.0f), 10.0f);
+        else if (is("burning.color", 3)) memcpy(s.burning.color, v, 12);
         else if (is("aim.circle", 1)) s.circle.on = v[0] != 0;
         else if (is("aim.color", 3)) memcpy(s.circle.color, v, 12);
         else if (is("aim.found", 3)) memcpy(s.circle.found, v, 12);
@@ -1813,6 +1888,10 @@ void Load(HMODULE self) {
                 c.thickness = v[1] >= 1 ? std::min(v[1], 30.0f) : 1;
                 c.strength = v[2] >= 0.1f ? std::min(v[2], 5.0f) : 0.1f;
             }
+            if (count == 3 && !strcmp(name, "widths")) {
+                float* const to[] = {&c.boxWidth, &c.boneWidth, &c.barWidth};
+                for (int i = 0; i < 3; i++) *to[i] = v[i] >= 0.5f ? std::min(v[i], 20.0f) : 0.5f;
+            }
             float* color = !strcmp(name, "text") ? c.text : !strcmp(name, "glow") ? c.glow : !strcmp(name, "fill") ? c.fill : !strcmp(name, "visible") ? c.visible : !strcmp(name, "hidden") ? c.hidden : !strcmp(name, "box") ? c.box : !strcmp(name, "bones") ? c.bones : nullptr;
             if (count == 3 && color) memcpy(color, v, 12);
         }
@@ -1840,6 +1919,8 @@ void Save() {
     const Tracers& t = s.tracers;
     // the player's, the others', through walls, seconds shown, seconds fading, width
     fprintf(f, "tracers %d %d %d %f %f %f\n", t.mine, t.others, t.throughWalls, t.show, t.fade, t.width);
+    // the marks, thrown things, their prediction, the circle for aiming, the range of the kill-aura
+    fprintf(f, "widths %f %f %f %f %f\n", t.markWidth, s.throws.width, s.throws.pathWidth, s.circle.width, s.ring.width);
     fprintf(f, "tracers.mine %f %f %f\ntracers.others %f %f %f\n", t.mineColor[0], t.mineColor[1], t.mineColor[2], t.othersColor[0], t.othersColor[1], t.othersColor[2]);
     const Throws& w = s.throws;
     fprintf(f, "throws %d %d %d\n", w.predict, w.mine, w.others);
@@ -1848,6 +1929,10 @@ void Save() {
     thrown("hit", w.hitColor);
     thrown("mine", w.mineColor);
     thrown("others", w.othersColor);
+    const Ring& a = s.ring;
+    fprintf(f, "aura.circle %d\naura.color %f %f %f\n", a.on, a.color[0], a.color[1], a.color[2]);
+    const entities::Burning& b = s.burning;
+    fprintf(f, "burning %d %f %d\nburning.width %f\nburning.color %f %f %f\n", b.on, b.steps, b.recolor, b.width, b.color[0], b.color[1], b.color[2]);
     const Circle& o = s.circle;
     fprintf(f, "aim.circle %d\naim.color %f %f %f\naim.found %f %f %f\n", o.on, o.color[0], o.color[1], o.color[2], o.found[0], o.found[1], o.found[2]);
     fprintf(f, "tracers.marks %d %f %f %f %f\n", t.marks, t.markSize, t.markColor[0], t.markColor[1], t.markColor[2]);
@@ -1865,6 +1950,7 @@ void Save() {
         color("text", c.text);
         // on, side of the box, place in the order on that side
         for (int e = 0; g < kGroups && e < kElements; e++) fprintf(f, "%s.%s %d %d %d\n", kGroupKeys[g], kSpotKeys[e], c.spots[e].on, c.spots[e].side, c.spots[e].order);
+        if (g < kGroups) fprintf(f, "%s.widths %f %f %f\n", kGroupKeys[g], c.boxWidth, c.boneWidth, c.barWidth);
         fprintf(f, "%s.outline %d %f %f\n", kGroupKeys[g], c.outline, c.thickness, c.strength);
         fprintf(f, "%s.filled %d\n%s.camo %d %f\n", kGroupKeys[g], c.filled, kGroupKeys[g], c.camo, c.camoBright);
     }
@@ -1969,13 +2055,15 @@ ModelDraw::ModelDraw(ID3D11DeviceContext* context) : m_context(context) {
     }
     if (right) {
         AcquireSRWLockExclusive(&g_modelLock);
-        if (!g_layerFailed && (g_layer.depth && g_layer.width == width && g_layer.height == height ? true : MakeLayer(context, width, height))) {
+        Layer& layer = g_layers[kind == kWeaponMaterial || kind == kVehicle];
+        if (!g_layerFailed && ((layer.depth && layer.width == width && layer.height == height) || MakeLayer(context, layer, width, height))) {
             m_active = true;
+            m_layer = layer.depth;
             context->OMGetDepthStencilState(&m_state, &m_ref);
             // The game can tell the graphics card to skip what an earlier test found to be hidden. Not for the layer.
             context->GetPredication(&m_predicate, &m_predicateValue);
             if (m_predicate) context->SetPredication(nullptr, FALSE);
-            context->OMSetRenderTargets(2, g_layer.targets, g_layer.depth);
+            context->OMSetRenderTargets(2, layer.targets, layer.depth);
             context->OMSetDepthStencilState(g_layerState, kind == kWeaponMaterial ? 1 : kind == kVehicle ? 2 : 0);
             // The kinds that have a wireframe, as bits. What only has bones may be anybody's.
             if (g_drawWires >> kind & 1) {
@@ -2006,7 +2094,7 @@ ModelDraw::ModelDraw(ID3D11DeviceContext* context) : m_context(context) {
 
 bool ModelDraw::Wires() {
     if (!m_wires) return false;
-    m_context->OMSetRenderTargets(0, nullptr, g_layer.depth);
+    m_context->OMSetRenderTargets(0, nullptr, m_layer);
     m_context->OMSetDepthStencilState(g_wireState, 0x80);
     m_context->RSSetState(m_wires);
     return true;
@@ -2067,10 +2155,14 @@ void BeforeDispatch(ID3D11DeviceContext* context) {
 // ---------------------------------------------------------------- per frame
 
 void Frame(IDXGISwapChain* chain, ID3D11Device* device, ID3D11DeviceContext* context) {
-    bool usable = !g_suspended && !g_failed, active = usable && (settings.Any() || settings.tracers.Any() || settings.throws.Any() || AimCircle());
+    bool usable = !g_suspended && !g_failed, active = usable && (settings.Any() || settings.tracers.Any() || settings.throws.Any() || AimCircle() || AuraCircle());
     const Tracers& tracers = settings.tracers;
     InterlockedExchange(&g_active, active);
     entities::SetWanted(usable && settings.Any());
+    entities::Burning burning = settings.burning;
+    burning.on = burning.on && !g_suspended;
+    memcpy(burning.color, fade::Now(settings.burning.color), sizeof(burning.color));
+    entities::SetBurning(burning);
     auto holds = [](const Style& s) { return s.Model() && s.mode >= kDarkMatter; };
     entities::SetGrip(active && (holds(settings.groups[kArms]) || holds(settings.groups[kWeapon])));
     entities::SetTracers(usable && tracers.mine, usable && tracers.others, tracers.show + tracers.fade);
@@ -2079,7 +2171,7 @@ void Frame(IDXGISwapChain* chain, ID3D11Device* device, ID3D11DeviceContext* con
     g_stats.parts = int(InterlockedExchange(&g_parts, 0));
     InterlockedExchange(&g_drawModels, active && settings.Models());
     InterlockedExchange(&g_drawVehicles, settings.groups[kVehicles].Model());
-    InterlockedExchange(&g_drawWeapons, active && Hands());
+    InterlockedExchange(&g_drawWeapons, active && (Hands() || (entities::FirstPerson() && settings.Models())));  // it also covers others
     LONG wires = 0;
     for (int g = 0; g < kStyles; g++)
         if (settings.groups[g].Wires()) wires |= g == kVehicles ? 1 << kVehicle : g == kWeapon ? 1 << kWeaponMaterial : 1 << kCharacter | 1 << kNoMaterial;
@@ -2131,7 +2223,7 @@ void Frame(IDXGISwapChain* chain, ID3D11Device* device, ID3D11DeviceContext* con
     ReleaseSRWLockExclusive(&g_lock);
 
     AcquireSRWLockExclusive(&g_modelLock);
-    if (g_layer.depth) context->ClearDepthStencilView(g_layer.depth, D3D11_CLEAR_DEPTH | D3D11_CLEAR_STENCIL, 0, 0);
+    for (Layer& l : g_layers) if (l.depth) context->ClearDepthStencilView(l.depth, D3D11_CLEAR_DEPTH | D3D11_CLEAR_STENCIL, 0, 0);
     ReleaseSRWLockExclusive(&g_modelLock);
     if (g_stats.parts && !InterlockedExchange(&g_lastParts, 1)) Log("Visuals: %d model parts in the first frame with characters", g_stats.parts);
 }
@@ -2142,7 +2234,7 @@ void Reset() {
     g_views.clear();
     ReleaseSRWLockExclusive(&g_lock);
     AcquireSRWLockExclusive(&g_modelLock);
-    DropLayer();
+    DropLayers();
     Drop(g_layerState);
     Drop(g_wireState);
     for (auto& r : g_rasters) {

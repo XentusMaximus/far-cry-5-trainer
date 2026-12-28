@@ -1,0 +1,1069 @@
+class,offset in the class (hex),name,description,registered in
+CMaterialSettings,50,cosmeticoptionscolorColor,,0x10135a0
+CMaterialSettings,30,cosmeticoptionspainttypePaintType,,0x10135a0
+CMaterialSettings,10,cosmeticoptionspatternPattern,,0x10135a0
+CMaterialSettings,20,cosmeticoptionscolorPatternColors,,0x10135a0
+CIGEProfileSettings,9,ShowCollections,,0x131f880
+CIGEProfileSettings,a,ShowFog,,0x131f880
+CIGEProfileSettings,28,ShowShadow,,0x131f880
+CIGEProfileSettings,b,ShowWater,,0x131f880
+CIGEProfileSettings,c,ShowMapLimits,,0x131f880
+CIGEProfileSettings,d,ShowIcons,,0x131f880
+CIGEProfileSettings,e,ShowScripts,,0x131f880
+CIGEProfileSettings,f,ShowHelpers,,0x131f880
+CIGEProfileSettings,27,SoundEnabled,,0x131f880
+CIGEProfileSettings,19,ShowGrid,,0x131f880
+CIGEProfileSettings,30,GridResolution,,0x131f880
+CIGEProfileSettings,1a,ShowBudgetGrid,,0x131f880
+CIGEProfileSettings,1b,ShowClimbLedges,,0x131f880
+CIGEProfileSettings,1c,ShowGrappleZones,,0x131f880
+CIGEProfileSettings,10,ShowNavmesh,,0x131f880
+CIGEProfileSettings,14,ShowNavmeshLayer,,0x131f880
+CIGEProfileSettings,18,ShowCovers,,0x131f880
+CIGEProfileSettings,29,ShowBoundingBoxes,,0x131f880
+CIGEProfileSettings,1e,Invincible,,0x131f880
+CIGEProfileSettings,1f,Invisible,,0x131f880
+CIGEProfileSettings,1d,SnapObjectsToTerrain,,0x131f880
+CIGEProfileSettings,2b,AutoSnapObjects,,0x131f880
+CIGEProfileSettings,2c,AutoSnapObjectsRotation,,0x131f880
+CIGEProfileSettings,2d,AutoSnapObjectsTerrain,,0x131f880
+CIGEProfileSettings,20,ConfirmDeleteObject,,0x131f880
+CIGEProfileSettings,8,CameraAutoScroll,,0x131f880
+CIGEProfileSettings,2a,KillDistanceOverride,,0x131f880
+CIGEProfileSettings,21,ShowContextualStrategies,,0x131f880
+CIGEProfileSettings,22,ShowTriggers,,0x131f880
+CIGEProfileSettings,23,ShowDamageVolumes,,0x131f880
+CIGEProfileSettings,24,ShowAudioManagementVolumes,,0x131f880
+CIGEProfileSettings,25,ShowLightingManagementVolumes,,0x131f880
+CIGEProfileSettings,26,ShowReflectionManagementVolumes,,0x131f880
+CGameSettingsService,38,GameSettings,,0x150d9d0
+CUnlockUISettings,,Weapons,BaseType,0x16eef90
+CUnlockUISettings,,WeaponMods,,0x16eef90
+CUnlockUISettings,,Upgrades,,0x16eef90
+CUnlockUISettings,,Assets,,0x16eef90
+CUnlockUISettings,,Skills,,0x16eef90
+CUnlockUISettings,,Tactics,,0x16eef90
+CUnlockUISettings,,SupportWeapons,,0x16eef90
+CUnlockUISettings,90,EndOfMatchMovies,,0x16eef90
+CUnlockUISettings,b0,SpecialArrows,,0x16eef90
+CUnlockUISettings,,OnPostLoad,,0x16eef90
+CGameConfig,2c,Hour,Current hour setting in environment manager.,0x1829fb0
+CGameConfig,30,Minutes,Current minutes setting in environment manager.,0x1829fb0
+CGameConfig,34,Seconds,Current minutes seconds in environment manager.,0x1829fb0
+CGameConfig,24,StormHour,Current storm day setting in environment manager.,0x1829fb0
+CGameConfig,38,TimeScale,Current Time scale (speed) setting in environement manager.,0x1829fb0
+CGameConfig,40,DelayShadowMovement,Sets the environment time delay before shadow starts when camera does ,0x1829fb0
+CGameConfig,98,ShowSaveLoadMenu,Enable the save/load menu option,0x1829fb0
+CGameConfig,,UpdateCurrentConfig,,0x1829fb0
+CGameFireConfig,20,QualitySetting,,0x182a3c0
+CGameFireConfig,,Qualities,,0x182a3c0
+CGameFireConfig,,UpdateCurrentQuality,,0x182a3c0
+CGameFireQualityConfig,20,FireEnabled,,0x182a5d0
+CGameFireQualityConfig,24,MultiCellArraySize,,0x182a5d0
+CGameFireQualityConfig,28,FireSmokeEnabled,,0x182a5d0
+CProfileSpecificGameConfig,20,FireConfig,,0x182ac30
+CProfileSpecificGameConfig,cc,Sensitivity_x,Look sensitivity in x.,0x182ac30
+CProfileSpecificGameConfig,d0,Sensitivity_y,Look sensitivity in y.,0x182ac30
+CProfileSpecificGameConfig,d4,Sensitivity,Look sensitivity global.,0x182ac30
+CProfileSpecificGameConfig,d8,ZoomSensitivity,Zoom look sensitivity global.,0x182ac30
+CProfileSpecificGameConfig,dc,Invert_x,Invert x axis.,0x182ac30
+CProfileSpecificGameConfig,e0,Invert_y,Invert y axis,0x182ac30
+CProfileSpecificGameConfig,e4,Invert_y_Plane,Invert plane y axis,0x182ac30
+CProfileSpecificGameConfig,e8,Invert_y_Helicopter,Invert helicopter y axis,0x182ac30
+CProfileSpecificGameConfig,ec,Invert_y_Wingsuit,Invert wingsuit/glider/parachute y axis,0x182ac30
+CProfileSpecificGameConfig,f0,Swap_Throttle,Swap plane throttle,0x182ac30
+CProfileSpecificGameConfig,f4,Swap_Triggers,Swap Triggers,0x182ac30
+CProfileSpecificGameConfig,108,InvertSticks,Indicates if the movement thumbstick is the left or right thumbstick.,0x182ac30
+CProfileSpecificGameConfig,fc,DefaultFlickFireDirection_y,Forces flick fire y aiming to the default stick direction when look_in,0x182ac30
+CProfileSpecificGameConfig,134,ControllerLayout,Indicates which controller layout number to use.,0x182ac30
+CProfileSpecificGameConfig,160,UseMouseSmooth,,0x182ac30
+CProfileSpecificGameConfig,100,Smoothness,Mouse 'smoothness' to add precision when aiming. mouse_,0x182ac30
+CProfileSpecificGameConfig,104,Smoothness_Ironsight,Mouse 'smoothness' to add precision when aiming in ironsight.,0x182ac30
+CProfileSpecificGameConfig,2dc,HelpCrosshair,Enables/disables use of the crosshair to aim.,0x182ac30
+CProfileSpecificGameConfig,10c,Gamepad_vibration,Gamepad vibration on/off.,0x182ac30
+CProfileSpecificGameConfig,138,UseRoadSignHilight,,0x182ac30
+CProfileSpecificGameConfig,13c,SubtitlesLanguage,,0x182ac30
+CProfileSpecificGameConfig,148,SubtitlesBgVisibility,,0x182ac30
+CProfileSpecificGameConfig,140,LastUPlayLanguage,,0x182ac30
+CProfileSpecificGameConfig,144,ColorblindnessModeOption,,0x182ac30
+CProfileSpecificGameConfig,110,TaggingEnabled,,0x182ac30
+CProfileSpecificGameConfig,114,FriendlyFireEnabled,,0x182ac30
+CProfileSpecificGameConfig,2,TutorialUpdatedEnabled,,0x182ac30
+CProfileSpecificGameConfig,,DetectionIndicatorEnabled,,0x182ac30
+CProfileSpecificGameConfig,,ExplosiveIndicatorEnabled,,0x182ac30
+CProfileSpecificGameConfig,,CompassEnabled,,0x182ac30
+CProfileSpecificGameConfig,,HealthIndicatorEnabled,,0x182ac30
+CProfileSpecificGameConfig,,CrouchIndicatorEnabled,,0x182ac30
+CProfileSpecificGameConfig,,AmmoIndicatorEnabled,,0x182ac30
+CProfileSpecificGameConfig,,LootReadoutEnabled,,0x182ac30
+CProfileSpecificGameConfig,,CoopPartnerIndicatorEnabled,,0x182ac30
+CProfileSpecificGameConfig,,ObjectiveStayOnScreen,,0x182ac30
+CProfileSpecificGameConfig,,InteractionPromptsEnabled,,0x182ac30
+CProfileSpecificGameConfig,16c,Autosave,,0x182ac30
+CProfileSpecificGameConfig,170,Machete,,0x182ac30
+CProfileSpecificGameConfig,14c,UseAimingHelpers,,0x182ac30
+CProfileSpecificGameConfig,130,DrivingAssistEnabled,,0x182ac30
+CProfileSpecificGameConfig,150,DifficultyLevel,,0x182ac30
+CProfileSpecificGameConfig,154,ReticlePosition,,0x182ac30
+CProfileSpecificGameConfig,158,CrouchType,,0x182ac30
+CProfileSpecificGameConfig,15c,WeaponAimType,,0x182ac30
+CProfileSpecificGameConfig,178,AvatarSelection,ActivePart Multiplayer avatar selection. disActivePart,0x182ac30
+CProfileSpecificGameConfig,c8,SkipIntroMovies,,0x182ac30
+CProfileSpecificGameConfig,164,UseSoundEventOverride,,0x182ac30
+CProfileSpecificGameConfig,188,LastRankUpNotifOnline,,0x182ac30
+CProfileSpecificGameConfig,18c,LastRankUpNotifOffline,,0x182ac30
+CProfileSpecificGameConfig,1b0,ShowPVPTips,,0x182ac30
+CProfileSpecificGameConfig,19c,ShowPVPTimer,,0x182ac30
+CProfileSpecificGameConfig,198,ShowPVPScorebar,,0x182ac30
+CProfileSpecificGameConfig,1a4,ShowPVPPlayerTags,,0x182ac30
+CProfileSpecificGameConfig,190,ShowPVPObituaryMessages,,0x182ac30
+CProfileSpecificGameConfig,194,ShowPVPNotifications,,0x182ac30
+CProfileSpecificGameConfig,1ac,ShowPVPMasterVoiceToggle,,0x182ac30
+CProfileSpecificGameConfig,1a0,ShowPVPFactionPowerUpIcons,,0x182ac30
+CProfileSpecificGameConfig,1a8,ShowPVPPlayerNames,,0x182ac30
+CProfileSpecificGameConfig,1b4,PlayPVPIntroVideo,,0x182ac30
+CProfileSpecificGameConfig,1b8,HasVisitedCoopMenu,,0x182ac30
+CProfileSpecificGameConfig,1bc,UILanguage,,0x182ac30
+CProfileSpecificGameConfig,1c0,DrivingAutoAimEnabled,,0x182ac30
+CProfileSpecificGameConfig,b8,Statistics,Stat Value,0x182ac30
+CProfileSpecificGameConfig,1c4,TouchPadEnabled,,0x182ac30
+CProfileSpecificGameConfig,1c8,SpeakerPadEnabled,,0x182ac30
+CProfileSpecificGameConfig,1cc,InterfacePresetOption,,0x182ac30
+CProfileSpecificGameConfig,,ShowDamageFeedback,,0x182ac30
+CProfileSpecificGameConfig,,ShowResistanceUpdates,,0x182ac30
+CProfileSpecificGameConfig,,ShowPerkUpdates,,0x182ac30
+CProfileSpecificGameConfig,,ShowBuffTimers,,0x182ac30
+CProfileSpecificGameConfig,,WorldIconsEnabled,,0x182ac30
+CProfileSpecificGameConfig,,EnemyTagIconsEnabled,,0x182ac30
+CProfileSpecificGameConfig,,GFHIconsEnabled,,0x182ac30
+CProfileSpecificGameConfig,,ChallengeMessagesEnabled,,0x182ac30
+CProfileSpecificGameConfig,,DiscoveryMessagesEnabled,,0x182ac30
+CProfileSpecificGameConfig,,OtherMessagesEnabled,,0x182ac30
+CProfileSpecificGameConfig,,ShowVehicleRepairGauge,,0x182ac30
+CProfileSpecificGameConfig,,ShowVehicleIndicators,,0x182ac30
+CProfileSpecificGameConfig,,ShowGFHControlsWidget,,0x182ac30
+CProfileSpecificGameConfig,,ShowOnScreenControls,,0x182ac30
+CProfileSpecificGameConfig,,RegionDiscoveryMessageEnabled,,0x182ac30
+CProfileSpecificGameConfig,,GPSFeedback,,0x182ac30
+CProfileSpecificGameConfig,1d0,HudInteractionsMode,,0x182ac30
+CProfileSpecificGameConfig,,NetworkMessages,,0x182ac30
+CProfileSpecificGameConfig,,IntelAcquiredMessage,,0x182ac30
+CProfileSpecificGameConfig,,WarningMessage,,0x182ac30
+CProfileSpecificGameConfig,,CultUpdateMessagesEnabled,,0x182ac30
+CProfileSpecificGameConfig,1d4,MuteAllVoiceChats,,0x182ac30
+CProfileSpecificGameConfig,1d8,HasSeenNewGameOptions,,0x182ac30
+CProfileSpecificGameConfig,360,VoiceChatMode,,0x182ac30
+CProfileSpecificGameConfig,118,OpenParty,,0x182ac30
+CProfileSpecificGameConfig,11c,OpenPartyProposalStage,,0x182ac30
+CProfileSpecificGameConfig,120,FinishedCampaignIntro,,0x182ac30
+CProfileSpecificGameConfig,124,FinishedDLCVietnamIntro,,0x182ac30
+CProfileSpecificGameConfig,128,FinishedDLCMarsIntro,,0x182ac30
+CProfileSpecificGameConfig,12c,FinishedFatherModeIntro,,0x182ac30
+CProfileSpecificGameConfig,368,IgeSettings,,0x182ac30
+CProfileSpecificGameConfig,3a0,HasShownNGPlusMessage,,0x182ac30
+CProfileSpecificGameConfig,,UpdateCurrentConfig,,0x182ac30
+CSoundConfig,20,MusicEnabled,,0x182d000
+CSoundConfig,24,MasterVolume,,0x182d000
+CSoundConfig,28,Language,,0x182d000
+CSoundConfig,48,VoiceChatPlaybackVolume,,0x182d000
+CSoundConfig,4c,VoiceChatCaptureThreshold,,0x182d000
+CSoundConfig,,UpdateCurrentConfig,,0x182d000
+CMiniMapShadeConfig,,bIsEnabled,,0x18b08d0
+CMiniMapShadeConfig,,clrShadeColor,,0x18b08d0
+CMiniMapShadeConfig,,iAlpha,,0x18b08d0
+CMiniMapShadeConfig,,fRange,Shade size over sector.,0x18b08d0
+CMiniMapShadeConfig,,fExponent,"Shade curve modifier. 1 for linear, <1 for fast convergence and >1 for",0x18b08d0
+CArmorSettings,,fPierceDamageMitigation,,0x1a21f80
+CArmorSettings,,fCrushDamageMitigation,,0x1a21f80
+CArmorSettings,,fCutDamageMitigation,,0x1a21f80
+CArmorSettings,,fBurnDamageMitigation,,0x1a21f80
+CArmorSettings,,fDirtDamageMitigation,,0x1a21f80
+CArmorSettings,,fExplosionDamageMitigation,,0x1a21f80
+CArmorSettings,,fToxicDamageMitigation,,0x1a21f80
+CArmorSettings,,fStunDamageMitigation,,0x1a21f80
+CProfileSpecificGameConfigNative,3a8,MouseAcceleration,Mouse acceleration global.,0x1eb06e0
+CProfileSpecificGameConfigNative,3ac,MouseAccelerationOn,Mouse acceleration on/off global.,0x1eb06e0
+CProfileSpecificGameConfigNative,3b0,MouseInvert_y,Mouse invert y axis,0x1eb06e0
+CProfileSpecificGameConfigNative,3c4,MouseLookSensitivity,Mouse look sensitivity,0x1eb06e0
+CProfileSpecificGameConfigNative,3cc,MouseZoomLookSensitivity,Mouse zoom look sensitivity,0x1eb06e0
+CProfileSpecificGameConfigNative,,BufferedInputSensitivity,,0x1eb06e0
+CProfileSpecificGameConfigNative,3d4,RunToggle,,0x1eb06e0
+CProfileSpecificGameConfigNative,3d8,CrouchToggle,,0x1eb06e0
+CProfileSpecificGameConfigNative,3dc,TooltipsEnabled,,0x1eb06e0
+CProfileSpecificGameConfigNative,3e0,BenchmarkStarted,,0x1eb06e0
+CProfileSpecificGameConfigNative,3e4,HDTexturesOptionSeen,,0x1eb06e0
+CProfileSpecificGameConfigNative,3b4,Mouse_Invert_y_Plane,Mouse Invert plane y axis,0x1eb06e0
+CProfileSpecificGameConfigNative,3b8,Mouse_Invert_y_Helicopter,Mouse Invert helicopter y axis,0x1eb06e0
+CProfileSpecificGameConfigNative,3bc,Mouse_Invert_y_Wingsuit,Mouse Invert wingsuit y axis,0x1eb06e0
+CProfileSpecificGameConfigNative,3c0,UseAlternativePlaneControl,,0x1eb06e0
+CProfileSpecificGameConfigNative,3d0,WeaponWheelType,Type of weapon wheel,0x1eb06e0
+CProfileSpecificGameConfigNative,3e8,EyeTrackingSupportAllowed,,0x1eb06e0
+CProfileSpecificGameConfigNative,3e9,EyeTrackingEnabled,,0x1eb06e0
+CProfileSpecificGameConfigNative,3ea,EyeTrackingExtendedViewEnabled,,0x1eb06e0
+CProfileSpecificGameConfigNative,3ec,EyeTrackingExtendedViewResponsiveness,,0x1eb06e0
+CProfileSpecificGameConfigNative,3f0,EyeTrackingExtendedViewGazeContribution,,0x1eb06e0
+CProfileSpecificGameConfigNative,3f4,EyeTrackingExtendedViewHeadContribution,,0x1eb06e0
+CProfileSpecificGameConfigNative,3f8,EyeTrackingExtendedViewInIronsightEnabled,,0x1eb06e0
+CProfileSpecificGameConfigNative,3f9,EyeTrackingAimAtGazeEnabled,,0x1eb06e0
+CProfileSpecificGameConfigNative,3fa,EyeTrackingBinocularsAtGazeEnabled,,0x1eb06e0
+CProfileSpecificGameConfigNative,3fb,EyeTrackingEnemyTaggingEnabled,,0x1eb06e0
+CProfileSpecificGameConfigNative,3fc,EyeTrackingAlliedCommandingEnabled,,0x1eb06e0
+CProfileSpecificGameConfigNative,3fd,EyeTrackingDynamicLightAdaptationEnabled,,0x1eb06e0
+CProfileSpecificGameConfigNative,3fe,DriveAndShootAssistKbAndMouseEnabled,,0x1eb06e0
+CProfileSpecificGameConfigNative,400,MortarZoomLookSensitivity,,0x1eb06e0
+CProfileSpecificGameConfigNative,404,BomberZoomLookSensitivity,,0x1eb06e0
+CProfileSpecificGameConfigNative,408,BinocularZoomLookSensitivity,,0x1eb06e0
+CProfileSpecificGameConfigNative,411,CorsairRGBLightingSupportAllowed,,0x1eb06e0
+CProfileSpecificGameConfigNative,412,CorsairRGBLighting,,0x1eb06e0
+CProfileSpecificGameConfigNative,418,AudioChatInput,,0x1eb06e0
+CProfileSpecificGameConfigNative,428,AudioChatOutput,,0x1eb06e0
+CProfileSpecificGameConfigNative,40c,PlaneMouseControlSensitivity,,0x1eb06e0
+CProfileSpecificGameConfigNative,410,AlternativePlaneControlSetted,,0x1eb06e0
+CAgentEventSettings,,StimEventSettings,,0x2623ec0
+CAgentEventSettings,3f0,bInterceptStimBroadcastBark,InterceptStimBroadcast,0x2623ec0
+CAgentEventSettings,3f4,fInterceptStimBroadcastBarkMaxDistance,,0x2623ec0
+CAgentEventSettings,3f8,fInterceptStimBroadcastBarkMaxDistanceInstigatorThreatLevelFuzzyOrHigh,,0x2623ec0
+CAgentEventSettings,3fc,fOnBroadcastTargetSeenMaxTargetDistance,,0x2623ec0
+CAgentEventSettingsModulator,38,Priority,,0x26241f0
+CAgentEventSettingsModulator,,Modulators,StimEventSettingModulator,0x26241f0
+CAgentEventSettingsModulator,60,InterceptStimBroadcastBark,InterceptStimBroadcast,0x26241f0
+CAgentEventSettingsModulator,68,OnBroadcastTargetSeenMaxTargetDistance,,0x26241f0
+CAnimalBurningFlameParticleSettings,8,psParticleRes,,0x27f05e0
+CAwarenessSettingsModulator,68,AllowDetection,Detection,0x2a88900
+CAwarenessSettingsModulator,50,Radius,,0x2a88900
+CAwarenessSettingsModulator,60,Angle,,0x2a88900
+CAwarenessSettingsModulator,70,OnlyAllowPlayer,,0x2a88900
+CAwarenessSettingsModulator,78,AlwaysStare,"AknowledgementTiming Force the NPC to always stare at his target, even in casual situations",0x2a88900
+CMoodSettingsModulator,50,PressureEventMemoryDuration,,0x2b83920
+CMoodSettingsModulator,58,PressureEventsForPressured,,0x2b83920
+CMoodSettingsModulator,60,MinSecondsToStayPressured,,0x2b83920
+CMoodSettingsModulator,68,MaxSecondsToStayPressured,,0x2b83920
+CMoodSettingsModulator,70,PressureEventsForSuppressed,,0x2b83920
+CMoodSettingsModulator,78,MinSecondsToStaySuppressed,,0x2b83920
+CMoodSettingsModulator,80,MaxSecondsToStaySuppressed,,0x2b83920
+CMoraleSettingsModulator,38,Priority,,0x2b83bd0
+CMoraleSettingsModulator,50,MoraleStimModifier,,0x2b83bd0
+CMoraleSettingsModulator,5c,bModulateMinimumMoraleLevel,,0x2b83bd0
+CMoraleSettingsModulator,58,MinimumMoraleLevel,Minimum possible morale level while this modulator applies,0x2b83bd0
+CSensorySystemSettings,,Tiny,,0x2c6a6b0
+CSensorySystemSettings,,Small,,0x2c6a6b0
+CSensorySystemSettings,,Medium,,0x2c6a6b0
+CSensorySystemSettings,,Large,,0x2c6a6b0
+CSensorySystemSettings,,Aerial,,0x2c6a6b0
+CSensorySystemSettings,128,HeadAngleMaxDist,Maximum distance from target to use the exact head orientation as the ,0x2c6a6b0
+CSensorySystemSettings,12c,BodyAngleMinDist,Minimum distance from target to use the exact body orientation as the ,0x2c6a6b0
+CSensorySystemSettings,130,VehicleLookBehindRangeMultiplier,FOV range modifier when vehicle is looking behind,0x2c6a6b0
+CSensorySystemSettings,134,CamouflagedAnimalFOVDistMultiplier,FOV dist multiplier used when looking at a camouflaged animal,0x2c6a6b0
+CSensorySystemSettings,138,ImprovedConcealmentFOVDistMultiplier,FOV dist multiplier used when looking at pawn with improved concealmen,0x2c6a6b0
+CSensorySystemSettings,13c,TaggedFOVDistMax,FOV dist max for tagged entity,0x2c6a6b0
+CSensorySystemSettings,148,None,Detection Stealth,0x2c6a6b0
+CSensorySystemSettings,268,Medium,,0x2c6a6b0
+CSensorySystemSettings,2f8,High,,0x2c6a6b0
+CSensorySystemSettings,178,None,Normal,0x2c6a6b0
+CSensorySystemSettings,298,Medium,,0x2c6a6b0
+CSensorySystemSettings,328,High,,0x2c6a6b0
+CSensorySystemSettings,1a8,None,Action,0x2c6a6b0
+CSensorySystemSettings,2c8,Medium,,0x2c6a6b0
+CSensorySystemSettings,358,High,,0x2c6a6b0
+CSensorySystemSettings,480,LossTransition,Transition time to go from visible to invisible state,0x2c6a6b0
+CSensorySystemSettings,,None,"Acquisition AcquisitionCooldown Number of seconds to empty a full acquisition bar, before detection",0x2c6a6b0
+CSensorySystemSettings,498,bAcquisitionFocusOnTarget,Medium High Should focus on an acquiring target,0x2c6a6b0
+CSensorySystemSettings,4ac,fAcquisitionAccumulationMaxDistance,Max distance at which the agent can focus on an acquiring target,0x2c6a6b0
+CSensorySystemSettings,4b0,fAcquisitionAccumulationTimerThreshold,Number of seconds of accumulated acquisition time needed to start focu,0x2c6a6b0
+CSensorySystemSettings,4b4,fAcquisitionAccumulationTimerCooldown,Number of seconds of loss time needed to reset the timer,0x2c6a6b0
+CSensorySystemSettings,4b8,fAcquisitionAccumulationTimerExtension,Number of seconds the accumulation timer continues to increase after a,0x2c6a6b0
+CSensorySystemSettings,4c0,StealthMoveModulation,DifficultyModulation Difficulty modulation setup for Casual difficulty Casual Difficulty modulation setup for Experimented difficulty Experimented Difficulty modulation setup for Hardcore difficulty Hardcore Difficulty modulation setup for Infamous difficulty Infamous AcquisitionModulation Stealth Move acquisition modulation setup,0x2c6a6b0
+CSensorySystemSettings,510,StealthCoverModulation,Stealth Cover acquisition modulation setup,0x2c6a6b0
+CSensorySystemSettings,520,StealthExposedModulation,Stealth Exposed acquisition modulation setup,0x2c6a6b0
+CSensorySystemSettings,530,fStealthAcquisitionScreenVisibilityMultiplier,Apply ScreenVisibility to the stealth modulation,0x2c6a6b0
+CSensorySystemSettings,538,TaggedModulation,TaggedModulation Acquisition modulation for tagged target,0x2c6a6b0
+CSensorySystemSettings,548,GroundVehicleModulation,VehicleModulation Acquisition modulation for ground vehicle,0x2c6a6b0
+CSensorySystemSettings,558,AirborneVehicleModulation,Acquisition modulation for airborne vehicle,0x2c6a6b0
+CSensorySystemSettings,568,VegetationNullifyLKPDist,SamplingAngle Angle in degrees of the cone used to sample physics against. If an obs NoneSamplingAngle LowSamplingAngle MediumSamplingAngle HighSamplingAngle Vegetation Distance from LKP within which vegetation occlusion is nullified.,0x2c6a6b0
+CSensorySystemSettings,58c,IgnoreVegetationIfInVehicleDistance,"When the player is driving a land/vehicle, vegetation occlusion is ign",0x2c6a6b0
+CSensorySystemSettings,590,OcclusionNullifyRadiusDetectionDist,Occlusion box within this radius around the NPC are ignored.,0x2c6a6b0
+CSensorySystemSettings,598,None,Grass,0x2c6a6b0
+CSensorySystemSettings,608,Medium,,0x2c6a6b0
+CSensorySystemSettings,640,High,,0x2c6a6b0
+CSensorySystemSettings,688,FocusUnderwaterMaxDepth,Underwater Maximum water depth through which a swimming target can be seen in foc,0x2c6a6b0
+CSensorySystemSettings,68c,SixthSenseMaxDist,SixthSense Maximum distance from NPC within which sixth sense target tracking can,0x2c6a6b0
+CSensorySystemSettings,690,SixthSenseMaxTime,Maximum amount of time sixth sense target tracking can be enabled.,0x2c6a6b0
+CSensorySystemSettings,698,ThreatDeafeningTime,"Deafening Amount of time, after hearing a threatening sound, during which no fur",0x2c6a6b0
+CSensorySystemSettings,69c,ThreatBulletShotDeafeningTime,"If >= 0.0f, will override ThreatDeafeningTime",0x2c6a6b0
+CSensorySystemSettings,6a0,InterestDeafeningTime,"Amount of time, after hearing an interesting sound, during which no fu",0x2c6a6b0
+CSensorySystemSettings,6a4,InterestDeafeningTimeFromThreat,"Amount of time, after hearing a threatening sound, during which no int",0x2c6a6b0
+CSensorySystemSettings,6a8,FearDeafeningTime,"Amount of time, after getting fear, during which no more fear will be ",0x2c6a6b0
+CSensorySystemSettings,6ac,VehicleFearDeafeningTime,,0x2c6a6b0
+CSensorySystemSettings,6b0,BurnDeafeningTime,"Amount of time, after being burn, during which no more burn will be pr",0x2c6a6b0
+CSensorySystemSettings,388,RockDetection,,0x2c6a6b0
+CSensorySystemSettings,478,RockMinSpeed,Minimum speed in m/s the rock must travel to be detected.,0x2c6a6b0
+CSensorySystemSettings,3b8,ProjectileDetection,,0x2c6a6b0
+CSensorySystemSettings,3e8,CorpseDetection,,0x2c6a6b0
+CSensorySystemSettings,418,VisualStimDetection,,0x2c6a6b0
+CSensorySystemSettings,448,AirborneVehicleDetection,,0x2c6a6b0
+CSensorySystemSettings,47c,AwarenessStateCooldown,,0x2c6a6b0
+CSensorySystemSettings,6b8,MaxInterestingDistance,StimFiltering Maximum distance (in meters) an interesting sound can be heard (-1 mea,0x2c6a6b0
+CSensorySystemSettings,6b4,MaxThreatheningDistance,Maximum distance (in meters) an threathening sound can be heard (-1 me,0x2c6a6b0
+CSensorySystemSettings,6bc,MaxExplosionDistance,Maximum distance (in meters) an explosion sound can be heard (-1 means,0x2c6a6b0
+CSensorySystemSettings,6c0,MaxPlayerUncrouchDetectionAngle,Maximum angle in which uncrouching player is detected (180 means 90 de,0x2c6a6b0
+CSensorySystemSettings,6d4,FogDensityThreshold,FogVisibility Threshold of the density at which the target is considered hidden,0x2c6a6b0
+CSensorySystemSettings,,PostLoad,,0x2c6a6b0
+CAIWorldSettings,30,PlayerFootStepsSettings,Settings used for a player,0x2dad3b0
+CAIWorldSettings,50,AIFootStepsSettings,Settings used for an AI,0x2dad3b0
+CAIWorldSettings,84,fLandingStimRadius,[0-n]. Stim radius for landing footstep.,0x2dad3b0
+CAIWorldSettings,88,fLandingStimMinFallHeight,[0-n]. Minimum height a pawn must have fallen to trigger the stim.,0x2dad3b0
+CAIWorldSettings,78,fDeathStimRadius,[0-n]. Distance within which death sound can be heard,0x2dad3b0
+CAIWorldSettings,74,fPlayerUncrouchStimRadius,[0-n]. Distance within which player uncrouch sound can be heard,0x2dad3b0
+CAIWorldSettings,70,selPlayerUncrouchStimType,,0x2dad3b0
+CAIWorldSettings,7c,fStealthDeathStimRadius,[0-n]. Distance within corpse falling on ground sound can be heard,0x2dad3b0
+CAIWorldSettings,80,fProjectileLandingStimRadius,[0-n]. Distance within which grenade bumps can be heard,0x2dad3b0
+CAIWorldSettings,a4,fSensoryFocusMinTime,[0-n]. Minimum amount of time since contact was lost by all AIs before,0x2dad3b0
+CAIWorldSettings,a8,fSensoryFocusMinDist,[0-n]. Minimum distance from LKP before being able to switch from focu,0x2dad3b0
+CAIWorldSettings,8c,fInterestCountCooldown,[0-n]. Cooldown time before subtracting one interest to the count,0x2dad3b0
+CAIWorldSettings,94,fBodyDragInterestRadius,[0-n]. Radius of interest stim made by player dragging dead bodies,0x2dad3b0
+CAIWorldSettings,ac,fShortGrassMaxHeight,Maximam height for a patch of grass to be considered short grass.,0x2dad3b0
+CAIWorldSettings,b0,fMediumGrassMinHeight,Minimum height for a patch of grass to be considered medium grass.,0x2dad3b0
+CAIWorldSettings,b4,fMediumGrassMaxHeight,Maximam height for a patch of grass to be considered medium grass.,0x2dad3b0
+CAIWorldSettings,b8,fTallGrassMinHeight,Minimum height for a patch of grass to be considered tall grass.,0x2dad3b0
+CAIWorldSettings,bc,fPeripheralRestrictedAreaWidth,Width of the peripheralzone around restricted areas.,0x2dad3b0
+CAIWorldSettings,c0,fNoteworthyEntitiesAreaSquareRadius,Radius of the area around noteworthy entities where non allied should ,0x2dad3b0
+CAIWorldSettings,9c,SnapRadius,DialogsStimsSettings [0-n]. Radius of snap stim made by some flagged dialogs,0x2dad3b0
+CAIWorldSettings,98,BangRadius,[0-n]. Radius of bang stim made by some flagged dialogs,0x2dad3b0
+CAIWorldSettings,a0,BarkRadius,[0-n]. Radius of bark stim made by some flagged dialogs,0x2dad3b0
+CAIWorldSettings,c8,BlueArmy,ArmySettings,0x2dad3b0
+CAIWorldSettings,118,RedArmy,,0x2dad3b0
+CAIWorldSettings,168,GreyArmy,,0x2dad3b0
+CAIWorldSettings,1b8,NeutralArmy,,0x2dad3b0
+CAIWorldSettings,208,GreenArmy,,0x2dad3b0
+CAIWorldSettings,258,YellowArmy,,0x2dad3b0
+CAIWorldSettings,2a8,BlackArmy,,0x2dad3b0
+CAIWorldSettings,2f8,PinkArmy,,0x2dad3b0
+CFootStepsSettings,8,fMinSpeed,"Below this speed, no footstep will be sent",0x2db2510
+CFootStepsSettings,c,fSprintSpeed,"Above this speed, sprint settings will be used",0x2db2510
+CFootStepsSettings,10,fNormalStimRadius,[0-n]. Distance within which footsteps can be heard,0x2db2510
+CFootStepsSettings,14,fSprintStimRadius,,0x2db2510
+CFootStepsSettings,18,fLoudThreateningRadius,[0-n]. Radius at which a loud footstep becomes threatening (sprint or ,0x2db2510
+CFootStepsSettings,1c,fNormalThreateningRadius,[0-n]. Radius at which a normal footstep becomes threatening,0x2db2510
+CEncounterDistributionSettings,,FulfillLimits,FulfillLimit,0x2e6dcf0
+CEncounterDistributionSettings,,DesiredRatios,DesiredRatio,0x2e6dcf0
+CEncounterDistributionSettings,,NotConvertedYet,,0x2e6dcf0
+CEncounterDistributionSettings,50,desratioDesiredRatios,,0x2e6dcf0
+CEncounterDistributionSettings,,ConvertToNewDesiredRatios,,0x2e6dcf0
+CEncounterSpawnSettings,30,fSpawnDistanceMin,,0x2e977f0
+CEncounterSpawnSettings,34,fSpawnDistanceMax,,0x2e977f0
+CEncounterSpawnSettings,38,fEncounterSeparationDistance,,0x2e977f0
+CEncounterSpawnSettings,3c,fWildlifeSeparationDistance,,0x2e977f0
+CEncounterSpawnSettings,40,fPhysicalObjectSeparationDistance,,0x2e977f0
+CEncounterSpawnSettings,44,bIgnoreSpawnDistanceValidation,,0x2e977f0
+CEncounterSpawnSettings,45,bIgnorePreValidatePrefabsForRegion,,0x2e977f0
+CEncounterTriggerSpawnSettings,4c,ConeFacing,Where the center line of the cone faces relative to the player. In deg,0x2e97a90
+CEncounterTriggerSpawnSettings,48,ConeSize,"In degrees. The full size of the cone, for example 90 degrees.",0x2e97a90
+CEncounterTriggerSpawnSettings,50,MinDistanceFromRoad,The player must be at least this far from a road for this encounter to,0x2e97a90
+CEncounterTriggerSpawnSettings,54,MaxSpeed,The player must be moving slower than this for this encounter to spawn,0x2e97a90
+CEncounterTriggerSpawnSettings,58,selCombatRequirement,,0x2e97a90
+CRenderConfigClip,90,LodScale,,0x31cdd20
+CRenderConfigClip,98,KillLodScale,,0x31cdd20
+CAntiPortalConfig,40,AntiPortalUseBoxTest,"Use aabb test if sphere test fails, but center is inside.",0x373a00
+CAntiPortalConfig,44,AntiPortalKillDistanceScale,Scale anti-portal kill distance.,0x373a00
+CAntiPortalConfig,48,AntiPortalKillDistanceFromCenter,Test kill distance from center of occluder.,0x373a00
+CAntiPortalConfig,4c,AntiPortalMaxTestPlanes,Cap the number of planes to test.,0x373a00
+CAntiPortalConfig,50,AntiPortalSelfCulling,Test portals against other portals.,0x373a00
+CAntiPortalConfig,,Shaders,,0x373a00
+COcclusionMeshConfig,40,OcclusionMeshKillDistanceScale,Scale occlusion mesh kill distance.,0x373e30
+COcclusionMeshConfig,44,OcclusionMeshKillDistanceFromCenter,Test kill distance from center of occluder.,0x373e30
+COcclusionMeshConfig,,Shaders,,0x373e30
+CPortalConfig,40,DisablePortals,Disable usage of the portal system.,0x3740f0
+CPortalConfig,44,PortalUseOcclusionCulling,Allow portals to be occluded by anti-portals.,0x3740f0
+CPortalConfig,48,PortalKillDistance,Kill distance from camera to the center of the portal.,0x3740f0
+CPortalConfig,4c,PortalUseGlobalOutdoorTest,Make only one outdoor test for non-clipped camera frustum.,0x3740f0
+CPortalConfig,50,PortalMaxOutdoorTests,Maximum number of outdoor tests made recursively.,0x3740f0
+CPortalConfig,54,PortalMaxIndoorTests,Maximum number of indoor tests made recursively.,0x3740f0
+CPortalConfig,58,DrawObjectSpheres,Debug drawing of all objects that belong to at least one room.,0x3740f0
+CPortalConfig,5c,DrawPortalSpheres,Debug drawing of all portals' spheres.,0x3740f0
+CPortalConfig,60,DrawSectors,Debug drawing of world sectors.,0x3740f0
+CPortalConfig,64,DrawPortalFrustums,Debug drawing of clipped portal frustums.,0x3740f0
+CPortalConfig,,Shaders,,0x3740f0
+CRenderAmbientConfig,40,DisableSectorAmbient,Disable sector ambient.,0x374770
+CRenderAmbientConfig,44,ShadowMapSize,,0x374770
+CRenderAmbientConfig,48,SectorCountX,Number of sector included in the sector ambient texture (X),0x374770
+CRenderAmbientConfig,4c,SectorCountY,Number of sector included in the sector ambient texture (Y),0x374770
+CRenderAmbientConfig,50,SectorTextureSize,,0x374770
+CRenderAmbientConfig,54,BlurQuality,,0x374770
+CRenderAmbientConfig,58,MinProjectedRatio,,0x374770
+CRenderAmbientConfig,5c,SSAO,Use SSAO,0x374770
+CRenderAmbientConfig,,Shaders,,0x374770
+CRenderBaseConfig,20,UnSupportedPlatforms,,0x374d00
+CRenderConfig,58,VideoModeProfileFullscreen,,0x374dd0
+CRenderConfig,a0,VideoModeProfileWindow,,0x374dd0
+CRenderConfig,e8,VideoModeProfile,,0x374dd0
+CRenderConfig,f0,MainMonitor,,0x374dd0
+CRenderConfig,f4,WindowPosition,,0x374dd0
+CRenderConfig,ec,MultimonitorMode,In-game UI display mode on multimonitor systems,0x374dd0
+CRenderConfig,114,AntiAliasingMode,,0x374dd0
+CRenderConfig,118,MotionBlur,Disable the Motion Blur.,0x374dd0
+CRenderConfig,234,MaxShadersToPreload,Max shaders to preload,0x374dd0
+CRenderConfig,238,MaxShaderObjectToCreateRuntime,Max shaders to create per frame (in game),0x374dd0
+CRenderConfig,23c,MaxShaderObjectToCreateLoadtime,Max shaders to create per frame (loading),0x374dd0
+CRenderConfig,240,MaxShaderObjectToProcessLoadtime,Max pending shaders to process per frame (loading),0x374dd0
+CRenderConfig,,Quality,,0x374dd0
+CRenderConfig,,QualityEditor,,0x374dd0
+CRenderConfig,,VSyncPreset,,0x374dd0
+CRenderConfig,12c,Set FOV,,0x374dd0
+CRenderConfig,10c,FrameRateLockEnabled,,0x374dd0
+CRenderConfig,110,FrameRateLock,,0x374dd0
+CRenderConfig,130,ResolutionScale,,0x374dd0
+CRenderConfig,13c,DynamicResolutionEnabled,,0x374dd0
+CRenderConfig,140,DynamicResolutionFrameRateLimit,,0x374dd0
+CRenderConfig,134,CameraViewCenterOffsetX,View center horizontal offset [-1..1],0x374dd0
+CRenderConfig,138,CameraViewCenterOffsetY,View center vertical offset [-1..1],0x374dd0
+CRenderConfig,108,HDTexturesEnabled,,0x374dd0
+CRenderConfig,14c,NearPassZMin,,0x374dd0
+CRenderConfig,150,NearPassZMax,,0x374dd0
+CRenderConfig,260,RenderQuality,,0x374dd0
+CRenderConfig,298,CustomQuality,,0x374dd0
+CRenderConfig,154,WaterDisplayDebug,Draw water debug.,0x374dd0
+CRenderConfig,15c,DisableTerrain,Disable the terrain.,0x374dd0
+CRenderConfig,160,DisableTerrainGrass,Disable the terrain grass.,0x374dd0
+CRenderConfig,164,DisableLightEffects,Disable the lights effects.,0x374dd0
+CRenderConfig,158,DisableDynamicLigths,Disable the dynamic lights.,0x374dd0
+CRenderConfig,168,DisableParticles,Disable the particles.,0x374dd0
+CRenderConfig,16c,DisableObjects,Disable the objects.,0x374dd0
+CRenderConfig,170,DisableSplinePrimitives,Disable the spline primitives.,0x374dd0
+CRenderConfig,174,DisablePrimitives,Disable the primitives.,0x374dd0
+CRenderConfig,178,DisableDecals,Disable the decals primitives.,0x374dd0
+CRenderConfig,17c,DisableFireUiPrimitives,Disable the Fire Ui primitives.,0x374dd0
+CRenderConfig,180,DisablePhoenixUiPrimitives,Disable the Phoenix Ui primitives.,0x374dd0
+CRenderConfig,184,DisableClusters,Disable clusters.,0x374dd0
+CRenderConfig,188,DisableTrees,Disable trees.,0x374dd0
+CRenderConfig,18c,DisableAntiPortals,Disable anti portals.,0x374dd0
+CRenderConfig,190,DisablePortalSystem,,0x374dd0
+CRenderConfig,194,DisableOcclusionMeshes,Disable occlusion meshes.,0x374dd0
+CRenderConfig,198,DisableLoadingMip0,Disable loading of _mip0.xbt files.,0x374dd0
+CRenderConfig,1a0,SectorAmbientSingleFrame,Completely update a sector ambient texture in a single frame (speeds u,0x374dd0
+CRenderConfig,1a4,UpdateCullingCamera,Update the culling camera.,0x374dd0
+CRenderConfig,1a8,UpdateRenderCamera,Update the rendering camera.,0x374dd0
+CRenderConfig,1ac,DisableVisibilityTest,Disable visibility test.,0x374dd0
+CRenderConfig,1b0,DisplaySafeFrame,Disable safe frame.,0x374dd0
+CRenderConfig,1b4,DisplayAspectRatioArea,Display 4:3 (value 4) or 16:9 (value 16) area in every viewports.,0x374dd0
+CRenderConfig,1b8,DisplayVisibilityNodes,Display bounding sphere of visibility nodes.,0x374dd0
+CRenderConfig,1bc,DisplayVisibilityNodesDistance,Stop displaying bounding sphere of visibility nodes beyond this distan,0x374dd0
+CRenderConfig,1c0,DebugWaterPlaneIndex,Index of camera's plane to debug or -1 for nothing.,0x374dd0
+CRenderConfig,1c4,DisplayText,Display text.,0x374dd0
+CRenderConfig,1c8,DisplayLines,Display lines.,0x374dd0
+CRenderConfig,1cc,DisableLocalGrassForce,"Disable local grass force (from helicopters, etc.)",0x374dd0
+CRenderConfig,1d0,LocalGrassForceNoiseScale,Local grass force noise scale,0x374dd0
+CRenderConfig,1d4,LocalGrassForceNoiseStrength,Local grass force noise strength,0x374dd0
+CRenderConfig,1d8,LocalGrassForceLightingStrength,Local grass force lighting strength,0x374dd0
+CRenderConfig,1e0,DisableRendering,Disable rendering.,0x374dd0
+CRenderConfig,1e4,DisableMeshMerging,Disable mesh merging.,0x374dd0
+CRenderConfig,1e8,ClusterInstancing,"0: no instancing, 1:static instancing, 2:dynamic instancing.",0x374dd0
+CRenderConfig,1dc,GPUMaxBufferedFrames,Max number of frames buffered by the GPU. (-1 to disable),0x374dd0
+CRenderConfig,1f0,GrassMotionFrenquency,Grass motion frequency.,0x374dd0
+CRenderConfig,1f4,GrassMotionFrenquency2,Grass motion frequency2.,0x374dd0
+CRenderConfig,1f8,GrassMotionOnSlope,Grass motion frequency on slope.,0x374dd0
+CRenderConfig,1fc,GrassMotionPerturbationSin1,Grass motion perturbation sin1.,0x374dd0
+CRenderConfig,200,GrassMotionPerturbationSin2,Grass motion perturbation sin2.,0x374dd0
+CRenderConfig,204,GrassMotionPerturbationRadius1,Grass motion perturbation radius1.,0x374dd0
+CRenderConfig,208,GrassMotionPerturbationRadius2,Grass motion perturbation radius2.,0x374dd0
+CRenderConfig,210,ShowFPS,"Display FPS level(0, 1, 2...)",0x374dd0
+CRenderConfig,20c,ClustersZPassMaxLOD,Control last LOD index present in depth pass,0x374dd0
+CRenderConfig,214,Brightness,Brightness.,0x374dd0
+CRenderConfig,218,Contrast,Contrast.,0x374dd0
+CRenderConfig,228,CalibrationScreensShown,,0x374dd0
+CRenderConfig,229,HDRCalibrationScreensShown,,0x374dd0
+CRenderConfig,21c,GammaRamp,Gamma ramp.,0x374dd0
+CRenderConfig,220,GammaMaximum,,0x374dd0
+CRenderConfig,224,HDRReferenceWhiteNits,HDR reference white nits.,0x374dd0
+CRenderConfig,258,ConsoleQualityMode,"0: resolution, 1: graphics",0x374dd0
+CRenderConfig,22c,ShowDynVBAllocStats,Dyn VB Alloc stats,0x374dd0
+CRenderConfig,1ec,LightProfilesPoolSize,,0x374dd0
+CRenderConfig,3e8,Environment,,0x374dd0
+CRenderConfig,488,AntiPortal,,0x374dd0
+CRenderConfig,598,Portals,,0x374dd0
+CRenderConfig,638,Post,,0x374dd0
+CRenderConfig,6c8,Texture,,0x374dd0
+CRenderConfig,750,VolumetricFog,,0x374dd0
+CRenderConfig,7d0,Water,,0x374dd0
+CRenderConfig,888,Vegetation,,0x374dd0
+CRenderConfig,908,Terrain,,0x374dd0
+CRenderConfig,9a8,Geometry,,0x374dd0
+CRenderConfig,ab8,Ambient,,0x374dd0
+CRenderConfig,b50,DeferredAmbient,,0x374dd0
+CRenderConfig,bd0,Shadow,,0x374dd0
+CRenderConfig,d78,Resolution,,0x374dd0
+CRenderConfig,e48,VSync,,0x374dd0
+CRenderConfig,230,AllowAsynchShaderLoading,,0x374dd0
+CRenderConfig,244,SafeAreaBlackBorderPercentHDX,Control width of black border (in percent of screen width) optim for H,0x374dd0
+CRenderConfig,248,SafeAreaBlackBorderPercentHDY,Control height of black border (in percent of screen height) optim for,0x374dd0
+CRenderConfig,24c,SafeAreaBlackBorderPercentSDX,Control width of black border (in percent of screen width) optim for S,0x374dd0
+CRenderConfig,250,SafeAreaBlackBorderPercentSDY,Control height of black border (in percent of screen height) optim for,0x374dd0
+CRenderConfig,144,SafeFrameAreaWidth,Control width of safe frame (in percent of screen width),0x374dd0
+CRenderConfig,148,SafeFrameAreaHeight,Control width of safeframe (in percent of screen height),0x374dd0
+CRenderConfig,,OnLoadProfile,,0x374dd0
+CRenderDeferredAmbientConfig,30,EnableDeferredAmbient,,0x3776f0
+CRenderDeferredAmbientConfig,34,OnlyGlobalAmbient,Only use the global ambient,0x3776f0
+CRenderEnvironmentConfig,40,DisableSky,Disable the sky.,0x377860
+CRenderEnvironmentConfig,44,DisableRain,Disable the rain.,0x377860
+CRenderEnvironmentConfig,48,RainNumSplashesPerSecond,Set the num of rain splashes per second.,0x377860
+CRenderEnvironmentConfig,4c,DisableGodRayCloudMasking,Disable god ray cloud masking.,0x377860
+CRenderEnvironmentConfig,50,HighQualityParticles,Enable high quality particles.,0x377860
+CRenderEnvironmentConfig,54,HighResCinematicParticles,Enable high res cinematic particles.,0x377860
+CRenderEnvironmentConfig,60,EnvironmentMapLOD,"Environment map size (power of '2': 7->128, 8->256, ...)",0x377860
+CRenderEnvironmentConfig,5c,SSLRMode,"SSLR Mode. 0 - Disabled, 1 - Low, 2 - Normal, 3 - High",0x377860
+CRenderEnvironmentConfig,,Shaders,,0x377860
+CRenderGeometryConfig,d0,DisableGraphicObjectInstancing,Disables gfx obj instancing,0x377df0
+CRenderGeometryConfig,94,DetailDistanceScaleModifier,Change the Detail Objects LOD scale. 0 means no detail object.,0x377df0
+CRenderGeometryConfig,8c,KillLodScale,Change the Kill LOD scale.,0x377df0
+CRenderGeometryConfig,d4,MinZoomFactor,Lower bound zoom LOD scale.,0x377df0
+CRenderGeometryConfig,88,LodScale,Change the LOD scale.,0x377df0
+CRenderGeometryConfig,7c,ClustersLodScale,Change the clusters LOD scale.,0x377df0
+CRenderGeometryConfig,80,GrassClustersLodScale,Change the grass clusters LOD scale.,0x377df0
+CRenderGeometryConfig,90,ClusterZoomFactorScale,Change the clusters zoom factor scale.,0x377df0
+CRenderGeometryConfig,84,ClustersMaxCountMultiplier,Change the multiplier applied to the maximum number of cluster instanc,0x377df0
+CRenderGeometryConfig,78,TreesVistaMinViewDistanceScale,Controls minimal view distance of vista trees.,0x377df0
+CRenderGeometryConfig,ac,TreeNodeMinSize,Tree node min projected size.,0x377df0
+CRenderGeometryConfig,b8,TreeMinSizeShadowScale,Tree min projected size shadow scale.,0x377df0
+CRenderGeometryConfig,b0,ClusterObjectMinSize,Cluster object min projected size.,0x377df0
+CRenderGeometryConfig,bc,ClusterObjectMinSizeShadowScale,Cluster object min projected size shadow scale.,0x377df0
+CRenderGeometryConfig,a8,GraphicObjectMinSize,Scene object min projected size.,0x377df0
+CRenderGeometryConfig,cc,SceneObjectDepthPassMinSize,Scene object min projected size for depth pass.,0x377df0
+CRenderGeometryConfig,b4,GraphicObjectMinSizeShadowScale,Scene object min projected size shadow scale.,0x377df0
+CRenderGeometryConfig,c4,LocalLightShadowTreeNodeMinSize,,0x377df0
+CRenderGeometryConfig,c8,LocalLightShadowClusterObjectMinSize,,0x377df0
+CRenderGeometryConfig,c0,LocalLightShadowGraphicObjectMinSize,,0x377df0
+CRenderGeometryConfig,98,MaxDecalCount,Max decal count for all types,0x377df0
+CRenderGeometryConfig,9c,MaxDecalCountPerType,Max decal count per type,0x377df0
+CRenderGeometryConfig,a0,DecalClusterCullRadius,Cull clustering distance of decals,0x377df0
+CRenderGeometryConfig,a4,DecalClusterCullMaximum,Max number of decals that can be in cluster range when a decal is plac,0x377df0
+CRenderGeometryConfig,,DensityLodScales,scale DensityLodScale,0x377df0
+CRenderGeometryConfig,,Shaders,,0x377df0
+CRenderPostFxConfig,40,PostFXLevel,"Set the postfx level (0 off, 1 sd, 2 hd).",0x378b20
+CRenderPostFxConfig,44,ArtisticPost,Disable the artistic post.,0x378b20
+CRenderPostFxConfig,48,GameDepthOfField,Disable the InGame Depth of Field.,0x378b20
+CRenderPostFxConfig,4c,CinematicDepthOfField,Disable the Cinematic Depth of Field.,0x378b20
+CRenderPostFxConfig,50,ParticleBuffer,Use offscreen buffer for particles.,0x378b20
+CRenderPostFxConfig,,Shaders,,0x378b20
+CRenderQualityConfig,30,SelectableInEditor,"Quality Config is selectable in editor (0=off, 1=on",0x378f50
+CRenderQualityConfig,c8,EnvironmentQuality,,0x378f50
+CRenderQualityConfig,78,PostFxQuality,,0x378f50
+CRenderQualityConfig,38,TextureQuality,,0x378f50
+CRenderQualityConfig,d8,VolumetricFogQuality,,0x378f50
+CRenderQualityConfig,b8,WaterQuality,,0x378f50
+CRenderQualityConfig,98,VegetationQuality,,0x378f50
+CRenderQualityConfig,a8,TerrainQuality,,0x378f50
+CRenderQualityConfig,88,GeometryQuality,,0x378f50
+CRenderQualityConfig,48,AmbientQuality,,0x378f50
+CRenderQualityConfig,58,ShadowQuality,,0x378f50
+CRenderQualityConfig,68,ShadowCinematicQuality,,0x378f50
+CRenderQualityConfig,e8,ResolutionQuality,,0x378f50
+CRenderQualityConfig,f8,VSyncQuality,,0x378f50
+CRenderQualityConfig,108,Shaders,,0x378f50
+CRenderResolutionConfig,30,NativeResolutionX,Native resolution width on console,0x3796f0
+CRenderResolutionConfig,34,NativeResolutionY,Native resolution height on console,0x3796f0
+CRenderResolutionConfig,90,UIOffscreenRenderingResolutionX,UI offscreen rendering resolution width on console,0x3796f0
+CRenderResolutionConfig,94,UIOffscreenRenderingResolutionY,UI offscreen rendering resolution height on console,0x3796f0
+CRenderResolutionConfig,38,SubResolutionEnable,Enable rendering to the sub resolution before scaling to native resolu,0x3796f0
+CRenderResolutionConfig,3c,SubResolutionX,Width of the sub resolution in pixels,0x3796f0
+CRenderResolutionConfig,40,SubResolutionY,Height of the sub resolution in pixels,0x3796f0
+CRenderResolutionConfig,44,SubResolutionScaleX,Width of the sub resolution as a scale of the native resolution,0x3796f0
+CRenderResolutionConfig,48,SubResolutionScaleY,Height of the sub resolution as a scale of the native resolution,0x3796f0
+CRenderResolutionConfig,4c,DynamicResolutionEnable,Enable rendering with dynamic sub resolution,0x3796f0
+CRenderResolutionConfig,50,DynamicResolutionDefaultWidth,Default width of the dynamic resolution in pixels,0x3796f0
+CRenderResolutionConfig,54,DynamicResolutionDefaultHeight,Default Height of the dynamic resolution in pixels,0x3796f0
+CRenderResolutionConfig,58,DynamicResolutionMaxWidth,Maximum width of the dynamic resolution in pixels,0x3796f0
+CRenderResolutionConfig,5c,DynamicResolutionMaxHeight,Maximum height of the dynamic resolution in pixels,0x3796f0
+CRenderResolutionConfig,,DynamicResolutionMinWidth,Minimum width of the dynamic resolution in pixels,0x3796f0
+CRenderResolutionConfig,,DynamicResolutionMinHeight,Minimum height of the dynamic resolution in pixels,0x3796f0
+CRenderResolutionConfig,,DynamicResolutionStepX,Dynamic resolution width increment step size in pixels,0x3796f0
+CRenderResolutionConfig,,DynamicResolutionStepY,Dynamic resolution height increment step size in pixels,0x3796f0
+CRenderResolutionConfig,,DynamicResolutionStepCountWarning,Number of steps to drop dynamic resolution before giving a QC warning,0x3796f0
+CRenderResolutionConfig,,DynamicResolutionGPUBudget,Fixed GPU budget that GPU resolution tries to match (ms),0x3796f0
+CRenderResolutionConfig,,DynamicResolutionGPUDropMargin,Margin below GPU budget at which we drop resolution (ms),0x3796f0
+CRenderResolutionConfig,,DynamicResolutionGPUDropTarget,Target below GPU budget to which we try to compensate when dropping re,0x3796f0
+CRenderResolutionConfig,80,DynamicResolutionGPURaiseMargin,Margin below GPU budget at which we raise resolution (ms),0x3796f0
+CRenderResolutionConfig,84,DynamicResolutionGPUFixedCost,GPU frame time unaffected by dynamic resolution for our compensation c,0x3796f0
+CRenderResolutionConfig,88,DynamicResolutionCPUBudget,Fixed CPU budget after which we disable dynamic resolution (ms),0x3796f0
+CRenderResolutionConfig,8c,DynamicResolutionWaitFrames,Number of frames to wait before raising resolution,0x3796f0
+CRenderShaderConfig,30,name,,0x37a320
+CRenderShaderConfig,50,remove,,0x37a320
+CRenderShadowConfig,48,SunShadowFadeRange,Fade to long range shadow range.,0x37a4f0
+CRenderShadowConfig,4c,SunShadowRange0,Change shadow range.,0x37a4f0
+CRenderShadowConfig,50,SunShadowRange1,,0x37a4f0
+CRenderShadowConfig,54,SunShadowRange2,,0x37a4f0
+CRenderShadowConfig,58,SunShadowNightRange,Change shadow night range for CSM 1 and 2.,0x37a4f0
+CRenderShadowConfig,5c,SunShadowNightRangeMorningBlendStartTime,Morning start time for blending back to 3 CSM slices.,0x37a4f0
+CRenderShadowConfig,60,SunShadowNightRangeMorningBlendEndTime,Morning end time for blending back to 3 CSM slices.,0x37a4f0
+CRenderShadowConfig,64,SunShadowNightRangeNightBlendStartTime,Night start time for blending to 2 CSM slices.,0x37a4f0
+CRenderShadowConfig,68,SunShadowNightRangeNightBlendEndTime,,0x37a4f0
+CRenderShadowConfig,70,CascadedShadowMapSize,Texture size of the cascaded shadow maps.,0x37a4f0
+CRenderShadowConfig,74,RainShadowMapSize,,0x37a4f0
+CRenderShadowConfig,78,CascadedShadowMapMSAA,Render cascaded shadow maps quarter res with 4xMSAA.,0x37a4f0
+CRenderShadowConfig,44,DisableShadow,Disable the shadow.,0x37a4f0
+CRenderShadowConfig,6c,DisableShadowNightRange,Disable shadow specific night range.,0x37a4f0
+CRenderShadowConfig,,UsePredicates,Enable some predicates to optimize the shadow pass.,0x37a4f0
+CRenderShadowConfig,80,MinProjectedRatio,Controls the minimum projected ratio to skip objects in the shadow.,0x37a4f0
+CRenderShadowConfig,84,ForceLeafSingleSlice,The renderer will use only one slice of shadow to render leaf. Ex: if ,0x37a4f0
+CRenderShadowConfig,30,Shaders,,0x37a4f0
+CRenderShadowConfig,88,LastGrassShadowCascade,Last cascade where grass is rendered.,0x37a4f0
+CRenderShadowConfig,8c,EnableSSLS,Enable screen space local shadows.,0x37a4f0
+CRenderShadowConfig,90,PCSSQuality,"Variable penumbra soft shadows via PCSS : 0 - disabled, 1 - default qu",0x37a4f0
+CRenderShadowConfig,94,LLSMPersistentDepthTextureWidth,,0x37a4f0
+CRenderShadowConfig,98,LLSMPersistentDepthTextureHeight,,0x37a4f0
+CRenderShadowConfig,9c,LLSMStaticShadowMapsRectHeight,,0x37a4f0
+CRenderShadowConfig,a0,LLSMEnableDynamicLightsCaching,Enables addional RAM to cache dynamic lights.,0x37a4f0
+CRenderShadowConfig,a4,LLSMStaticShadowMapWidth,,0x37a4f0
+CRenderShadowConfig,a8,LLSMStaticShadowMapHeight,,0x37a4f0
+CRenderShadowConfig,ac,LLSMFrameDynamicUpdates,,0x37a4f0
+CRenderShadowConfig,b0,LLSMFilteringQuality,Local lights shadows quality of filtering.,0x37a4f0
+CRenderTerrainConfig,,Shaders,,0x37b230
+CRenderTerrainConfig,40,TerrainGeometryLODBias,Geometry LOD level. Higher values give  greater LOD distances.,0x37b230
+CRenderTerrainConfig,44,EnableVirtualTexture,Support terrain virtual texture on this platform.,0x37b230
+CRenderTerrainConfig,4c,VirtualTextureUpdateAll,Update all mips in terrain virtual texture.,0x37b230
+CRenderTerrainConfig,50,VirtualTextureRenderingTimeThreshold,Virtual texture max rendering time per frame.,0x37b230
+CRenderTerrainConfig,54,VirtualTextureRenderingFrameJobBudget,Virtual texture max rendering frame jobs per frame.,0x37b230
+CRenderTerrainConfig,58,VirtualTextureRenderingTimeThresholdIGE,Virtual texture max rendering time per frame in IGE.,0x37b230
+CRenderTerrainConfig,5c,VirtualTextureRenderingFrameJobBudgetIGE,Virtual texture max rendering frame jobs per frame in IGE.,0x37b230
+CRenderTerrainConfig,60,VirtualTextureLODBias,Adjust terrain virtual texture sampling mip level.,0x37b230
+CRenderTextureConfig,40,TextureFilteringQuality,,0x37b7d0
+CRenderTextureConfig,44,ClampMipLevels,,0x37b7d0
+CRenderTextureConfig,48,SkipTopMips,Number skiped top mips. Applied on texture reloading.,0x37b7d0
+CRenderTextureConfig,,Shaders,,0x37b7d0
+CRenderVSyncConfig,30,VSyncFrames,,0x37bb00
+CRenderVSyncConfig,34,VSyncWindow,,0x37bb00
+CRenderVSyncConfig,38,VSyncEnabled,Set number of vsync frames.,0x37bb00
+CRenderVegetationConfig,40,TreeLeavesClusterLODScale,Tree leaves cluster LOD Scale.,0x37bcf0
+CRenderVegetationConfig,,Shaders,,0x37bcf0
+CRenderVolumetricFogConfig,40,VolumetricFogValue,,0x37bf20
+CRenderVolumetricFogConfig,,Shaders,,0x37bf20
+CRenderWaterConfig,44,WaterReflectionCoverRatioThreshold,Control minimum radius of objects in reflection.,0x37c150
+CRenderWaterConfig,48,WaterReflectionQuality,Change the water reflection level.,0x37c150
+CRenderWaterConfig,70,NumWaterReflectionPlanes,,0x37c150
+CRenderWaterConfig,40,DisableWater,Disable water.,0x37c150
+CRenderWaterConfig,4c,DisableSplinesInReflection,Disable splines in reflection.,0x37c150
+CRenderWaterConfig,50,ReflectionMaxDistanceScaleModifier,Modifier on current kill distance scale in the reflection.,0x37c150
+CRenderWaterConfig,54,ReflectionTextureSizeX,,0x37c150
+CRenderWaterConfig,58,ReflectionTextureSizeY,,0x37c150
+CRenderWaterConfig,5c,WaterRefraction,Enable water refraction.,0x37c150
+CRenderWaterConfig,60,WaterDisableVisibilityTest,Disable water visibility test.,0x37c150
+CRenderWaterConfig,64,OceanShoreEffect,Enable Ocean Shore Effect.,0x37c150
+CRenderWaterConfig,68,ProtoDisplacement,Enable ocean displacement proto.,0x37c150
+CRenderWaterConfig,6c,OceanRealReflection,Enable ocean reflection.,0x37c150
+CRenderWaterConfig,74,OceanLODDistance0,Closest ocean LOD distance.,0x37c150
+CRenderWaterConfig,,OceanLODDistance1,Farthest ocean LOD distance.,0x37c150
+CRenderWaterConfig,,WaterBufferScale,Water buffer scale relative to viewport.,0x37c150
+CRenderWaterConfig,,Shaders,,0x37c150
+CSceneViewportRenderConfig,8,bEnableSun,,0x3f9730
+CSceneViewportRenderConfig,9,bEnableTerrain,,0x3f9730
+CSceneViewportRenderConfig,30,bEnableSpline,,0x3f9730
+CSceneViewportRenderConfig,31,bEnableDecals,,0x3f9730
+CSceneViewportRenderConfig,a,bEnableFog,,0x3f9730
+CSceneViewportRenderConfig,b,bEnableSky,,0x3f9730
+CSceneViewportRenderConfig,c,bEnableVolumetricClouds,,0x3f9730
+CSceneViewportRenderConfig,d,bEnableImpostors,,0x3f9730
+CSceneViewportRenderConfig,1e,bEnableWater,,0x3f9730
+CSceneViewportRenderConfig,1f,bEnableOcean,,0x3f9730
+CSceneViewportRenderConfig,e,bEnableDynamicShadows,,0x3f9730
+CSceneViewportRenderConfig,10,vectorSunShadowsRangeOverride,Range override for shadow cascades. If value is not zero it should be ,0x3f9730
+CSceneViewportRenderConfig,1c,bEnableLongRangeShadows,,0x3f9730
+CSceneViewportRenderConfig,1d,bEnableParticles,,0x3f9730
+CSceneViewportRenderConfig,20,bEnablePostFx,,0x3f9730
+CSceneViewportRenderConfig,,bEnablePostFxColorBurn,,0x3f9730
+CSceneViewportRenderConfig,,bEnablePostFxRGBSeparation,,0x3f9730
+CSceneViewportRenderConfig,,bEnablePostFxColorMask,,0x3f9730
+CSceneViewportRenderConfig,,bEnablePostFxSourceDistortion,,0x3f9730
+CSceneViewportRenderConfig,,bEnableBloom,,0x3f9730
+CSceneViewportRenderConfig,,bEnableDoF,,0x3f9730
+CSceneViewportRenderConfig,,bEnableVignette,,0x3f9730
+CSceneViewportRenderConfig,,bEnableShowThroughWalls,,0x3f9730
+CSceneViewportRenderConfig,,bEnableEyeAdaptation,,0x3f9730
+CSceneViewportRenderConfig,,fOverrideEyeAdaptation,,0x3f9730
+CSceneViewportRenderConfig,,bEnableToneMapping,,0x3f9730
+CSceneViewportRenderConfig,,bEnableColorRemap,,0x3f9730
+CSceneViewportRenderConfig,,bEnableMotionBlur,,0x3f9730
+CSceneViewportRenderConfig,,bClipFarZ,,0x3f9730
+CSceneViewportRenderConfig,,bEnableTemporalAA,,0x3f9730
+CSceneViewportRenderConfig,,bEnableGI,,0x3f9730
+CSceneViewportRenderConfig,,bCinematicQualityShadows,,0x3f9730
+CSceneViewportRenderConfig,,SSLRFadeoutDistance,,0x3f9730
+CSceneViewportRenderConfig,,bEnable2D,,0x3f9730
+CSceneViewportRenderConfig,,bEnable3D,,0x3f9730
+CSceneViewportRenderConfig,,bOverrideClusterObjectMinSize,,0x3f9730
+CSceneViewportRenderConfig,,ClusterObjectMinSize,,0x3f9730
+CSceneViewportRenderConfig,,fClusterObjectMinSize,,0x3f9730
+CSceneViewportRenderConfig,,Validate,,0x3f9730
+CEnvironmentSettings,60,DepthRangeCompressionBegin,Distance where the depth compression begin.,0x6a5790
+CEnvironmentSettings,64,DepthRangeCompressionEnd,Distance where the depth compression ends,0x6a5790
+CEnvironmentSettings,40,StormSettings,ZoneName ZoneTemplate ZoneTemplates,0x6a5790
+CEnvironmentSettings,1b0,etLighting,,0x6a5790
+CEnvironmentSettings,1c0,etAdaptiveBloom,,0x6a5790
+CEnvironmentSettings,50,fileBloomDirtTexture,Texture formats *.dds;*.png;*.xbt graphics .xbt,0x6a5790
+CEnvironmentSettings,1d0,etDepthOfField,,0x6a5790
+CEnvironmentSettings,1e0,etExposure,,0x6a5790
+CEnvironmentSettings,1f0,etCloud,,0x6a5790
+CEnvironmentSettings,200,etFog,,0x6a5790
+CEnvironmentSettings,210,etSky,,0x6a5790
+CEnvironmentSettings,220,etWind,,0x6a5790
+CEnvironmentSettings,230,etMotionBlur,,0x6a5790
+CEnvironmentSettings,240,etShadow,,0x6a5790
+CEnvironmentSettings,250,etWater,,0x6a5790
+CEnvironmentSettings,260,etColorRemap,,0x6a5790
+CEnvironmentSettings,1a0,fAirFloor,Min height above ref height to trigger air zone,0x6a5790
+CEnvironmentSettings,1a4,fAirCeil,Height above ref height for full air zone,0x6a5790
+CEnvironmentSettings,1a8,fAirRefHeight,"Reference height for air zone, <0 = ground level",0x6a5790
+CEnvironmentSettings,68,etWeather,Storm,0x6a5790
+CEnvironmentSettings,7c,DefaultHour,DefaultEnvSettings,0x6a5790
+CEnvironmentSettings,,DefaultMin,,0x6a5790
+CEnvironmentSettings,,DefaultWaterLevel,,0x6a5790
+CEnvironmentSettings,90,DefaultSnowEnabled,,0x6a5790
+CEnvironmentSettings,91,DefaultOverrideRain,,0x6a5790
+CEnvironmentSettings,84,disStart,CurvedHorizon,0x6a5790
+CEnvironmentSettings,88,disEnd,,0x6a5790
+CEnvironmentSettings,8c,disHeight,,0x6a5790
+CEnvironmentSettings,98,etScale,DayCycleScale,0x6a5790
+CEnvironmentSettings,a8,curveSunSizeRelativeToHorizon,,0x6a5790
+CEnvironmentSettings,c8,curveSunHDRMulRelativeToHorizon,,0x6a5790
+CEnvironmentSettings,188,bDisableSunAccumulatedDays,,0x6a5790
+CEnvironmentSettings,e8,fileMoonAlbedoTexture,Moon Texture formats *.dds;*.png;*.xbt graphics .xbt,0x6a5790
+CEnvironmentSettings,f0,fileMoonNormalTexture,,0x6a5790
+CEnvironmentSettings,f8,curveMoonSizeRelativeToHorizon,,0x6a5790
+CEnvironmentSettings,118,curveMoonHDRMulRelativeToHorizon,,0x6a5790
+CEnvironmentSettings,138,curveMoonHDRMulTimeOfDay,,0x6a5790
+CEnvironmentSettings,189,bDisableMoonAccumulatedDays,,0x6a5790
+CEnvironmentSettings,158,bLockMoonIntensityToFullMoonIntensity,,0x6a5790
+CEnvironmentSettings,15c,iNumberOfStars,StarDome,0x6a5790
+CEnvironmentSettings,160,curveBrightestStarHDRMulTimeOfDay,,0x6a5790
+CEnvironmentSettings,180,fTwinklingFrequency,,0x6a5790
+CEnvironmentSettings,184,fTwinklingMinAmplitude,,0x6a5790
+CEnvironmentSettings,,PostLoad,,0x6a5790
+CErrorMaterialSettings,30,clrInvalidKeyColor,,0x6a6900
+CErrorMaterialSettings,,Categories,Category ErrorMaterial,0x6a6900
+CErrorMaterialSettings,,OnChange,,0x6a6900
+CRenderWorldSettings,30,curveBloomResponseCurve,,0x6a7d80
+CRenderWorldSettings,50,resrefHDRTVColorRemapTexture,HDRTV,0x6a7d80
+CRenderWorldSettings,60,HDRTVExposureBias,,0x6a7d80
+CRenderWorldSettings,64,BurnGlobalFactorObjects,Burning,0x6a7d80
+CRenderWorldSettings,68,BurnGlobalFactorTrunks,,0x6a7d80
+CRenderWorldSettings,6c,BurnGlobalFactorTerrain,,0x6a7d80
+CRenderWorldSettings,70,BurnGlobalFactorGrassAndLeaves,,0x6a7d80
+CRenderWorldSettings,74,BurnGlobalFactorObjectsMax,,0x6a7d80
+CRenderWorldSettings,78,BurnGlobalFactorTrunksMax,,0x6a7d80
+CRenderWorldSettings,7c,BurnGlobalFactorTerrainMax,,0x6a7d80
+CRenderWorldSettings,80,BurnGlobalFactorObjectsNoiseFrequency,,0x6a7d80
+CRenderWorldSettings,84,BurnGlobalFactorTrunksNoiseFrequency,,0x6a7d80
+CRenderWorldSettings,88,BurnGlobalFactorTerrainNoiseFrequency,,0x6a7d80
+CRenderWorldSettings,8c,BurnGlobalSmoothnessFactorObjects,The smoothness modifier applied to all objects when they are burned.,0x6a7d80
+CRenderWorldSettings,90,BurnGlobalSmoothnessFactorTrunks,The smoothness modifier applied to all trunks when they are burned.,0x6a7d80
+CRenderWorldSettings,94,BurnGlobalSmoothnessFactorTerrain,The smoothness modifier applied to the terrain when it is burned.,0x6a7d80
+CRenderWorldSettings,98,BurnGlobalSmoothnessFactorGrassAndLeaves,The smoothness modifier applied to Grass and leaves when they are burn,0x6a7d80
+CRenderWorldSettings,9c,BurnGlobalSpecularReflectanceFactorObjects,The specular modifier applied to all objects when they are burned.,0x6a7d80
+CRenderWorldSettings,a0,BurnGlobalSpecularReflectanceFactorTrunks,The specular modifier applied to all trunks when they are burned.,0x6a7d80
+CRenderWorldSettings,a4,BurnGlobalSpecularReflectanceFactorTerrain,The specular modifier applied to the terrain when it is burned.,0x6a7d80
+CRenderWorldSettings,a8,BurnGlobalSpecularReflectanceFactorGrassAndLeaves,The specular modifier applied to Grass and leaves when they are burned,0x6a7d80
+CRenderWorldSettings,ac,BurnGlobalStopFactorMul,,0x6a7d80
+CRenderWorldSettings,b0,clrColorBurning,,0x6a7d80
+CRenderWorldSettings,bc,ClusterBurntHeightMul,,0x6a7d80
+CRenderWorldSettings,c0,ClusterMaxBurningMul,,0x6a7d80
+CRenderWorldSettings,c4,ClusterStartBurningMul,,0x6a7d80
+CRenderWorldSettings,c8,ClusterStopBurningMul,,0x6a7d80
+CRenderWorldSettings,cc,BorderMaxGlow,,0x6a7d80
+CRenderWorldSettings,d0,FireGlowBrightnessEV,The maximum brightness of the Fire. Will be blended linearly blended a,0x6a7d80
+CRenderWorldSettings,d4,BurnSpeedScale,Modifier >1 used to control how fast the fire spreads from bottom to t,0x6a7d80
+CRenderWorldSettings,d8,BurnlineMaskScale,Modifier >0 used to control the frequency of the noise that is used at,0x6a7d80
+CRenderWorldSettings,dc,BurnlineMaskInfluence,Modifier >0 used to control how strong the noise influeces the edge be,0x6a7d80
+CRenderWorldSettings,e0,WorldSpaceProgressionMaskScale,Modifier >0 used to control the frequency of the noise applied in worl,0x6a7d80
+CRenderWorldSettings,e4,WorldSpaceProgressionMaskInfluence,Modifier >0 used to control how strong the inflinfluence of the world ,0x6a7d80
+CRenderWorldSettings,e8,MaskTransitionSpeedModifier,"Modifier > 0, used to control how quickly blending between the two fir",0x6a7d80
+CRenderWorldSettings,ec,GlowMaskScale,"Modifier > 0, that is used to specify the frequency of the noise that ",0x6a7d80
+CRenderWorldSettings,f0,FireGlowMaskInfluence,"Modifier > 0, that is used to specify how strong the mask influences t",0x6a7d80
+CRenderWorldSettings,f4,CenterBurnlineWidth,Values that influences how big the central part of the fire is. The ce,0x6a7d80
+CRenderWorldSettings,f8,TransitionToBurnlineWidth,Values that influences how wide the transition area between the centra,0x6a7d80
+CRenderWorldSettings,fc,DissolveCutoffPoint,Value that specifies when the dissolve progress should be stopped. Hig,0x6a7d80
+CRenderWorldSettings,100,DissolveBlendDistance,Values that influences how wide the transition area to the dissolve zo,0x6a7d80
+CRenderWorldSettings,,OnChange,,0x6a7d80
+CFeetIKSettings,30,EffectorWeightDamp,,0x863f80
+CFeetIKSettings,34,HipsHeightAdjustDamp,,0x863f80
+CFeetIKSettings,38,HipsPitchAdjustDamp,,0x863f80
+CFeetIKSettings,3c,RootSpringOvershoot,,0x863f80
+CFeetIKSettings,40,RootSpringDefaultStiffnessUp,,0x863f80
+CFeetIKSettings,44,RootSpringDefaultStiffnessDown,,0x863f80
+CFeetIKSettings,48,FootOffGroundThreshold,,0x863f80
+CFeetIKSettings,4c,PlaneNormalDamp,,0x863f80
+CFeetIKSettings,50,PlaneTransDamp,,0x863f80
+CFeetIKSettings,54,ExtraLegLengthForHipsAdjust,,0x863f80
+CFeetIKSettings,58,ExtraLegLengthForClamp,,0x863f80
+CFeetIKSettings,5c,HipsPitchLeanMultiplier,,0x863f80
+CFeetIKSettings,60,HipsPitchMax,,0x863f80
+CFeetIKSettings,64,HipsPitchMin,,0x863f80
+CFeetIKSettings,68,HipsPitchLeanVelStart,,0x863f80
+CFeetIKSettings,6c,HipsPitchLeanVelEnd,,0x863f80
+CFeetIKSettings,70,FootPitchLimit,,0x863f80
+CFeetIKSettings,74,FootRollLimit,,0x863f80
+CFeetIKSettings,78,ActivationDamping,,0x863f80
+CFeetIKSettings,100,FramesPerRaycast,,0x863f80
+CFeetIKSettings,104,MinActivationDistance,,0x863f80
+CFeetIKSettings,7c,SocketDamping,,0x863f80
+CFeetIKSettings,80,SocketUnlockDistanceFwd,,0x863f80
+CFeetIKSettings,84,SocketUnlockDistanceSide,,0x863f80
+CFeetIKSettings,88,SocketUnlockHeight,,0x863f80
+CFeetIKSettings,8c,SocketUnlockAngle,,0x863f80
+CFeetIKSettings,90,SocketUnlockVelVertical,,0x863f80
+CFeetIKSettings,94,SocketLockToeVel2D,,0x863f80
+CFeetIKSettings,98,SocketLockMinVel2D,,0x863f80
+CFeetIKSettings,9c,SocketLockMaxWeight,,0x863f80
+CFeetIKSettings,a0,FootHeightBlendingBegins,,0x863f80
+CFeetIKSettings,a4,FootHeightBlendingEnds,,0x863f80
+CFeetIKSettings,a8,MaleToeBoneToTip,,0x863f80
+CFeetIKSettings,ac,MaleToeBoneToHeel,,0x863f80
+CFeetIKSettings,b0,FemaleToeBoneToTip,,0x863f80
+CFeetIKSettings,b4,FemaleToeBoneToHeel,,0x863f80
+CFeetIKSettings,b8,FemaleHighHeelToeBoneToTip,,0x863f80
+CFeetIKSettings,bc,FemaleHighHeelToeBoneToHeel,,0x863f80
+CFeetIKSettings,c0,FootRadius,,0x863f80
+CFeetIKSettings,c4,StairCapsulePathDistance,,0x863f80
+CFeetIKSettings,c8,StairCapsulePathHeight,,0x863f80
+CFeetIKSettings,d4,HysteresisStairLockDistance,,0x863f80
+CFeetIKSettings,cc,HysteresisRaycastDistance,,0x863f80
+CFeetIKSettings,d0,HysteresisRaycastCosineAngle,,0x863f80
+CFeetIKSettings,d8,MaxFootHeightDifference,,0x863f80
+CFeetIKSettings,dc,MinFootHeightForLegModification,,0x863f80
+CFeetIKSettings,e0,MaxFootHeightForLegModification,,0x863f80
+CFeetIKSettings,e4,MinRaycastHeight,,0x863f80
+CFeetIKSettings,e8,MinRaycastDepth,,0x863f80
+CFeetIKSettings,ec,MaxRaycastHeightRadius,,0x863f80
+CFeetIKSettings,f0,SlopeAngleLimitForCoverInDegrees,,0x863f80
+CFeetIKSettings,f4,SlopeAngleHysteresisForCoverInDegrees,,0x863f80
+CFeetIKSettings,,PostLoad,,0x863f80
+CRetargetingObjectSettings,30,fileHolderSkeletonUrl,,0x865dd0
+CRetargetingObjectSettings,38,SubObjectScale,,0x865dd0
+CRetargetingObjectSettings,3c,AttachmentPartScale,,0x865dd0
+CRetargetingObjectSettings,40,IKPartScale,,0x865dd0
+CAnnouncementsConfiguration,,Announcements,,0x97a670
+CArcadeConfiguration,20,modifiers,,0x97a800
+CArcadeConfiguration,48,progression_curve,,0x97a800
+CArcadeConfiguration,78,lootbox_config,,0x97a800
+CConnectionConfiguration,8,InactivityTimeoutMS,,0x97a960
+CConnectionConfiguration,c,HeartbeatPeriodMS,,0x97a960
+CConnectionConfiguration,10,RouterConnectionTimeOutSec,,0x97a960
+CConnectionConfiguration,14,RelayPokingPeriodInMs,,0x97a960
+CFirstPartyItemConfiguration,,AdditionalMetadata,config,0x97ab10
+CGeneralConfiguration,8,MainSocketPortRange,,0x97ac90
+CHighPingKickConfiguration,8,HighPing1,,0x97ad30
+CHighPingKickConfiguration,c,HighPing2,,0x97ad30
+CHighPingKickConfiguration,10,HighPingCount,,0x97ad30
+CLinkConfiguration,8,InactivityTimeoutMS,,0x97ae80
+CLinkConfiguration,c,HeartbeatPeriodMS,,0x97ae80
+CLinkConfiguration,10,InactivePeriodMS,,0x97ae80
+CLinkConfiguration,14,LinkResolvingTimeoutInMs,,0x97ae80
+CMatchmakingConfiguration,,Settings,config,0x97b030
+CMatchmakingConfiguration,,VersionBuckets,,0x97b030
+CMatchmakingConfiguration,,CriticalErrors,,0x97b030
+CMatchmakingConfiguration,48,AllowDevFeatures,,0x97b030
+COnlineConfiguration,20,MatchmakingConfig,,0x97b420
+COnlineConfiguration,70,SwitchOnlineConfig,,0x97b420
+COnlineConfiguration,80,Platform,,0x97b420
+COnlineConfiguration,90,FirstPartyItemConfig,,0x97b420
+COnlineConfiguration,a8,OnlineScheduleShopConfig,,0x97b420
+COnlineConfiguration,c8,UGCConfigs,,0x97b420
+COnlineConfiguration,160,Storm,,0x97b420
+COnlineConfiguration,220,HighPingKick,,0x97b420
+COnlineConfiguration,238,SecondaryStoreConfig,,0x97b420
+COnlineStoreConfiguration,,panel_configs,data,0x97b770
+COnlineStoreConfiguration,,item_configs,,0x97b770
+CPlatformConfigurationBase,8,WaitOnRichPresenceFailureInS,,0x97ba10
+CPlatformConfigurationBase,c,MaxWaitOnRichPresenceFailureInS,,0x97ba10
+CQOSConfiguration,8,PeriodInMS,,0x97bb10
+CRDVSandboxRedirectionConfiguration,,build_sandbox_redirection_configs,data,0x97bbb0
+CSecondaryStoreConfiguration,8,ForcePrimarySyncActive,,0x97bd30
+CSessionConfiguration,8,SessionRejoinTimeoutInMs,,0x97bdd0
+CSessionConfiguration,10,HostMigrationPauseTime,,0x97bdd0
+CSessionConfiguration,c,HostMigrationTimeOut,,0x97bdd0
+CSessionConfiguration,14,SessionTicketTimeoutInMs,,0x97bdd0
+CSessionConfiguration,18,HostMigrationNumPeers,,0x97bdd0
+CSessionConfiguration,1c,HostMigrationStrategy,,0x97bdd0
+CSessionConfiguration,20,DelayLinkCreationTimeInMs,,0x97bdd0
+CSessionConfiguration,24,AntiCheatRegisterTimeout,,0x97bdd0
+CSettingConfiguration,,SessionType,,0x97c0b0
+CSettingConfiguration,1c,MinPlayers,,0x97c0b0
+CSettingConfiguration,1d,MaxPlayers,,0x97c0b0
+CSettingConfiguration,1e,MaxTeamSize,,0x97c0b0
+CStormConfiguration,8,BandwidthRegulator,,0x97c270
+CStormConfiguration,58,Connection,,0x97c270
+CStormConfiguration,70,Link,,0x97c270
+CStormConfiguration,88,Session,,0x97c270
+CStormConfiguration,b0,General,,0x97c270
+CSwitchOnlineConfiguration,8,RetryInterval,,0x97c4d0
+CSwitchOnlineConfiguration,c,RetryMultiplyFactor,,0x97c4d0
+CSystemResultConfiguration,8,Facility,,0x97c5d0
+CSystemResultConfiguration,c,ErrorCode,,0x97c5d0
+CUGCConfiguration,,MapJamConfigs,config,0x97c6d0
+CUGCConfiguration,18,MapEditFunkynessFactor,,0x97c6d0
+CUGCConfiguration,1c,MaxValuesForRandomSearch,,0x97c6d0
+CUGCConfiguration,,MapVersionEnabled,,0x97c6d0
+CUGCConfiguration,,MapVersionDataSlotsMaxIndex,,0x97c6d0
+CUGCConfiguration,45,MapDataCacheEnabled,,0x97c6d0
+CUGCConfiguration,20,LobbySafetyTimeoutMatchMaking,,0x97c6d0
+CUGCConfiguration,24,LobbySafetyTimeoutMapSelecting,,0x97c6d0
+CUGCConfiguration,28,LobbySafetyTimeoutVoting,,0x97c6d0
+CUGCConfiguration,2c,LobbySafetyTimeoutTeamShuffling,,0x97c6d0
+CUGCConfiguration,30,LobbySafetyTimeoutPreviewing,,0x97c6d0
+CUGCConfiguration,34,LobbySafetyTimeoutWaitingPlayers,,0x97c6d0
+CUGCConfiguration,38,LobbySafetyTimeoutLaunchingMap,,0x97c6d0
+CUGCConfiguration,3c,LobbySafetyTimeoutEndingMap,,0x97c6d0
+CUGCConfiguration,46,LobbySafetyAutoLobbyStartOnEndingMap,,0x97c6d0
+CUGCConfiguration,47,LobbySafetyAutoSwitchStateMatchMaking,,0x97c6d0
+CUGCConfiguration,48,LobbySafetyAutoSwitchStateMapSelecting,,0x97c6d0
+CUGCConfiguration,49,LobbySafetyAutoSwitchStateVoting,,0x97c6d0
+CUGCConfiguration,4a,LobbySafetyAutoSwitchStateTeamShuffling,,0x97c6d0
+CUGCConfiguration,4b,LobbySafetyAutoSwitchStatePreviewing,,0x97c6d0
+CUGCConfiguration,4c,LobbySafetyAutoSwitchStateWaitingPlayers,,0x97c6d0
+CUGCConfiguration,4d,LobbySafetyAutoSwitchStateLaunchingMap,,0x97c6d0
+CUGCConfiguration,4f,LobbyUseNewLobbyFlow,,0x97c6d0
+CUGCConfiguration,50,LobbyBrowserActivated,,0x97c6d0
+CUGCConfiguration,51,LobbyMapUseOnlineLobbyMapFilterType,,0x97c6d0
+CUGCConfiguration,54,LobbyMap1FilterType,,0x97c6d0
+CUGCConfiguration,58,LobbyMap2FilterType,,0x97c6d0
+CUGCConfiguration,5c,LobbyMap3FilterType,,0x97c6d0
+CUGCConfiguration,60,LobbyMap4FilterType,,0x97c6d0
+CUGCConfiguration,64,LobbyMap5FilterType,,0x97c6d0
+CUGCConfiguration,68,LobbyUseOnlineLobbyStateDuration,,0x97c6d0
+CUGCConfiguration,6c,LobbyMapSelectingStateDuration,,0x97c6d0
+CUGCConfiguration,70,LobbyVotingStateDuration,,0x97c6d0
+CUGCConfiguration,74,LobbyPreviewStateDuration,,0x97c6d0
+CUGCConfiguration,78,LobbyLaunchingMapStateDuration,,0x97c6d0
+CUGCConfiguration,7c,LobbyWaitingPlayersStateDuration,,0x97c6d0
+CUGCConfiguration,80,LobbyUseOnlinePrivateLobbyStateDuration,,0x97c6d0
+CUGCConfiguration,84,PrivateLobbyMapSelectingStateDuration,,0x97c6d0
+CUGCConfiguration,88,PrivateLobbyVotingStateDuration,,0x97c6d0
+CUGCConfiguration,8c,PrivateLobbyPreviewStateDuration,,0x97c6d0
+CUGCConfiguration,90,PrivateLobbyLaunchingMapStateDuration,,0x97c6d0
+CUGCConfiguration,94,PrivateLobbyWaitingPlayersStateDuration,,0x97c6d0
+CUGCMapJamConfiguration,,StartDate,,0x97d510
+CUGCMapJamConfiguration,,EndDate,,0x97d510
+CVersionBucketConfiguration,,Versions,config,0x97d690
+CVersionConfiguration,,Version,,0x97d810
+CAdditionalMetadataConfiguration,8,product_id,,0xa34d50
+CAdditionalMetadataConfiguration,18,product_type_enum_value,,0xa34d50
+CArcadeConfigurationModifiers,8,seconds_to_xp,,0xa34e50
+CArcadeConfigurationModifiers,c,win_bonus,,0xa34e50
+CArcadeConfigurationModifiers,10,complete_bonus,,0xa34e50
+CArcadeConfigurationModifiers,14,tying_bonus,,0xa34e50
+CArcadeConfigurationModifiers,18,hero_map_bonus,,0xa34e50
+CArcadeConfigurationModifiers,1c,quit_penalty,,0xa34e50
+CArcadeConfigurationModifiers,20,maximum_levels,,0xa34e50
+CArcadeConfigurationModifiers,24,map_time_limit,,0xa34e50
+CArcadeLootboxConfig,8,lootbox_pity_count,,0xa352e0
+CBuildSandboxRedirectionConfiguration,8,build_version,,0xa35550
+CBuildSandboxRedirectionConfiguration,18,sandbox_friendly_name,,0xa35550
+CItemConfiguration,8,sort_index,,0xa35650
+CItemConfiguration,c,shopping_item_id,,0xa35650
+CPanelConfiguration,8,size,,0xa35750
+CPanelConfiguration,c,sort_index,,0xa35750
+CPanelConfiguration,10,default_selection,,0xa35750
+CPanelConfiguration,14,oasis_title_id,,0xa35750
+CPanelConfiguration,18,oasis_desc_id,,0xa35750
+CPanelConfiguration,20,shop_type,,0xa35750
+CPanelConfiguration,28,menu_page,,0xa35750
+CPanelConfiguration,2c,panel_item,,0xa35750
+CPanelConfiguration,30,special_action,,0xa35750
+CPanelConfiguration,38,image_url,,0xa35750
+CPanelConfiguration,48,background_image_url,,0xa35750
+CVisualWatermarkConfiguration,20,alpha,,0xa35cb0
+CVisualWatermarkConfiguration,24,disabled,,0xa35cb0
+CVisualWatermarkConfiguration,28,additionalText,,0xa35cb0
+CAccountConfig,20,Name,,0xacb3e0
+CAccountConfig,30,Pass,,0xacb3e0
+CAccountConfig,40,CdKey,,0xacb3e0
+CAccountConfig,40,OnlineKey,,0xacb3e0
+CAccountConfig,50,Type,,0xacb3e0
+CNetworkConfig,20,TimeOutEnabled,Enable Net Time out (applied when network engine is restarted),0xacb6a0
+CNetworkConfig,24,SecureSocketEnabled,Enable network socket security (applied when network engine is restart,0xacb6a0
+CNetworkConfig,28,EmulatorEnabled,,0xacb6a0
+CNetworkConfig,30,EmulatorProfile,,0xacb6a0
+CNetworkConfig,40,TrafficFeedEnabled,Enable the traffic feed (applied when network engine is restarted),0xacb6a0
+CNetworkConfig,44,MainSocketEncrypted,Enable main socket encryption (applied when network engine is restarte,0xacb6a0
+CNetworkConfig,48,VoiceChatEnabled,Enable voice chat (applied when network engine is restarted),0xacb6a0
+CNetworkConfig,4c,LogEnabled,Enable network logging (applied when network engine is restarted),0xacb6a0
+CNetworkConfig,54,DownloadCustomMapEnabled,Enable downloading of a custom map when joining a server.,0xacb6a0
+CNetworkConfig,58,DownloadCustomMapFromWebEnabled,Enable to download from the web.,0xacb6a0
+CNetworkConfig,5c,DownloadCustomMapFromHostEnabled,Enable to download from the host.,0xacb6a0
+CNetworkConfig,60,ServeCustomMapEnabled,Enable serving of a custom map when hosting a server.,0xacb6a0
+CNetworkConfig,64,CustomMapMaxUploadRateInBitsLan,Total upload rate (bps) used to serve custom maps in LAN.,0xacb6a0
+CNetworkConfig,68,CustomMapMaxUploadRateInBitsOnline,Total upload rate (bps) used to serve custom maps online.,0xacb6a0
+CNetworkConfig,,SessionProvider,,0xacb6a0
+CNetworkConfig,,MaxUploadInbpsOnline,Set the limit for game data upload (bps),0xacb6a0
+CNetworkConfig,,EnableNatTraversal,Enable NAT traversal (Storm Punch implementation),0xacb6a0
+CNetworkConfig,,EnableUPnP,Enable UPnP,0xacb6a0
+CNetworkConfig,89,EnableHighPingKick,Enable High Ping Kick,0xacb6a0
+CNetworkConfig,a0,NetworkLog,,0xacb6a0
+CNetworkConfig,d0,OnlineLogger,,0xacb6a0
+CNetworkConfig,90,Accounts,Account,0xacb6a0
+CNetworkConfig,138,NetworkEmulatorProfiles,emulator_profile,0xacb6a0
+CNetworkConfig,148,P2PObjLifetimeMonitor,,0xacb6a0
+CNetworkLogConfig,,LogFilters,filter,0xacc5e0
+CNetworkLogFiltersConfig,20,IdName,,0xacc780
+CNetworkLogFiltersConfig,30,Active,,0xacc780
+COnlineLoggerConfig,20,FileAppenderEnabled,Enable log file appender for OnlineLogger,0xacc8e0
+COnlineLoggerConfig,21,RemoteLogAppenderEnabled,Enable remote log appender for OnlineLogger,0xacc8e0
+COnlineLoggerConfig,28,GameDefaultLogLevel,Default log level for all online logger categories,0xacc8e0
+COnlineLoggerConfig,38,StormDefaultLogLevel,Default log level for all storm modules,0xacc8e0
+COnlineLoggerConfig,,GameLogs,,0xacc8e0
+COnlineLoggerConfig,,StormLogs,,0xacc8e0
+COnlineLoggerLogCategoryConfig,20,Name,,0xaccde0
+COnlineLoggerLogCategoryConfig,30,Level,,0xaccde0
+CP2PObjLifetimeMonitorConfig,,MonitoredItems,monitor,0xaccf40
+CP2PObjLifetimeMonitorItemConfig,20,type,,0xacd0e0
+CP2PObjLifetimeMonitorItemConfig,30,identifier,,0xacd0e0
+CAnimServicesWorldSettings,120,DefaultReflexLODs,,0xb13b20
+CLookAtSettings,,ParamList,Pose,0xc68cb0
+CFCXInputSettings,8,fHoldDuration,,0xd75420
+CFCXInputSettings,c,fRepeatDuration,,0xd75420
+CFCXInputSettings,10,fClickDuration,,0xd75420
+CFCXInputSettings,14,fInputFillSpeed,,0xd75420
+CFCXInputSettings,18,fInputUnfillSpeed,,0xd75420
+CLoadingScreenSettings,30,FeuPath,Loading Screen settings,0xd77790
+CLoadingScreenSettings,38,VideoPath,,0xd77790
+CLoadingScreenSettings,40,BootingVideo,,0xd77790
+CLoadingScreenSettings,48,sndStartSound,,0xd77790
+CLoadingScreenSettings,4c,sndEndSound,,0xd77790
+CLoadingScreenSettings,50,Tips,,0xd77790
+CLoadingScreenSettings,60,Quotes,,0xd77790
+CLoadingScreenSettings,70,BookOfRevelationQuotes,,0xd77790
+CEngineConfig,20,PhysicConfig,,0xed61f0
+CEngineConfig,c0,WorldConfig,,0xed61f0
+CEngineConfig,138,QcConfig,,0xed61f0
+CEngineConfig,180,InputConfig,,0xed61f0
+CEngineConfig,1c0,ZoneConfig,,0xed61f0
+CInputConfig,,PresetList,Preset File,0xed6990
+CInputConfig,,PresetList,LocID,0xed6990
+CPhysicConfig,20,QualitySetting,,0xed6f10
+CPhysicConfig,,Qualities,,0xed6f10
+CPhysicConfig,,UpdateCurrentQuality,,0xed6f10
+CPhysicQualityConfig,20,MaxSimplePhysObject,,0xed7120
+CPhysicQualityConfig,24,MaxPawnRagdoll,,0xed7120
+CPhysicQualityConfig,28,MaxAnimalRagdoll,,0xed7120
+CPhysicQualityConfig,2c,MaxPickup,,0xed7120
+CPhysicQualityConfig,30,MaxNonInteractive,,0xed7120
+CPhysicQualityConfig,34,MaxDynamicSpawn,,0xed7120
+CQcConfig,24,GatherFPS,"1 : enable fps stats gathering, 0 : disable and dump gathering.",0xed7430
+CQcConfig,28,GatherAICnt,"1 : enable ai count gathering, 0 : disable and dump gathering.",0xed7430
+CQcConfig,2c,GatherDialogs,"1 : enable dialog gathering, 0 : disable and dump gathering.",0xed7430
+CQcConfig,20,IsQcTester,,0xed7430
+CQcConfig,30,DvdSimuEnabled,,0xed7430
+CQcConfig,34,DvdSimuThroughput,,0xed7430
+CQcConfig,38,JiraDashboardUrl,,0xed7430
+CWorldConfig,20,LoadRings,,0xed8320
+CWorldConfig,70,BudgetTimerEnabled,,0xed8320
+CWorldConfig,,PostLoad,,0xed8320
+CZoneConfig,,Density_Clear,,0xed8500
+CZoneConfig,,Density_Light,,0xed8500
+CZoneConfig,,Density_Medium,,0xed8500
+CZoneConfig,,Density_Dense,,0xed8500
+CZoneConfig,,DensityKill_Clear,,0xed8500
+CZoneConfig,,DensityKill_Light,,0xed8500
+CZoneConfig,,DensityKill_Medium,,0xed8500
+CZoneConfig,,DensityKill_Dense,,0xed8500
+CGameplayColorRemapSettings,30,resrefColorRemapTexturePath,Texture *.png texture Color remap texture path (they usually are located in //zeta/main/data,0xf37550
+CGameplayColorRemapSettings,38,sName,Color remap setting name,0xf37550
+CGameplayColorRemapSettings,48,fWeight,By how much do we override the default environment color remap (0..1),0xf37550
+CGameplayColorRemapSettings,4c,fBlendTime,Blend in time of color remap application. Will only use this value as ,0xf37550
+CGameplayColorRemapSettings,50,iPriority,"Priorities must be unique, the lower number is the one with the highes",0xf37550

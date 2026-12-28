@@ -1,13 +1,17 @@
 #include "cheats.h"
 #include "aim.h"
+#include "aura.h"
+#include "dummy.h"
 #include "blur.h"
 #include "classics.h"
+#include "clock.h"
 #include "damage.h"
 #include "flight.h"
 #include "hud.h"
 #include "moves.h"
 #include "projectiles.h"
 #include "spin.h"
+#include "vehicle.h"
 #include "view.h"
 #include "weapons.h"
 #include "game/entities.h"
@@ -30,22 +34,24 @@ static const struct { const char* key; bool Settings::*value; } kKeys[] = {
     {"money", &Settings::money}, {"perks", &Settings::perks}, {"components", &Settings::components}, {"homeopathics", &Settings::potions}, {"crafting", &Settings::crafting}, {"shop", &Settings::shop},
     {"speed", &Settings::fast}, {"jump", &Settings::jump}, {"noragdoll", &Settings::noRagdoll}, {"bunnyhop", &Settings::hop}, {"sprintfire", &Settings::sprintFire}, {"hitscan", &Settings::hitscan}, {"onehit", &Settings::oneHit}, {"slowmotion", &Settings::slow},
     {"fov", &Settings::fov}, {"viewmodel", &Settings::hands}, {"viewmodel.closer", &Settings::closer}, {"third", &Settings::third},
-    {"aim.magic", &Settings::aimMagic}, {"aim.visible", &Settings::aimVisible}, {"aim.enemies", &Settings::aimEnemies}, {"aim.friendlies", &Settings::aimFriendlies}, {"aim.animals", &Settings::aimAnimals}, {"aim.shoot", &Settings::aimShoot},
+    {"aim.magic", &Settings::aimMagic}, {"aim.visible", &Settings::aimVisible}, {"aim.enemies", &Settings::aimEnemies}, {"aim.friendlies", &Settings::aimFriendlies}, {"aim.animals", &Settings::aimAnimals}, {"aim.shoot", &Settings::aimShoot}, {"aim.wall", &Settings::aimWall},
     {"flight", &Settings::flight}, {"flight.bullets", &Settings::flightBullets}, {"flight.arrows", &Settings::flightArrows}, {"flight.throws", &Settings::flightThrows}, {"flight.through", &Settings::flightThrough},
-    {"pitch.middle", &Settings::pitchMiddle}, {"watermark", &Settings::watermark}, {"hidehud", &Settings::hideHud}, {"noblur", &Settings::noBlur}};
+    {"pitch.middle", &Settings::pitchMiddle}, {"watermark", &Settings::watermark}, {"hidehud", &Settings::hideHud}, {"noblur", &Settings::noBlur},
+    {"aura", &Settings::aura}, {"vehicle", &Settings::toughVehicle}};
 static const struct { const char* key; float Settings::*value; } kNumbers[] = {
     {"rapidfire.speed", &Settings::rapidSpeed}, {"speed.times", &Settings::fastSpeed}, {"jump.times", &Settings::jumpTimes}, {"slowmotion.times", &Settings::slowSpeed},
     {"fov.degrees", &Settings::degrees}, {"viewmodel.degrees", &Settings::handsDegrees},
     {"viewmodel.right", &Settings::right}, {"viewmodel.forward", &Settings::forward}, {"viewmodel.up", &Settings::up},
     {"third.back", &Settings::thirdBack}, {"third.right", &Settings::thirdRight}, {"third.up", &Settings::thirdUp}, {"third.key", &Settings::thirdKey}, {"menu.key", &Settings::menuKey}, {"menu.theme", &Settings::theme}, {"crosshair.key", &Settings::crosshairKey}, {"hidehud.key", &Settings::hudKey},
     {"aim.mode", &Settings::aimMode}, {"aim.part", &Settings::aimPart}, {"aim.degrees", &Settings::aimDegrees}, {"aim.distance", &Settings::aimDistance},
-    {"aim.smooth", &Settings::aimSmooth}, {"aim.key", &Settings::aimKey},
+    {"aim.smooth", &Settings::aimSmooth}, {"aim.key", &Settings::aimKey}, {"aim.wall.left", &Settings::aimLeft},
     {"flight.speed", &Settings::flightSpeed}, {"flight.gravity", &Settings::flightGravity}, {"flight.falls", &Settings::flightFalls}, {"flight.straight", &Settings::flightStraight},
     {"flight.range", &Settings::flightRange}, {"flight.path", &Settings::flightPath}, {"flight.size", &Settings::flightSize}, {"flight.length", &Settings::flightLength},
     {"flight.radius", &Settings::flightRadius}, {"flight.back", &Settings::flightBack}, {"flight.bounces", &Settings::flightBounces}, {"flight.others", &Settings::flightOthers},
     {"yaw.mode", &Settings::yawMode}, {"yaw.angle", &Settings::yawAngle}, {"yaw.speed", &Settings::yawSpeed}, {"yaw.width", &Settings::yawWidth},
     {"pitch.mode", &Settings::pitchMode}, {"pitch.angle", &Settings::pitchAngle}, {"pitch.speed", &Settings::pitchSpeed}, {"pitch.width", &Settings::pitchWidth},
-    {"look.mode", &Settings::lookMode}, {"look.angle", &Settings::lookAngle}, {"look.speed", &Settings::lookSpeed}, {"look.width", &Settings::lookWidth}};
+    {"look.mode", &Settings::lookMode}, {"look.angle", &Settings::lookAngle}, {"look.speed", &Settings::lookSpeed}, {"look.width", &Settings::lookWidth},
+    {"clock", &Settings::clock}, {"clock.hour", &Settings::clockHour}, {"clock.speed", &Settings::clockSpeed}, {"aura.range", &Settings::auraRange}, {"dummy.distance", &Settings::dummyAway}};
 
 void Load(HMODULE self) {
     wchar_t path[MAX_PATH];
@@ -57,13 +63,16 @@ void Load(HMODULE self) {
     if (FILE* f = _wfopen(g_file.c_str(), L"r")) {
         char line[64], key[32];
         float value;
-        while (fgets(line, sizeof(line), f))
+        while (fgets(line, sizeof(line), f)) {
+            unsigned long long kind;
+            if (sscanf(line, "dummy.kind %llu", &kind) == 1) { entities::SetDummyKind(kind); continue; }
             if (sscanf(line, "%31s %f", key, &value) == 2) {
                 for (auto& k : kKeys)
                     if (!strcmp(key, k.key)) settings.*k.value = value != 0;
                 for (auto& k : kNumbers)
                     if (!strcmp(key, k.key) && value > -1000 && value < 1000) settings.*k.value = value;
             }
+        }
         fclose(f);
     }
     Apply();
@@ -74,7 +83,8 @@ void Save() {
     FILE* f = _wfopen(g_file.c_str(), L"w");
     if (!f) { Log("Could not write cheats.ini"); return; }
     for (auto& k : kKeys) fprintf(f, "%s %d\n", k.key, settings.*k.value);
-    for (auto& k : kNumbers) fprintf(f, "%s %.2f\n", k.key, settings.*k.value);
+    for (auto& k : kNumbers) fprintf(f, "%s %.5f\n", k.key, settings.*k.value);
+    if (entities::DummyKind()) fprintf(f, "dummy.kind %llu\n", static_cast<unsigned long long>(entities::DummyKind()));
     fclose(f);
 }
 
@@ -89,6 +99,10 @@ void Apply() {
     entities::SetClassics(classics);
     entities::SetMoves(!g_suspended && s.hop, !g_suspended && s.sprintFire, !g_suspended && s.noRagdoll);
     entities::SetOneHit(!g_suspended && s.oneHit);
+    auto between = [](float v, float low, float high) { return v < low ? low : v > high ? high : v; };
+    entities::SetClock(g_suspended ? 0 : int(between(s.clock, 0, 3)), between(s.clockHour, 0, 24), between(s.clockSpeed, 0, 1000));
+    entities::SetAura(!g_suspended && s.aura, between(s.auraRange, 1, 500));
+    entities::SetToughVehicle(!g_suspended && s.toughVehicle);
     entities::SetBlurOff(!g_suspended && s.noBlur);
     entities::SetHudHidden(!g_suspended && s.hideHud);
     entities::SetHitscan(!g_suspended && s.hitscan);
@@ -107,6 +121,8 @@ void Apply() {
     a.friendlies = s.aimFriendlies;
     a.animals = s.aimAnimals;
     a.shoot = !g_suspended && s.aimShoot;
+    a.wall = !g_suspended && s.aimWall;
+    a.left = in(s.aimLeft, 1, 100) / 100;
     a.degrees = in(s.aimDegrees, 1, 90);
     a.distance = in(s.aimDistance, 10, 500);
     a.smooth = in(s.aimSmooth, 0, 2);

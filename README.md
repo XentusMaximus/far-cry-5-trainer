@@ -10,7 +10,8 @@ An internal trainer for the single-player campaign of Far Cry 5. It runs inside 
 
 | Page | What it does |
 |---|---|
-| **Lighting**, **Things** | Recolors the sun, moon, sunlight, sky, lamps, clouds, leaves, grass, fire and smoke. Any color can also fade through the rainbow |
+| **Lighting**, **Things** | Recolors the sun, moon, sunlight, sky, lamps, clouds, leaves, grass, fire, smoke and the glow of burning things. Any color can also fade through the rainbow |
+| **Time** | Stop the game's clock, set it, make it faster or slower, or keep it at real time |
 | **Picker** | Click anything in the game to find what draws it, then give it a color |
 | **Textures** | Show your own pictures in place of the game's textures |
 | **Skybox** | Your own panorama as the sky |
@@ -18,12 +19,12 @@ An internal trainer for the single-player campaign of Far Cry 5. It runs inside 
 | **Chams**, **ESP** | Colored models, wireframes, glowing outlines, boxes, skeletons, health, weapon names and distances that you place by drag and drop, set separately for hostiles, friendlies, neutral people, animals and vehicles |
 | **Local** | Chams for your own arms, weapon and body, including a moving dark matter camo |
 | **Tracers** | Lines that follow each bullet and each throw, hitmarkers, and where a throw will land |
-| **Crosshair** | Your own crosshair: a few shapes or one that you draw yourself, with color, outline and rotation |
+| **Crosshair** | Your own crosshair: a few shapes or one that you draw yourself, with color, outline and rotation. It can show whether a bullet gets through the walls ahead and how much damage is left |
 | **Hits** | A mark that you draw yourself and a sound of your choice when you hurt somebody |
 | **View** | Field of view, weapon position, third person, no depth of field, hiding the game's HUD, a watermark and the menu's theme |
-| **Aim** | Aimbot (snap or silent) for guns, bows, launchers and throws, with autoshoot, and magic bullets, with a choice of targets |
+| **Aim** | Aimbot (snap or silent) for guns, bows, launchers and throws, with autoshoot, autowall and magic bullets, a choice of targets, a kill-aura, and a test dummy to shoot at |
 | **Projectiles** | Speed, drop and range of bullets, arrows, rockets and throws, homing, guided and other flight paths, bouncing bullets, slower enemy shots |
-| **Player** | God mode, infinite ammo, throwables, stamina and oxygen, no spread, recoil, overheat or camera bob, rapid fire, shooting while sprinting, hitscan bullets, super speed, higher jumps, no ragdoll, auto bunnyhop, one hit kill, stealth, jammed enemy weapons |
+| **Player** | God mode, infinite ammo, throwables, stamina and oxygen, no spread, recoil, overheat or camera bob, rapid fire, shooting while sprinting, hitscan bullets, super speed, higher jumps, no ragdoll, auto bunnyhop, one hit kill, indestructible vehicle, stealth, jammed enemy weapons |
 | **Items** | Infinite money, perk points, components and homeopathics, free crafting, unlocked shop, slow motion, more time for countdowns, a fishing line that holds |
 | **Spinbot** | Spins or turns your own character, visible in third person |
 | **Configs** | Save your colors under a name, load them again, share them as a file |
@@ -42,6 +43,7 @@ An internal trainer for the single-player campaign of Far Cry 5. It runs inside 
 </p>
 <p>
   <img src="docs/imgui.png" width="49%" alt="The ESP page in the ImGui theme">
+  <img src="docs/crosshair.png" width="49%" alt="The Crosshair page">
 </p>
 
 The [user guide](docs/guide.md) explains every page, and the [player model guide](docs/player-model.md) shows how to use your own character.

@@ -227,6 +227,11 @@ constexpr int kWorldGravity = 0x10C;  // of the physics world. A body with a gra
 
 constexpr int kRocketState = 0xAC, kRocketAge = 0x1C4, kRocketOwner = 0x1D0;                    // state 3 and 4: the engine runs
 constexpr Function kRigidOf = {0xf48d00, {0xe9, 0xbb, 0xff, 0x4c, 0x08, 0xcc, 0xcc, 0xcc}};     // CParticlePhysComponent, or null
+// Its rigid body: the component has the game's object for it, that has the one that keeps place and speed, and that has Havok's
+// hkpRigidBody. Which method gives the speed tells where the second one is. The damping is the upper half of a float.
+constexpr int kThingBody = 0xE8, kBodySpeedIndex = 42, kBodyState = 0x58, kBodyStateOther = 0xC0, kStateHavok = 0xB8;
+constexpr uint32_t kBodySpeed = 0x78f0a0, kBodySpeedOther = 0x78eff0, kStateTable = 0x41bb170, kHavokBodyTable = 0x47fbda8;
+constexpr int kHavokDamping = 0x214;
 constexpr int kSetVelocityIndex = 56, kGetVelocityIndex = 58;  // methods of that
 constexpr int kRigidBody = 0x150, kBodyGravity = 0xF0;         // gravity: only the part that goes up, so it is negative
 constexpr Function kPlaceEntity = {0xceaff0, {0xe9, 0xeb, 0x00, 0x00, 0x00, 0xcc, 0xcc, 0xcc}};
@@ -252,6 +257,14 @@ constexpr int kBulletEnergy = 0x64;
 // Of the strategy: what a bullet loses for each hit is this times a number of the thing, which is the second one for what stops everything.
 constexpr int kEnergyCost = 0x710;
 constexpr float kMostCost = 999999;
+// That energy is the damage of the shot: this is what a weapon gives its bullets, before what is attached to it adds more.
+constexpr int kShotDamage = 0x430;
+// The number of a thing is in its material, which each hit of a ray names. Bodies of one kind stop everything, and what
+// has no material costs the usual. What was hit just before is free, but not another part of a vehicle.
+constexpr Function kMaterialOf = {0xd01a90, {0xe9, 0x9b, 0xe1, 0xba, 0x07, 0xcc, 0xcc, 0xcc}};  // (number in the hit), or null
+constexpr Function kVehicleClass = {0xef8cf0, {0xe9, 0xdb, 0x6a, 0x21, 0x08, 0xcc, 0xcc, 0xcc}};
+constexpr int kHitPart = 0x22, kHitMaterial = 0x23, kResistance = 0x50;
+constexpr int kBodyKindIndex = 2, kStopsAll = 5, kUsualCost = 100;
 constexpr int kFliesSlowly = 0x510;  // value of the strategy: without it the game's own bullets arrive at once
 
 // The name of what somebody holds: an inventory has the number of the item in each hand, the item points to
@@ -355,6 +368,20 @@ constexpr Function kButtonValue = {0x272b50, {0x40, 0x53, 0x55, 0x41, 0x57, 0x48
 // CFCXCountersService: how much a hit changes the health of whoever it hits, below 0 for damage. The game applies armor, weak
 // spots and what may not die after that.
 constexpr Method kDamage = {0x433d090, 0x148b4e0};
+// What the scripts' function KillPawn calls: the entity's number, and that of the killer.
+constexpr Function kKill = {0x2faaa10, {0x48, 0x8b, 0xc4, 0x48, 0x89, 0x50, 0x10, 0x55}};
+// The number of the vehicle that a person sits in, from the scripts' function GetPawnVehicle.
+constexpr Function kVehicleOf = {0x2fa2c30, {0x40, 0x53, 0x48, 0x83, 0xec, 0x20, 0x48, 0x8b}};
+constexpr int kCanBreak = 0x1ba;  // of CVehiclePhysComponent, a byte. The game asks for it before all damage to a vehicle
+// The scripts' functions SpawnEntityFromArchetype_Legacy, GetArchetypeId, RemoveEntity and IgnoreEntityLimiter.
+constexpr Function kSpawnKind = {0x2fc2a80, {0x48, 0x89, 0x5c, 0x24, 0x08, 0x57, 0x48, 0x81}};
+constexpr Function kKindOf = {0x2f9e530, {0x48, 0x89, 0x5c, 0x24, 0x10, 0x57, 0x48, 0x83}};
+constexpr Function kRemoveEntity = {0x2fb3140, {0x48, 0x8b, 0x09, 0x33, 0xd2, 0xe9, 0x46, 0x01}};
+constexpr Function kKeepLoaded = {0x2fa6fd0, {0x40, 0x53, 0x48, 0x83, 0xec, 0x30, 0x4c, 0x8b}};
+// CFCXCountersComponentAI: apart from the health it has a counter for each of three parts of the body. When one of them is
+// used up, the person dies whatever health is left.
+constexpr uint32_t kAiCounters = 0x42e00d0, kCounterTable = 0x42be9c8;
+constexpr int kPartCounters[] = {0x228, 0x230, 0x238};
 constexpr int kDamageIndex = 24, kDamageFrom = 0x50;  // the handle of who did it
 // The numbered stats of a pawn: a list with the place of each one's values or -1, and a list of values. Those begin with
 // the list of where they come from, then two amounts, each for above and below 0, and the most that it can be.
@@ -393,10 +420,19 @@ constexpr int kWeaponReticle = 0x4E4;                       // in a weapon: the 
 // Depth of field. What the world looks like is mixed from layers, each with a pointer to its CEnvironmentDepthOfField.
 // Behind the layers is the one of scripts, and the effects that the mix is written to, one pointer for each kind.
 constexpr Function kMixBlur = {0x10bee90, {0x48, 0x89, 0x5c, 0x24, 0x08, 0x48, 0x89, 0x74}};
+// The time of day, in the object at kWorldLook: seconds since midnight, how fast it goes, and whether the time beside it is the one that runs.
+constexpr int kTime = 0xf28, kTimeSpeed = 0xf24, kOtherTime = 0x6d2;
+constexpr Function kSetTime = {0x10e6f90, {0xe9, 0xbb, 0x35, 0x97, 0x08, 0xcc, 0xcc, 0xcc}};
 constexpr uint32_t kWorldLook = 0x4ccbff8, kBlurTable = 0x4162390, kBlurPlace = 0x4ebadc4;  // the place among the effects
 constexpr int kLookLayers = 0xB60, kLayerSize = 0x110, kLayerBlur = 0x40, kLookScriptBlur = 0xD78, kLookEffects = 0x1110;
 constexpr int kBlurOn = 8;       // after it: focus distance, end of the near blur, start of the far one, circle of confusion
 constexpr int kMixOn = 0x10 - 8;  // the pointer goes to its second table
+
+// What the renderer needs to know about the world. The function returns the copy that may be written in this frame. In it are
+// the color and the brightness (in steps of twice as bright) of burning things, from CRenderWorldSettings.
+constexpr Function kWorldForDrawing = {0x3e7370, {0xe9, 0x4b, 0x6a, 0x18, 0x06, 0xcc, 0xcc, 0xcc}};
+constexpr int kBurnColor = 0x118, kBurnGlow = 0x138;
+constexpr int kBurnMiddle = 0x15C, kBurnEdge = 0x160;  // how wide the glowing line and its soft edge are
 
 // The game's HUD. CFCXHudService holds a list of players, each with two movies and 18 parts with their reasons to be hidden.
 // CUILayoutFire draws one layout of the newer UI.

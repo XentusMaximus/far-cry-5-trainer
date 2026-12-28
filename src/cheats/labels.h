@@ -30,7 +30,7 @@ bool MakeFont(int size, int edge, Font& font);
 // The room of one element.
 struct Room { int element; float points[4], pixels[4]; };
 
-// Adds the pieces for a person. unit is the thickness of a thin line. rooms may be null.
+// Adds the pieces for a person. unit is how large a pixel of a height of 1080 is. rooms may be null.
 void Add(const visuals::Style& style, const entities::Person& p, int person, const Font& font, float unit, std::vector<Quad>& quads, std::vector<Room>* rooms);
 
 }  // namespace labels

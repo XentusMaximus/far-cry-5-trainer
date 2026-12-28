@@ -23,6 +23,16 @@ Clouds, leaves and grass are found on their own. **Leaves** covers trees and bus
 
 Shaders under "Whole screen" recolor everything, so they are rarely the right ones. One thing can use several shaders. Choices are saved in `FarCry5Trainer.ini`.
 
+**Burning things** on the Things page changes the glow on trees, grass and houses that are on fire. Each step of **Glow** makes it twice as bright, or half as bright. **Width of the glow** makes the glowing line wider. With a high value, what has burned keeps glowing for longer. **Recolor** gives it another color. The flames themselves are the group Fire.
+
+## Set the time of day
+
+The **Time** page has three ways to change the clock in the game:
+
+- **Stopped** keeps the time that you set with hour, minute and second.
+- **Other speed** lets the day pass slower or up to 200 times as fast. You can also set a time, and the clock runs on from there.
+- **Real time** gives the game the same time as your PC.
+
 ## Label what you find
 
 Type a name under any shader in the list, and what you clicked next to the pick's number. Shader names go to `labels.txt` and the pick's name goes to `note.txt` in its folder. The grey text shows what the game's developers called the shader, if they left a name in it.
@@ -63,8 +73,9 @@ The **Tracers** page draws a line along the way of each bullet, from the muzzle 
 - **Stay for** is how long a line stays after the hit, and **Fade out over** is how long it then takes to disappear.
 - **Show through walls** draws the parts behind something faintly. Without it they are left out.
 - **Hitmarker** puts a cross where a tracer hits a person, an animal or anything else with health. It fades with its line. The mark over the crosshair is on a page of its own, see below.
-- **Throw prediction** draws the way of dynamite, a grenade, a knife or a melee weapon such as a bat or a shovel while you aim to throw it, up to the first solid thing it hits, with a ring where it lands. Leaves do not stop it. The line changes its color when somebody is in the way. What happens after the first hit, such as bouncing or rolling, is not predicted.
-- **Throw tracers** draw the way that a thrown thing really took, with all its bounces, until it is gone or lies still. Yours and everybody else's have their own switch and color. The times, the thickness and showing through walls are the same as for bullets.
+- **Throw prediction** draws the way of dynamite, a grenade, a knife or a melee weapon such as a bat or a shovel while you aim to throw it, up to the first solid thing it hits, with a ring where it lands. Leaves do not stop it. The line changes its color when somebody is in the way. What happens after the first hit, such as bouncing or rolling, is not predicted. The line takes into account that the air slows things down.
+- **Throw tracers** draw the way that a thrown thing really took, with all its bounces, until it is gone or lies still. Yours and everybody else's have their own switch and color. The times and showing through walls are the same as for bullets.
+- **Thickness**: tracers, the hitmarker, throw tracers, the throw prediction, the circle for aiming and the range of the kill-aura each have their own slider. The box, the skeleton and the health bar have theirs on the ESP page, for each group.
 - Arrows, rockets and other projectiles use the colors and switches of the bullets. They have no hitmarker. Flames have no tracers. The settings are saved in `visuals.ini`.
 
 ## Aim assistance
@@ -75,6 +86,9 @@ The **Aim** page, for the solo campaign only:
 - **Silent** leaves your view alone and turns only the bullets, arrows and rockets you fire and what you throw.
 - **Autoshoot** fires by itself as soon as a target can be hit. With snap it waits until your view is on the target. It works with guns, not with bows, launchers, flamethrowers or melee weapons, and not while the menu is open.
 - **Magic bullet** starts your bullets right in front of the target, so cover does not stop them. It works with every mode, also with the mode off.
+- **Autowall** also picks targets behind things your bullets go through, such as wood, thin metal and plants. **Damage left** is how much of the damage has to arrive. It uses the game's own numbers for each material and your weapon. For guns, with a mode of the aimbot.
+- **Test dummy** puts a copy of an enemy straight ahead of you, at the distance you set, so also behind a wall. They stand still, take damage and heal, but don't die, and can't hurt you. The card shows the last hit. The first time an enemy has to be nearby to copy, and after that IceWare remembers whom.
+- **Kill-aura** kills everyone in its range who is switched on under **Targets**, also behind walls, and works without the aimbot. **Show range** draws a circle around you. Story characters that the game does not let die are left alone.
 - **Targets**: enemies, friendlies and animals each have a switch. Neutral people are never targets. Animals are all of them, also tame ones.
 - A target has to be inside the circle around the crosshair. The one nearest to its middle is picked, and kept while it stays inside.
 - Snap and silent aim ahead of moving targets and a little higher when the bullet falls.
@@ -127,6 +141,8 @@ The **Crosshair** page puts your own crosshair where the game's is, and hides th
 - **Color** can fade through the rainbow like every other color.
 - **Rotation** turns the cross, the T or the drawing. Numbers below 0 turn it the other way.
 - **Position** moves it away from the place of the game's crosshair, which is not the middle of the screen.
+
+**Penetration** shows whether a bullet of your weapon gets through what you look at. The crosshair turns green when it does and red when it doesn't, and the number below is the damage that is left for somebody behind it, or behind the last wall it gets through if nobody is there, with the number of walls. A headshot or armor changes what really arrives. Without your own crosshair it is a small dot. It is only for guns, works without the aimbot, and uses the same sum as autowall.
 
 It does not follow the spread of the weapon. **Hide while aiming** takes it away while you look down the sights. In third person it stays, as no sights are on the screen there. **Game's own** decides about the game's crosshair: **Automatic** hides it while yours is on, **Show** always leaves it there, and **Hide** always takes it away, also without one of your own. The settings are saved in `crosshair.ini`.
 
@@ -235,6 +251,7 @@ The **Player** page has the cheats for your body, your weapons and your enemies,
 - **No ragdoll**: explosions, heavy hits and crashes no longer knock you to the ground, and landing after a big fall no longer makes you stagger, so you can go on shooting. In a long fall the weapon stays in your hands. Hits and falls still hurt, a deadly fall is still deadly without god mode, and running out of health still brings you down.
 - **Jump height**: you jump 1.1 to 20 times as high. Falls still hurt, so switch on god mode for the high ones.
 - **One hit kill**: people, animals and vehicles that you hurt die at once, whatever the weapon. Friendlies, companions and the vehicle you sit in take normal damage. Story characters that the game does not let die stay alive.
+- **Indestructible vehicle**: the vehicle you sit in takes no damage. Once you get out, it can be damaged again.
 - **Stealth mode**: the senses of people and animals pass over you. Who already fights you can need a moment to forget you.
 - **Jam enemies' weapons**: hostile people aim at you, but no shot comes out. They can still throw things and hit you.
 - **Infinite money**: your purse is filled to 999,999 dollars, and again after you spend some. Silver bars are not touched.

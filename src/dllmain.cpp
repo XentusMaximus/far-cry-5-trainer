@@ -18,6 +18,7 @@
 #include "imgui.h"
 #include "imgui_internal.h"
 #include "menu/configs.h"
+#include "cheats/penetration.h"
 #include "menu/crosshair.h"
 #include "menu/hitmarker.h"
 #include "menu/input.h"
@@ -212,7 +213,8 @@ void PollInput() {
     int aimKey = int(cheats::settings.aimKey);
     entities::AllowJumps(!g_open, down(VK_SPACE));
     entities::WatchSights(crosshair::Shown());
-    entities::SetReticle(crosshair::Shown() || hitmarker::Wanted(), crosshair::HidesGamesOwn());
+    entities::WatchWalls(crosshair::ShowsWalls());
+    entities::SetReticle(crosshair::Shown() || crosshair::ShowsWalls() || hitmarker::Wanted(), crosshair::HidesGamesOwn());
     entities::WatchHits(hitmarker::Wanted() || hitsound::Wanted());
     hitsound::Poll();
     entities::AllowShooting(focused && !g_open);
@@ -336,7 +338,7 @@ void Render(IDXGISwapChain* chain) {
     avatar::Frame(g_device, g_context);
     visuals::Frame(chain, g_device, g_context);
     bool watermark = cheats::ShowsWatermark();
-    if (!g_open && !watermark && !crosshair::Shown() && !hitmarker::Wanted()) return;
+    if (!g_open && !watermark && !crosshair::Shown() && !crosshair::ShowsWalls() && !hitmarker::Wanted()) return;
 
     // Made per frame, so we never hold the back buffer when the game resizes it.
     ID3D11Texture2D* buffer = nullptr;

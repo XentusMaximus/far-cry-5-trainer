@@ -3,6 +3,8 @@
 
 #include <string>
 
+#include "burning.h"
+
 // Chams, boxes, skeletons, health bars and texts, drawn over the finished picture.
 namespace visuals {
 
@@ -32,6 +34,7 @@ struct Style {
     bool outline = false;
     float thickness = 8, strength = 1;      // of the outline: pixels at a height of 1080, and how bright it is
     float text[3] = {1, 1, 1};
+    float boxWidth = 1.2f, boneWidth = 1.5f, barWidth = 3;  // of the lines and the health bar, in pixels at a height of 1080
     Spot spots[kElements] = {{false, kLeft, 0}, {false, kLeft, 1}, {false, kBottom, 0}, {false, kBottom, 1}};
     bool Around() const { for (const Spot& s : spots) if (s.on) return true; return false; }
     bool Any() const { return Model() || skeleton || boxStyle || Around(); }
@@ -48,14 +51,16 @@ struct Tracers {
     bool throughWalls = true;
     bool marks = true;               // a cross where a bullet has hit somebody
     float markColor[3] = {1, 1, 1}, markSize = 10;  // pixels from its middle to an end, at a height of 1080
+    float markWidth = 2;
     bool Any() const { return mine || others; }
 };
 
-// The same for dynamite, grenades and knives, with the times and the width of the tracers. And the way that one will take.
+// The same for dynamite, grenades and knives, with the times of the tracers. And the way that one will take.
 struct Throws {
     bool predict = false, mine = false, others = false;
     float pathColor[3] = {1, 1, 1}, hitColor[3] = {1.0f, 0.3f, 0.3f};  // hit: when it ends at somebody
     float mineColor[3] = {0.45f, 1.0f, 0.45f}, othersColor[3] = {1.0f, 0.75f, 0.1f};
+    float width = 2, pathWidth = 2;  // at a height of 1080 pixels
     bool Any() const { return predict || mine || others; }
 };
 
@@ -63,12 +68,22 @@ struct Throws {
 struct Circle {
     bool on = true;
     float color[3] = {1, 1, 1}, found[3] = {1.0f, 0.3f, 0.3f};  // found: while there is a target
+    float width = 2;
+};
+
+// On the ground around the player, how far the kill-aura reaches.
+struct Ring {
+    bool on = true;
+    float color[3] = {1.0f, 0.3f, 0.3f};
+    float width = 2;
 };
 
 struct Settings {
     Tracers tracers;
     Throws throws;
     Circle circle;
+    Ring ring;
+    entities::Burning burning;
     float distance = 200;    // meters
     float strength = 0.7f;   // of the chams, 0 to 1
     float wireWidth = 1.5f;  // lines of the wireframe, at a height of 1080 pixels
@@ -114,6 +129,7 @@ private:
     bool m_active = false;
     ID3D11RenderTargetView* m_targets[8];
     ID3D11DepthStencilView* m_depth;
+    ID3D11DepthStencilView* m_layer;  // what it is drawn into the second time
     ID3D11DepthStencilState* m_state;
     ID3D11Predicate* m_predicate = nullptr;
     BOOL m_predicateValue = FALSE;

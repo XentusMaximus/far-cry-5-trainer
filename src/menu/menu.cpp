@@ -7,9 +7,14 @@
 #include "game/avatar.h"
 #include "game/capture.h"
 #include "cheats/aim.h"
+#include "cheats/aura.h"
+#include "cheats/dummy.h"
 #include "cheats/blur.h"
 #include "cheats/body.h"
 #include "cheats/camo.h"
+#include "cheats/burning.h"
+#include "cheats/clock.h"
+#include "cheats/vehicle.h"
 #include "cheats/cheats.h"
 #include "cheats/classics.h"
 #include "cheats/damage.h"
@@ -203,6 +208,67 @@ static void LightPage() {
     ui::EndCards();
 }
 
+static void TimePage() {
+    cheats::Settings& s = cheats::settings;
+    static const char* const kModes[] = {"The game's", "Stopped", "Other speed", "Real time"};
+    bool changed = false;
+    int mode = std::min(std::max(int(s.clock), 0), 3);
+    const float hour = entities::GameHour();
+    ui::BeginCards();
+    ui::BeginCard("CLOCK");
+    if (ui::Choice("Time", &mode, kModes, IM_ARRAYSIZE(kModes))) {
+        if (mode == entities::kClockHold && hour >= 0) s.clockHour = hour;  // stops where it is
+        s.clock = float(mode);
+        changed = true;
+    }
+    if (mode != entities::kClockReal && (mode == entities::kClockHold || hour >= 0)) {
+        // While the clock runs, the sliders run along.
+        const bool stopped = mode == entities::kClockHold;
+        const int now = std::min(std::max(int((stopped ? s.clockHour : hour) * 3600 + (stopped ? 0.5f : 0)), 0), 24 * 3600 - 1);
+        float parts[3] = {float(now / 3600), float(now / 60 % 60), float(now % 60)};
+        bool set = ui::Slider("Hour", &parts[0], 0, 23, "%02.0f");
+        set |= ui::Slider("Minute", &parts[1], 0, 59, "%02.0f");
+        set |= ui::Slider("Second", &parts[2], 0, 59, "%02.0f");
+        if (set) {
+            const float wanted = std::round(parts[0]) + std::round(parts[1]) / 60 + std::round(parts[2]) / 3600;
+            if (stopped) s.clockHour = wanted, changed = true;
+            else entities::JumpClock(wanted + 0.1f / 3600);  // a bit into the second, so that it does not show the one before
+        }
+        ui::Hint(stopped ? "The clock stays at this time." : "Set any time, and the clock runs on from there.");
+    }
+    if (mode == entities::kClockFast) changed |= ui::Slider("Speed##clock", &s.clockSpeed, 0.1f, 200, "%.1fx", true);
+    if (mode == entities::kClockReal) ui::Hint("The game has the same time as this PC.");
+    ui::EndCard();
+    ui::NextColumn();
+    ui::BeginCard("NOW");
+    const entities::State state = entities::Status();
+    if (state == entities::State::kWrongVersion) ImGui::TextWrapped("This version of the game is different from the one IceWare knows, so this does nothing.");
+    else if (state == entities::State::kStopped || !entities::ClockWorks()) ImGui::TextWrapped("The game's clock is not as expected, so this is off until the next start. Details are in FarCry5Trainer.log.");
+    else if (hour < 0) ui::Hint("%s", mode ? "Waiting for the game." : "Not known yet.");
+    else ui::Hint("It is %02d:%02d:%02d in the game.", int(hour) % 24, int(hour * 60) % 60, int(hour * 3600) % 60);
+    ui::EndCard();
+    ui::EndCards();
+    if (changed) {
+        cheats::Apply();
+        g_cheatsDirty = true;
+    }
+}
+
+static void BurningCard() {
+    entities::Burning& b = visuals::settings.burning;
+    ui::BeginCard("BURNING THINGS");
+    g_visualsDirty |= ui::Switch("Change the glow", &b.on);
+    if (b.on) {
+        g_visualsDirty |= ui::Slider("Glow", &b.steps, -10, 10, "%+.1f");
+        g_visualsDirty |= ui::Slider("Width of the glow", &b.width, 1, 10, "%.1fx");
+        g_visualsDirty |= ui::Switch("Recolor##burning", &b.recolor);
+        if (b.recolor) g_visualsDirty |= ui::Color("Color##burning", b.color);
+    }
+    if (!entities::BurningWorks()) ui::Hint("The game's settings for fire were not found, so this is off until the next start.");
+    else ui::Hint(b.on ? "This is the line where trees, grass and houses burn away. The flames have their own card." : "Trees, grass and houses that are on fire. The flames have their own card.");
+    ui::EndCard();
+}
+
 static void ThingsPage() {
     if (ShadersMissing()) return;
     ui::BeginCards();
@@ -212,6 +278,7 @@ static void ThingsPage() {
     ui::NextColumn();
     GroupCard(shaders::kGrass, "GRASS");
     GroupCard(shaders::kFire, "FIRE");
+    BurningCard();
     GroupCard(shaders::kOther, "OTHER");
     ui::EndCards();
 }
@@ -504,6 +571,15 @@ static void CrosshairPage() {
         ui::EndCard();
     }
     ui::NextColumn();
+    ui::BeginCard("PENETRATION");
+    changed |= ui::Switch("Enabled##walls", &s.walls);
+    if (s.walls) {
+        changed |= ui::Color("Goes through", s.through);
+        changed |= ui::Color("Stopped", s.stopped);
+        changed |= ui::Switch("Show the damage", &s.damage);
+    }
+    ui::Hint(entities::WallsWork() ? "Counts every wall up to somebody behind them, or up to where the bullet is stopped, and shows the damage that is left." : "Not possible with this version of the game.");
+    ui::EndCard();
     ui::BeginCard("PREVIEW");
     ImGui::Dummy(ImVec2(0, ui::Px(4)));
     crosshair::Preview();
@@ -698,6 +774,35 @@ static void ViewPage() {
     }
 }
 
+bool DummyCard() {
+    cheats::Settings& s = cheats::settings;
+    const entities::Dummy dummy = entities::CurrentDummy();
+    const bool there = dummy.state == entities::kDummyStands || dummy.state == entities::kDummyAway;
+    static uint64_t kind = entities::DummyKind();
+    bool changed = kind != entities::DummyKind();
+    kind = entities::DummyKind();
+    ui::BeginCard("TEST DUMMY");
+    changed |= ui::Slider("Distance##dummy", &s.dummyAway, 2, 100, "%.0f m");
+    if (ui::Button(there ? "Spawn again" : "Spawn")) entities::SpawnDummy(s.dummyAway);
+    if (there) {
+        ImGui::SameLine();
+        if (ui::Button("Despawn")) entities::RemoveDummy();
+    }
+    switch (dummy.state) {
+    case entities::kDummyComes: ui::Hint("Coming..."); break;
+    case entities::kDummyAway: ui::Hint("Too far away, or gone since the game loaded another place."); break;
+    case entities::kNobodyToCopy: ui::Hint("Go near an enemy once and try again. The dummy is a copy of them, and IceWare remembers whom."); break;
+    case entities::kDummyFailed: ui::Hint("The game did not make one. Details are in FarCry5Trainer.log."); break;
+    case entities::kDummyStands:
+        if (dummy.hits) ui::Hint("Last hit: %.0f damage. %d hits, %.0f in all, before armor.", dummy.last, dummy.hits, dummy.sum);
+        else ui::Hint("Stands there. Shoot at them.");
+        break;
+    default: ui::Hint("An enemy that takes damage but does not die, straight ahead of you. With a larger distance they stand behind the wall.");
+    }
+    ui::EndCard();
+    return changed;
+}
+
 static void AimPage() {
     cheats::Settings& s = cheats::settings;
     visuals::Circle& circle = visuals::settings.circle;
@@ -746,6 +851,16 @@ static void AimPage() {
         else ui::Hint(entities::HasTarget() ? "Ready. There is a target." : "Ready. No target now.");
         ui::EndCard();
     }
+    ui::BeginCard("KILL-AURA");
+    changed |= ui::Switch("Enabled##aura", &s.aura);
+    changed |= ui::Slider("Range", &s.auraRange, 1, 200, "%.0f m");
+    g_visualsDirty |= ui::Switch("Show range", &visuals::settings.ring.on);
+    g_visualsDirty |= ui::Color("Color##aura", visuals::settings.ring.color);
+    g_visualsDirty |= ui::Slider("Thickness##aura", &visuals::settings.ring.width, 0.5f, 10, "%.1f");
+    if (!entities::AuraWorks()) ui::Hint("The game's function for this did not work, so it is off until the next start.");
+    else if (s.aura) ui::Hint("Kills all targets in range, also behind walls. So far: %d", entities::AuraKills());
+    else ui::Hint("Kills everyone in range who is switched on under Targets, also behind walls. It works without the aimbot.");
+    ui::EndCard();
     ui::NextColumn();
     ui::BeginCard("TARGETS");
     changed |= ui::Switch("Enemies", &s.aimEnemies);
@@ -759,10 +874,21 @@ static void AimPage() {
     changed |= ui::Switch("Only visible", &s.aimVisible);
     if (s.aimMagic) ui::Hint("Magic bullet also picks targets behind cover.");
     ui::EndCard();
+    ui::BeginCard("AUTOWALL");
+    changed |= ui::Switch("Enabled##wall", &s.aimWall);
+    changed |= ui::Slider("Damage left", &s.aimLeft, 1, 100, "%.0f%%");
+    if (s.aimMagic) ui::Hint("Not needed with magic bullet.");
+    else if (!s.Aims()) ui::Hint("Needs a mode of the aimbot.");
+    else if (!s.aimVisible && !s.aimShoot) ui::Hint("Changes nothing now, as Only visible and autoshoot are off.");
+    else if (!entities::WallsWork()) ui::Hint("Something in the game was not as expected, so this is off until the next start.");
+    else ui::Hint("Targets behind cover count when your bullet gets through and keeps at least this much damage. For guns only.");
+    ui::EndCard();
+    changed |= DummyCard();
     ui::BeginCard("CIRCLE");
     g_visualsDirty |= ui::Switch("Show field of view", &circle.on);
     g_visualsDirty |= ui::Color("Color", circle.color);
     g_visualsDirty |= ui::Color("With a target", circle.found);
+    g_visualsDirty |= ui::Slider("Thickness##circle", &circle.width, 0.5f, 10, "%.1f");
     ui::EndCard();
     ui::EndCards();
     if (changed) {
@@ -964,6 +1090,10 @@ static void PlayerPage() {
     ui::BeginCard("CAMERA");
     changed |= ui::Switch("No camera bob", &s.noBob);
     ui::EndCard();
+    ui::BeginCard("VEHICLE");
+    changed |= ui::Switch("Indestructible", &s.toughVehicle);
+    ui::Hint(entities::ToughVehicleWorks() ? "The one you sit in takes no damage. What is already broken stays broken." : "The game's vehicles are not built as expected, so this does nothing.");
+    ui::EndCard();
     ui::EndCards();
     if (changed) {
         cheats::Apply();
@@ -1010,6 +1140,9 @@ static void EspPage() {
     GroupTabs([](const visuals::Style& g) { return g.boxStyle || g.skeleton || g.Around(); }, [](visuals::Style& to, const visuals::Style& from) {
         to.boxStyle = from.boxStyle;
         to.skeleton = from.skeleton;
+        to.boxWidth = from.boxWidth;
+        to.boneWidth = from.boneWidth;
+        to.barWidth = from.barWidth;
         std::copy(std::begin(from.spots), std::end(from.spots), std::begin(to.spots));
     });
     visuals::Style& g = visuals::settings.groups[g_group];
@@ -1020,6 +1153,8 @@ static void EspPage() {
     if (people) g_visualsDirty |= ui::Switch("Skeleton", &g.skeleton);
     g_visualsDirty |= ui::Color("Box color", g.box);
     if (people) g_visualsDirty |= ui::Color("Skeleton color", g.bones);
+    g_visualsDirty |= ui::Slider("Box thickness", &g.boxWidth, 1, 10, "%.1f");
+    if (people) g_visualsDirty |= ui::Slider("Skeleton thickness", &g.boneWidth, 1, 10, "%.1f");
     ui::EndCard();
     ui::BeginCard("AROUND THE BOX");
     g_visualsDirty |= ui::Switch("Health bar", &g.spots[visuals::kHealthBar].on);
@@ -1027,6 +1162,7 @@ static void EspPage() {
     if (people) g_visualsDirty |= ui::Switch("Weapon name", &g.spots[visuals::kWeaponName].on);
     g_visualsDirty |= ui::Switch("Distance", &g.spots[visuals::kDistance].on);
     g_visualsDirty |= ui::Color("Text color", g.text);
+    g_visualsDirty |= ui::Slider("Bar thickness", &g.barWidth, 1, 12, "%.0f");
     ui::Hint("Drag them to their places in the preview.");
     ui::EndCard();
     ui::NextColumn();
@@ -1051,6 +1187,7 @@ static void TracersPage() {
     g_visualsDirty |= ui::Switch("Enabled##marks", &t.marks);
     g_visualsDirty |= ui::Color("Color##marks", t.markColor);
     g_visualsDirty |= ui::Slider("Size", &t.markSize, 4, 30, "%.0f");
+    g_visualsDirty |= ui::Slider("Thickness##marks", &t.markWidth, 0.5f, 10, "%.1f");
     ui::Hint("A cross where a tracer hits a person, an animal or anything else with health.");
     ui::EndCard();
     ui::NextColumn();
@@ -1059,6 +1196,7 @@ static void TracersPage() {
     g_visualsDirty |= ui::Switch("Enabled##predict", &w.predict);
     g_visualsDirty |= ui::Color("Path", w.pathColor);
     g_visualsDirty |= ui::Color("When it hits somebody", w.hitColor);
+    g_visualsDirty |= ui::Slider("Thickness##predict", &w.pathWidth, 0.5f, 10, "%.1f");
     ui::Hint("While you aim dynamite, a grenade or a knife: its way to the first thing it hits.");
     ui::EndCard();
     ui::BeginCard("THROW TRACERS");
@@ -1066,13 +1204,14 @@ static void TracersPage() {
     g_visualsDirty |= ui::Color("Color##yourthrows", w.mineColor);
     g_visualsDirty |= ui::Switch("Everybody else's", &w.others);
     g_visualsDirty |= ui::Color("Color##otherthrows", w.othersColor);
+    g_visualsDirty |= ui::Slider("Thickness##throws", &w.width, 0.5f, 10, "%.1f");
     ui::EndCard();
     ui::BeginCard("LOOK");
     g_visualsDirty |= ui::Slider("Stay for", &t.show, 0, 10, "%.1f s");
     g_visualsDirty |= ui::Slider("Fade out over", &t.fade, 0, 5, "%.1f s");
-    g_visualsDirty |= ui::Slider("Thickness", &t.width, 1, 8, "%.1f");
+    g_visualsDirty |= ui::Slider("Tracer thickness", &t.width, 0.5f, 10, "%.1f");
     g_visualsDirty |= ui::Switch("Show through walls", &t.throughWalls);
-    ui::Hint("For shots and throws. The time starts when a shot hits something, or a thrown thing is gone or lies still.");
+    ui::Hint("The times are for shots and throws. The time starts when a shot hits something, or a thrown thing is gone or lies still.");
     ui::EndCard();
     if (t.Any() || w.Any()) {
         ui::BeginCard("STATUS");
@@ -1497,6 +1636,7 @@ static void ConfigsPage() {
 void DrawMenu() {
     static const struct Page { const char *section, *name; ui::Icon icon; void (*draw)(); ui::Group group; } kPages[] = {
         {"World", "Lighting", ui::kSun, LightPage, ui::kWorldGroup},
+        {nullptr, "Time", ui::kClock, TimePage, ui::kWorldGroup},
         {nullptr, "Things", ui::kDrop, ThingsPage, ui::kWorldGroup},
         {nullptr, "Picker", ui::kTarget, PickerPage, ui::kWorldGroup},
         {nullptr, "Textures", ui::kPicture, TexturesPage, ui::kWorldGroup},
@@ -1523,7 +1663,7 @@ void DrawMenu() {
     g_previewModel = false;
 
     ImVec2 screen = ImGui::GetIO().DisplaySize;
-    ImVec2 window(std::min(Px(780), screen.x), std::min(Px(ui::CurrentTheme() != ui::kOriginal ? 780 : 872), screen.y));
+    ImVec2 window(std::min(Px(780), screen.x), std::min(Px(ui::CurrentTheme() != ui::kOriginal ? 780 : 904), screen.y));
     ImGui::SetNextWindowPos(ImVec2(std::min(Px(60), (screen.x - window.x) / 2), std::min(Px(60), (screen.y - window.y) / 2)), ImGuiCond_FirstUseEver);
     ImGui::SetNextWindowSize(window);
     if (ImGui::Begin("IceWare", nullptr, ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse)) {

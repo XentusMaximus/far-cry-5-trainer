@@ -107,6 +107,13 @@ void DrawIcon(ImDrawList* d, Icon icon, ImVec2 c, ImU32 color) {
             d->AddLine(c + way * (5.5f * u), c + way * (7.5f * u), color, line);
         }
         break;
+    case kClock:
+        d->AddCircle(c, 6.5f * u, color, 0, line);
+        d->PathLineTo(c + ImVec2(0, -4 * u));
+        d->PathLineTo(c);
+        d->PathLineTo(c + ImVec2(3 * u, 1.5f * u));
+        d->PathStroke(color, 0, line);
+        break;
     case kDrop:
         d->PathArcTo(c + ImVec2(0, 2 * u), 4.5f * u, -0.45f, IM_PI + 0.45f);
         d->PathLineTo(c + ImVec2(0, -7 * u));

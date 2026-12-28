@@ -53,6 +53,11 @@ Flying Changed(Flying f, const Ballistics& b, bool engine) {
 // The switch for that wins over everything here.
 bool AllAtOnce() { return g_hitscan && g_hitscanWorks; }
 
+bool GoesThroughAll() {
+    Ballistics b = CurrentBallistics();
+    return g_bendWorks && b.bullets && b.through && !AllAtOnce();
+}
+
 Flying OfBullet(Object* strategy, const Flying& usual) {
     Ballistics b = CurrentBallistics();
     if (!g_bendWorks || !b.bullets || !b.Bends() || AllAtOnce()) return usual;

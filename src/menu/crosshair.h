@@ -26,6 +26,8 @@ struct Settings {
     float speed = 90;           // degrees per second, clockwise
     float square = 2;           // of the drawing
     Drawing drawing;
+    bool walls = false, damage = true;  // shows whether a bullet gets through what is under it, also without a crosshair
+    float through[3] = {0.30f, 1.0f, 0.35f}, stopped[3] = {1.0f, 0.27f, 0.27f};
 };
 extern Settings settings;
 
@@ -34,6 +36,7 @@ void Save();
 void SetSuspended(bool suspended);
 bool Shown();
 bool HidesGamesOwn();
+bool ShowsWalls();
 void Toggle();  // for the key
 
 void Draw();     // in the picture of the game, behind the menu. Once per frame, also when it only shows in the menu

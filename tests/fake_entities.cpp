@@ -1,6 +1,12 @@
 // Stands in for the files that read and change the game (INGAME in CMakeLists.txt): three people, an animal and a vehicle that stand still in front of the
 // test camera. The stand-in for the game (dx11_app) puts a wall in front of the second one.
 #include "cheats/aim.h"
+#include "cheats/aura.h"
+#include "cheats/dummy.h"
+#include "cheats/burning.h"
+#include "cheats/penetration.h"
+#include "cheats/clock.h"
+#include "cheats/vehicle.h"
 #include "cheats/body.h"
 #include "fake_body.h"
 #include "cheats/classics.h"
@@ -52,6 +58,32 @@ GameView GamesView() { return {75, 55}; }
 void SetReticle(bool, bool) {}
 void SetHudHidden(bool) {}
 bool HudWorks() { return true; }
+static float g_fakeHour = 14.25f;
+void SetClock(int mode, float hour, float) { if (mode == kClockHold) g_fakeHour = hour; }
+void JumpClock(float hour) { g_fakeHour = hour; }
+bool ClockWorks() { return true; }
+void SetBurning(const Burning&) {}
+bool BurningWorks() { return true; }
+float GameHour() { return g_fakeHour; }
+static bool g_ringOn; static float g_ringRange;
+void SetAura(bool on, float range) { g_ringOn = on; g_ringRange = range; }
+bool AuraRing(std::vector<float>& points) {  // around the camera, 1.5 m below it
+    points.clear();
+    for (int i = 0; i <= 96; i++) { float a = 6.2831853f * i / 96; points.insert(points.end(), {1000 + std::cos(a) * g_ringRange, 2000 + std::sin(a) * g_ringRange, 50.0f}); }
+    return g_ringOn;
+}
+bool AuraWorks() { return true; }
+int AuraKills() { return 7; }
+static Dummy g_fakeDummy;
+void SpawnDummy(float) { g_fakeDummy.state = kDummyStands; g_fakeDummy.hits = 3; g_fakeDummy.last = 42; g_fakeDummy.sum = 131; }
+void RemoveDummy() { g_fakeDummy = {}; }
+Dummy CurrentDummy() { return g_fakeDummy; }
+void SetDummyKind(uint64_t) {}
+uint64_t DummyKind() { return 0; }
+void SetToughVehicle(bool) {}
+bool ToughVehicleWorks() { return true; }
+bool InVehicle() { return false; }
+bool SitsIn(const Person&) { return false; }
 bool BlurWorks() { return true; }
 void SetBlurOff(bool) {}
 bool ReticleWorks() { return true; }
@@ -91,6 +123,13 @@ int CurrentBodies(Body (&out)[kKeptBodies]) {
 void HoldAim(bool) {}
 void AllowShooting(bool) {}
 bool AimWorks() { return true; }
+bool WallsWork() { return true; }
+void WatchWalls(bool) {}
+WallAhead CurrentWall() {  // for a second each: nothing, through, stopped
+    const int now = int(GetTickCount64() / 1000 % 3);
+    WallAhead w; w.state = now; w.damage = now == kGoesThrough ? 34.0f : 0; w.part = w.damage / 60;
+    return w;
+}
 bool HasTarget() { return GetTickCount64() % 2000 < 1000; }
 static bool g_mine, g_others;
 static float g_keep;

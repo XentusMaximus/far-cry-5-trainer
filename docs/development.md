@@ -47,6 +47,9 @@ Without the script: `cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release`, t
 `src/cheats`: one file for each feature
 
 - `aim`: aim assistance and magic bullets
+- `penetration`: whether a bullet gets through what is ahead, for the crosshair. The sum itself is in `aim`
+- `aura`: the kill-aura and its circle
+- `dummy`: the test dummy, spawned with what the game's scripts use
 - `weapons`: god mode, ammo, spread, recoil, heat, throwables and rapid fire
 - `damage`: one hit kill, and when the player has hurt somebody
 - `reticle`: where the game's own crosshair is, and hiding it
@@ -59,6 +62,9 @@ Without the script: `cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release`, t
 - `projectiles`: hitscan bullets, and arrows and rockets that go to the target
 - `flight`: how projectiles fly (speed, drop, paths, bounces), and throws that go to the target
 - `classics`: stamina, oxygen, speed, stealth, slow motion, jammed weapons, countdowns, money, perks, crafting, the shop and fishing. Each part ends by itself when something is not as expected
+- `vehicle`: the indestructible vehicle, and whether the player sits in one
+- `clock`: the time of day
+- `burning`: the glow of burning things
 - `spin`: the spinbot
 - `body`: reads the bones of the player's own body for the model, and hides what the game draws
 - `tracers`: follows bullets for tracers and hitmarkers

@@ -257,7 +257,8 @@ void CameraUpdate(Object* camera, float seconds, uint64_t phase, uint64_t unused
     }
     FollowBlur();
     auto aim = [&] { AimView(camera); };
-    if (AimRuns() && g_aimReady && g_aimWorks && !Guarded(aim)) AimFailed("the way the player looks");
+    if ((AimRuns() || g_wallsWatched || DummyComes()) && g_aimReady && g_aimWorks && !Guarded(aim)) AimFailed("the way the player looks");
+    LookAtWall();
     auto third = [&] { ThirdPerson(camera, view); };
     if (g_thirdWorks && !Guarded(third)) {
         InterlockedExchange(&g_thirdWorks, 0);

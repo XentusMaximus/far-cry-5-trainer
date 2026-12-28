@@ -1,4 +1,6 @@
 #pragma once
+#include <functional>
+
 #include "game/internal.h"
 #include "aim.h"
 #include "body.h"
@@ -60,6 +62,29 @@ uint32_t CountOf(Object* list);
 Object* HeldWeapon(Object* pawn);
 void InstallView();
 
+// ---------------------------------------------------------------- clock.cpp, aura.cpp, vehicle.cpp, burning.cpp
+
+extern volatile LONG g_clockMode, g_auraOn, g_tough, g_burnOn;
+
+void FollowClock();                      // these four in the update of the player
+void FollowAura();
+void FollowBurning();
+void FollowOwnVehicle(Object* pawn);
+bool VehiclePosition(float (&at)[3]);    // of the one the player sits in
+bool WatchesVehicles();                  // whether ToughenVehicle has something to do, which also notes the place
+void ToughenVehicle(Object* self);
+
+// ---------------------------------------------------------------- dummy.cpp
+
+extern volatile LONG g_dummyOn;          // there is one, or one is asked for
+void FollowDummy(Object* pawn);          // in the update of the player
+bool DummyComes();
+bool HoldsDummy(Object* self);
+bool IsDummy(uint64_t id);
+bool IsDummysHandle(Object* handle);
+float HurtDummy(float change, bool byPlayer);
+void ShowDummyHealth(Person& p);
+
 // ---------------------------------------------------------------- throws.cpp
 
 extern volatile LONG g_predictThrows, g_traceThrows, g_traceOthersThrows;
@@ -73,10 +98,13 @@ Object* EntityOf(Object* handle, uint64_t id);
 Object* ParentOf(Object* entity);
 
 // Where a throw starts, how fast, and its gravity. A melee weapon has another one after some seconds, as arrows do.
-struct Launch { Vector from, speed; float falls = kThrowGravity, straight = 1e9f, later = kThrowGravity; };
+// The air takes a share of the speed: damping 0.1 is a tenth of it in each second.
+struct Launch { Vector from, speed; float falls = kThrowGravity, straight = 1e9f, later = kThrowGravity, damping = 0; };
 Vector After(const Launch& l, float t);  // where it is after a time
 extern Launch g_meleeLaunch;  // the last one that was predicted for a melee weapon, and when, in seconds. Only used in the update of the player
 extern double g_meleeTime;
+bool DampingOf(Object* handle, float& damping);  // of a thing's rigid body. False when it has none
+bool LearnDamping(Object* handle, uint64_t id);  // of the melee weapon that was predicted last. False once there is nothing more to learn
 
 // ---------------------------------------------------------------- melee.cpp
 
@@ -160,6 +188,16 @@ bool PartOf(const Person& p, int part, const Vector& from, const Vector& forward
 // How the player looked in the last frame, with the pawn that this was for, or nullptr when that is long ago.
 struct Sight { Vector from, forward; Object* pawn; ULONGLONG time; };
 
+// A bullet's way through things: the damage left at the end, and behind the last thing that it gets
+// through, with how many those are. all: nothing was left out.
+struct BulletWay { float left = 0, behind = 0; int things = 0, passed = 0; bool all = true; };
+enum Meets { kGoesOn, kEndsHere, kNotThrough };
+float FollowBullet(Object* pawn, Object* weapon, const Vector& from, const Vector& to, BulletWay& way, const std::function<Meets(uint64_t)>& meets);
+extern volatile LONG g_wallsWork;     // the autowall's functions are known
+extern volatile LONG g_wallsWatched;  // penetration.cpp: the crosshair wants to know what is ahead
+bool IsGun(Object* weapon);
+void LookAtWall();
+
 Sight CurrentSight();
 void RememberFlying(Object* weapon, const Flying& flying);  // how the player's weapon shoots. Without a weapon it is the held one
 
@@ -226,6 +264,7 @@ struct BulletHold {
     Hit hits[kMostBullets];
 };
 
+bool GoesThroughAll();  // whether the player's bullets are set to go through everything
 Flying OfBullet(Object* strategy, const Flying& usual);  // how the player's shot flies with the changes
 Flying OfFlyer(FlyerKind kind, const Flying& usual);
 void BendBullets(Object* strategy, float seconds, bool mine);    // before phase 1

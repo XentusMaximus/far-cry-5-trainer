@@ -108,7 +108,7 @@ static float WidthOf(const Font& font, const std::wstring& text) {
 
 void Add(const visuals::Style& style, const entities::Person& p, int person, const Font& font, float unit, std::vector<Quad>& quads, std::vector<Room>* rooms) {
     using namespace visuals;
-    const float thick = std::max(2.0f, std::round(unit * 2)), gap = std::max(3.0f, std::round(unit * 2)), edge = float(font.edge);
+    const float thick = std::max(1.0f, std::round(unit * style.barWidth)), gap = std::max(3.0f, std::round(unit * 3)), edge = float(font.edge);
     const float health = p.maxHealth > 0 ? std::min(std::max(p.health / p.maxHealth, 0.0f), 1.0f) : 0;
     const float* rgb = fade::Now(style.text);
 

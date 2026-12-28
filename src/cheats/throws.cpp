@@ -18,6 +18,7 @@ TerrainHeightFn g_terrainHeight;
 bool g_throwsReady;
 Launch g_meleeLaunch;
 double g_meleeTime = -1;
+struct { Object* handle; uint64_t id; } g_meleeHeld;  // what that one was
 
 // Something that flies, or may do so soon.
 struct Thrown {
@@ -59,7 +60,16 @@ uint64_t g_letGo;  // the last thing that has left the hand
 
 Vector After(const Launch& l, float t) {
     float first = std::min(t, l.straight), then = t - first;
-    return l.from + l.speed * t + Vector{0, 0, -0.5f * l.falls * first * first - l.falls * first * then - 0.5f * l.later * then * then};
+    if (l.damping < 1e-4f) return l.from + l.speed * t + Vector{0, 0, -0.5f * l.falls * first * first - l.falls * first * then - 0.5f * l.later * then * then};
+    Vector at = l.from, speed = l.speed;
+    auto fly = [&](float time, float falls) {
+        const double d = l.damping, left = std::exp(-d * time), way = (1 - left) / d;  // as doubles, for a very small damping
+        at = at + speed * float(way) + Vector{0, 0, float(-falls * (time - way) / d)};
+        speed = speed * float(left) + Vector{0, 0, float(-falls * way)};
+    };
+    fly(first, l.falls);
+    fly(then, l.later);
+    return at;
 }
 
 Object* EntityOf(Object* handle, uint64_t id) {
@@ -369,6 +379,7 @@ void FollowThrows(Object* pawn) {
         g_aimThrow(strategy, pawn, true);
         Launch launch = {At<Vector>(strategy, kThrowFrom), At<Vector>(strategy, kThrowSpeed)};
         if (!Sensible(launch)) return;
+        if (!DampingOf(held, launch.damping)) launch.damping = 0;
         double lands = 0;
         aimed = true;
         WorkOutPath(pawn, held, launch, path, lands, g_inHand.stop);
@@ -377,8 +388,8 @@ void FollowThrows(Object* pawn) {
         g_inHand.lands = lands;
         static volatile LONG logged;
         if (!InterlockedExchange(&logged, 1))
-            Log("Throws: aiming from %.1f %.1f %.1f at %.1f m/s, ends at %s after %.2f s", launch.from.x, launch.from.y, launch.from.z, std::sqrt(Dot(launch.speed, launch.speed)),
-                g_inHand.stop, lands);
+            Log("Throws: aiming from %.1f %.1f %.1f at %.1f m/s, damping %.3f, ends at %s after %.2f s", launch.from.x, launch.from.y, launch.from.z, std::sqrt(Dot(launch.speed, launch.speed)),
+                launch.damping, g_inHand.stop, lands);
     };
     if (g_pathWorks && !Guarded(hand)) {
         aimed = false;
@@ -397,11 +408,14 @@ void FollowThrows(Object* pawn) {
         aimed = true;
         g_meleeLaunch = launch;
         g_meleeTime = Seconds();
+        g_meleeHeld = {held, At<uint64_t>(held, 0)};
     };
     if (g_predictThrows && !aimed && meleeWorks && g_pathWorks && !Guarded(melee)) {
         aimed = meleeWorks = false;
         Log("Throws: a melee weapon is not built as expected, so there is no prediction for them until the next start");
     }
+    auto learn = [&] { if (g_meleeHeld.handle && !aimed && !LearnDamping(g_meleeHeld.handle, g_meleeHeld.id)) g_meleeHeld = {}; };
+    if (g_predictThrows && meleeWorks && !Guarded(learn)) g_meleeHeld = {};
     double now = Seconds();
     Vector player = {};
     auto place = [&] { player = At<Vector>(At<Object*>(At<Object*>(pawn, 8), 0x10), 0x60); };

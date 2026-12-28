@@ -1,6 +1,6 @@
 # Far Cry 5: reverse engineering notes
 
-What was found out about the game while building the trainer, for continuing the work later. Last updated 2026-12-26.
+What was found out about the game while building the trainer, for continuing the work later. Last updated 2026-12-28.
 
 - **Build:** `FC_m64.dll` with time stamp 1743608884, 250,234,888 bytes, SHA-256 `00833fae4d5d70213158a146ca98439b28a8e962b934885ecccd906204880af2` (Ubisoft Connect). **Every address below is only right for this build and the Ubisoft+ one, see section 1.**
 - **Addresses** are offsets from the start of `FC_m64.dll` in memory. In a disassembler add the image base `0x180000000`.
@@ -11,9 +11,17 @@ Files next to this one, all made by scanning the DLL:
 
 | File | Content |
 |---|---|
-| `classes.csv` | 10,309 class names with their class getters, and method tables for 8,628 of them |
-| `script-functions.csv` | 1,161 functions that the game's scripts can call, by name |
+| `classes.csv` | 10,309 class names with their class getters, method tables for 8,628 of them, and the class each one is built on (parent, for 10,056). Some small classes share code, so a parent can be the name of a sibling |
+| `script-functions.csv` | 1,161 functions that the game's scripts can call, by name, with what they take and return and the game function behind them. What they take is read from the type checks and is only rough |
+| `settings.csv` | 1068 settings of the engine and the game with class, offset and often the developers' description |
+| `render-options.csv` | the 240 graphics options with their offset from the live settings at `0x4EB73E8` (section 11) |
+| `start-options.csv` | options for the command line (section 12a) |
+| `services.csv` | 119 services (single objects such as the unlocks) with the address of the pointer to each |
+| `enums.csv` | 972 lists of options with the names of their values, such as `UiSafehouseStateEnum`. 1,296 of the 7,126 values are blank because they could not be read |
 | `properties.csv` | 2,882 names of settings with their offset in the object, such as `fRecoilMaxPitch` |
+| `properties-with-tooltips.csv` | 17,598 names of settings with the function that registers them and their offset, 5,160 with the developers' own explanation. The longer list, but some rows pair a name with the wrong text or number |
+| `functions.zip` | **all 274,703 functions that were found**, one line each, with name, game system, texts and callers. Explained in section 3a |
+| `ghidra-functions.txt` | the 57,371 names from it for Ghidra, in the same form as `ghidra-symbols.txt`. The import has not been tried |
 | `ghidra-symbols.txt` | the names above as `name address type`, meant for Ghidra's `ImportSymbolsScript.py`. That import has not been tried |
 
 ## 1. The file and how to read it
@@ -104,6 +112,56 @@ Matrices are row vectors: `world = x * right + y * forward + z * up + position`.
 | `0x1dcc360` | same | a weapon is put away; sets its own fire rate back to -1 |
 | `0x1f19250` | `0xe13e350` | FindItem(inventory, item) |
 
+## 3a. The list of all functions
+
+`functions.zip` holds `functions.csv`. It was made by a script from the exception table, the method tables and the calls between functions. A function that only jumps into the protected part is one line, with the real code in the second column.
+
+| How much is known | Functions |
+|---|---|
+| read by hand | 55 |
+| script function, or the work behind one | 2,057 |
+| method of a class with a name | 55,259 |
+| only used by one class (`helper_of_...`) | 15,898 |
+| method of a class whose name is not in the file (`table_...`) | 73,138 |
+| shared by unrelated classes, mostly tiny ones | 461 |
+| only its texts, its Windows functions, or its simple content | 21,694 |
+| a guess from its neighbors | 3,856 |
+| only who calls it | 75,627 |
+| nothing | 26,658 |
+
+**So about 73,000 of the functions, a bit more than a quarter, can be tied to a named class or script. A name tells what a function belongs to, not what it does in detail.**
+
+How to use it:
+
+- **Search the texts column** for a word, then go to the callers. **Search for a class** to see its methods and helpers together.
+- `X::method12` is place 12 in the class's method table (byte `0x60`). `X::setup` works with the table of X itself: it creates, destroys or registers it.
+- *What it does* is filled in only for functions with one simple step, such as "returns +0x40, a float". These are good for finding offsets.
+
+What can be wrong:
+
+- The guesses from neighbors were right in 79 of 100 cases where the answer was known.
+- The compiler merges functions with the same content, so a small one can carry the name of a class that has nothing to do with it.
+- The game system comes from words in class names, so it is rough.
+- Calls through an object's method table are not in the list of callers. A small function without its own entry can be counted as the one before it.
+
+**The functions used most**, read by hand. Knowing them makes other code much easier to read:
+
+| Address | Meaning |
+|---|---|
+| `0x1DFC50`, `0x1478850` | get memory and give it back (the second is a guess), through pointers near `0x4CB9670` |
+| `0x1D6A80`, `0x1D6AC0`, `0x1CF140` | the same from a quick store that each thread has, and whether it is in use |
+| `0x1B7CF0` | makes the description of a class |
+| `0x28D790`, `0x2AA5B0`, `0x110E5F0` | describe a setting, and read an object's settings from the group `Attributes` |
+| `0x199250`, `0x1A5740`, `0x1A86D0` | strings: set, copy, share |
+| `0x1F94E0`, `0x1FA3E0`, `0x1FA0F0` | counted pointers: copy, assign, let go |
+| `0x3492A20` | writes text with a pattern |
+| `0xCCD250`, `0xCCCFF0` | an entity's component of a class |
+| `0xCD1B30`, `0xCD6510` | an entity's place, and what it hangs on |
+| `0xEE4100` | the local player's `CPlayer`, from `[0x4FD27E0] + 0x50` |
+| `0x8D17E0`, `0x8D6CE0` | take and release a spinning lock |
+| `0x34A43F0`, `0x34A4400` | enter and leave a lock of Windows |
+| `0x402F3F0`, `0x4030150`, `0x402F3A8` | parts of the compiler, can be ignored |
+
 ## 4. Methods in tables
 
 The trainer swaps these pointers instead of patching code. Address of a slot = table + 8 * method.
@@ -153,6 +211,16 @@ The game calls its two visibility tests through pointers that are empty in the f
 | `0x4EB59F8` | the clock, see section 10a |
 | `0x4F7E828` | the physics world, for rays |
 | `0x4CB9E70` | the handle of nobody |
+| `0x4CCBFF8` | `[[0x4CCBFF8] + 0x10]` is the look of the world, with time and weather (section 10e) |
+| `0x4FD2838` | `CFogOfWarService`, the covered parts of the map (section 10e) |
+| `0x5061C60` | `CMapObjectiveMarkerManager`, the markers on the map (section 10e) |
+| `0x5059F10` | `CFCXWorldMapService` |
+| `0x5055150` | `CFCXPauseService`, with switches for the map and fast travel (section 10e) |
+| `0x5059F20` | `CFCXOpenWorldManager`, with the list of outposts (section 10e) |
+| `0x5058B60` | `CPostFxService` (section 10g) |
+| `0x4FAC1E0` | the entities, to find one by its id |
+
+All services are in `services.csv`. Each class has a method that only stores its own object in a global pointer, and those methods were searched for. The pointers were not looked at in the running game.
 
 ## 6. Skeletons and poses
 
@@ -297,7 +365,7 @@ Read from the code, and compared with 9 throws in the running game: until it sho
 - Things that fly by themselves have their update in method 38: CSimpleProjectile `0x443ce88` -> `0x1e20770`, CProjectile `0x43ff688` -> `0x1e20200`, CArrow `0x442dec8`, CRocket `0x443b588`, CFlare `0x4401bd8`.
 - Seen in the running game: the thrown thing keeps the handle that was in the strategy, so its place can be read from its entity (`+0x60`) until it lies still or is gone. That is how the tracers follow it. The updates of CSimpleProjectile and CProjectile did not run for the player's throws, so tracers for other people's throws, which are found through those, are not confirmed.
 - Speeds seen when throwing: 23 and 60 m/s, for different things.
-- Not known: how things bounce.
+- How things bounce: see "Rigid bodies" below.
 
 ### Slow and hitscan bullets, arrows and rockets
 
@@ -328,7 +396,7 @@ Confirmed in the game by the person: shots guided to the spot under the crosshai
 - **Start and direction:** method 79 (`0x1e0f480`) asks method 83 (`0x1d8ced0`), which takes the bone's place (`0xc44c10`), the player's eye and view (`0x1d92380`), moves and tilts them by the weapon's values (`0x1d6e0a0`), turns the way to what is under the crosshair (`0x1d6a8e0`) and adds the spread (`0x1d6ba30`, which changes the strategy, so the prediction leaves it out). Launch: `0x1d8dcb0`, then `0x1d2a5f0` of the arrow.
 - **Speed:** `+0x38` of the arrow's values x the curve at `+0x78` for the arrow's `+0x238` x the arrow's `+0x680`. A curve is read with `0x2f3970(curve, x)`. A share of the player's speed is added: `+0x98C` right, `+0x990` up, `+0x994` ahead, in the strategy's values.
 - **Fall:** the same two parts as for arrows. Seen in the game for one weapon: 35 m/s, no gravity for 0.1 s, then 10 m/s².
-- **How well the prediction fits:** start and direction were right in almost every throw (0.00 m, 0.2 degrees). The speed was right for throws that were aimed fully (35 m/s). Quick ones left slower than predicted, such as 27.4 instead of 30.9 and 18.1 instead of 25.1 m/s, so the speed still changes at the very end. In full throws without a target the weapon was 2.2 to 2.6 m off after one second and about 33 m, and more later. So something slows it down in the air, such as damping of the rigid body. That was not looked into.
+- **How well the prediction fits:** start and direction were right in almost every throw (0.00 m, 0.2 degrees). The speed was right for throws that were aimed fully (35 m/s). Quick ones left slower than predicted, such as 27.4 instead of 30.9 and 18.1 instead of 25.1 m/s, so the speed still changes at the very end. In full throws without a target the weapon was 2.2 to 2.6 m off after one second and about 33 m, and more later. So something slows it down in the air, such as damping of the rigid body. See "Rigid bodies" below.
 
 ### What rays and bodies collide with
 
@@ -345,6 +413,27 @@ What is in a layer, from what the ways of three throws met in the running game. 
 | 9 | people: met at the same moment as somebody in the way |
 | 4 | something at the hand of the player, met right at the start |
 | 3 | not known. Some of the game's masks (`0x2DBB`, `0x1FBB`) leave out only this one or few more, so leaves are a guess |
+
+### What a bullet goes through (Autowall)
+
+- **The energy of a bullet is its damage.** It starts at `+0x64` of the bullet with what the strategy holds: values at `+0x390`, base value `+0xA0` (so `+0x430`) and worked-out value `+0xA4`. `0x1D920A0(strategy, first, pawn)` gives the damage of a new bullet with attachments. The type of ammunition (registered in `0xDC65E4A`) brings `BaseDamage` `+0x40`, `BaseDamageSecondary` `+0x200` and `fPiercingMultiplier` `+0x28`, which ends up at `+0x710` of the strategy.
+- **Each hit costs damage** (`0x1DD3320`, in the order of the hits): `iPiercingResistance` of the material x the piercing multiplier. The bullet stops when nothing is left.
+- **The material:** `0xD01A90(byte at +0x23 of the hit)`. Its values are registered in `0x88E4452`: `+0x50` `iPiercingResistance` (whole number), `+0x54` `fTransparency`, `+0x58` `fArrowPiercingAmount`, `+0x5C` `bLaserPierceable`, `+0x5E` `bCanBurn`. Without a material the cost is 100.
+- **Special cases:** a body whose method 2 returns 5 costs 999999 and stops everything. The body that was hit just before (bullet `+0x68`) is free, except for another part (`+0x22` of the hit) of a vehicle.
+- **The same thing twice:** `0x1DD3320` keeps the last body in the bullet at `+0x68`. Another hit on that body costs nothing, unless it is a vehicle and another part (`0x1DD39C0` to `0x1DD3A19`). So several walls of a building in one piece cost only once, and each separate one costs again.
+- After a fast travel the weapon that was in the hands can be freed while the camera already runs. Pointers from the player's last update must not be used then.
+- The trainer's Autowall follows the same sum along the line to the target, with the synchronous ray and all hits. It works in the running game (seen). The log lines "Autowall: material ..." show it.
+
+### Rigid bodies: what slows them down (Havok)
+
+- A rigid body is Havok's `hkpRigidBody`. The damping of its movement is at `+0x214`, that of its rotation at `+0x216`. Both are Havok's half floats: the upper 16 bits of a normal float that was multiplied by the number at `0x41B7A8C` (1.0039).
+- **In every step of the physics** (`0x37375D5`) the speed is multiplied by `max(0, 1 - damping x time)`, before gravity and hits. This is what slows a thrown melee weapon down: 2.2 to 2.6 m less after one second at 35 m/s fits a damping of about 0.13 to 0.15. That number is worked out from the throws; the trainer now reads the real one and writes it to its log.
+- **The way to the damping of a thing:** handle, then the component from `0xAD8700(&handle)` with the table `0x4237C10` (`CRigidPhysComponent`), its `+0xE8` is the game's body. That one keeps an object with the table `0x41BB170` at `+0x58` when its method 42 (speed) is `0x78F0A0`, or at `+0xC0` when it is `0x78EFF0`. The `+0xB8` of that object is the `hkpRigidBody` with the table `0x47FBDA8`. Bodies of several parts (`0x41CDA90`) are built differently.
+- **With damping `d`** the way after `t` seconds is `speed x (1 - e^(-d t)) / d`, and the fall is `gravity x (t - (1 - e^(-d t)) / d) / d`. The throw prediction uses this. If the weapon has no body yet while it is in the hand, the trainer reads the damping from the first one that flies and keeps it for that kind.
+- **Hits between two bodies:** the material is at `+0xC8` of the `hkpRigidBody`, with friction at `+0xCC` and bounciness (restitution) at `+0xD0`. `0x368FCC0` (`hkpSimpleConstraintContactMgr`) mixes both the same way: `sqrt(a x b)`. The bounciness is then kept as a byte, times 128. A thing with bounciness 0 on either side does not bounce.
+- **Where the values come from:** `CSingleRigidBodyMeta` (table `0x41CB588`, registered in `0x793840`) has `Mass`, `LinearDamping`, `AngularDamping` and `GravityFactor` for each body of a model. A negative value keeps the original. `0x72B4B0` writes them into the body.
+- **Setting them:** for bodies made of several parts (table `0x41CDA90`, the parts are at `+0x50`) method 72 (`0x795870`) sets the first and 73 (`0x794E80`) the second one, method 68 the speed. `0x3724DA0` gives the body of a character's proxy.
+- **Bouncing:** each material has `fRigidFriction` `+0x30` and `fRigidRestitution` `+0x34` (registered in `0x7171640`), which Havok mixes for the two things that touch. How the game mixes them was not looked at, so the prediction still ends at the first hit.
 
 ### Names of weapons
 
@@ -371,13 +460,26 @@ Used by the trainer for one hit kill and the hitmarker. The addresses are from t
 - **Health counter:** table `0x42BE9C8`, method 6 (`0x108E340`) sets the value. `+0x08` owner, `+0x18` value, `+0x1C` most.
 - **Hitmarker:** the same method tells when the player hurts somebody: `+0x50` of the `CDamageData` is the player's handle, the victim is not the player, and the result is below 0. The victim's handle has to be read before the game's function is called, because that gives it back. Confirmed in the running game.
 - **Do not write 0 into the counter to kill.** The game decides about death from its own copy of the result and then calls method 111 of the component, so the person would stay standing with no health. Returning a very large damage from method 24 goes the normal way.
-- **Story characters:** byte `+0x230` of the victim's component keeps the health at 0.1 or more, so they cannot die.
+- **Animals that cannot die:** byte `+0x230` keeps the health at 0.1 or more, but only in `CFCXCountersComponentAnimal` (`0x1119B06`). **Never write it for people:** in `CFCXCountersComponentAI` there is a pointer at that place, and the game crashes at the next hit (seen).
+- **Parts of the body of people:** `CFCXCountersComponentAI` (table `0x42E00D0`) has pointers to three more `CCounter` at `+0x228`, `+0x230` and `+0x238`, made in `0x9ACA420`. Their damage method `0x1119C70` lets somebody die when one of the three is used up, whatever health is left, and some hits, such as takedowns, take the most health (`+0x1C`) at once.
+
+### Spawning somebody (spawning was seen in the running game)
+
+- **Spawn:** `0x2FC2A80(&out, archetype, x, y, z, angle x, y, z)`, the scripts' `SpawnEntityFromArchetype_Legacy`. The archetype is a 64 bit number, the angles are in degrees, and out is the entity's number or -1. It loads the archetype (`0xCCB120`) and makes the entity (`0xCEE0E0`) at once.
+- **Archetype of somebody:** `0x2F9E530(&id)`. **Remove:** `0x2FB3140(&id)`. **Keep loaded:** `0x2FA6FD0(&id)`, the scripts' `IgnoreEntityLimiter`.
+- **Test dummy:** a copy of an enemy whose `CPawnAi` update is left out after 1.5 s. In every frame the health and the three part counters get 1,000,000 as the most and twice that as the value.
+
+### Killing somebody, and vehicles
+
+- **Kill:** `0x2FAAA10(&id, killer id)`, the scripts' `KillPawn`. It sends a damage of 100000 twice through the entity's method 13, so the game counts it as a normal kill (seen).
+- **Vehicle of a person:** `0x2FA2C30(&id, &out)`, -1 = none (seen).
+- **Damage of a vehicle:** `CVehiclePhysComponent` has a byte `+0x1BA` "may be damaged", which `0x111C000` and `0x1111470` check. Health is at `+0x144` to `+0x150`, parts are at `+0x120` to `+0x130`, `0x118ABB0` sets the health. The trainer sets the byte to 0 while the player sits inside. This works in the running game (seen).
 
 ## 10. Script functions
 
 The game's scripts are Lua. `0x3303D0` pushes a function and `0x308BC0` stores it under a name, which gave the list in `script-functions.csv`. Each takes the Lua state. **This is the quickest way to find something new**: look for a script function that does nearly what is wanted, and see what it calls. God mode (`EnableGodMode`) and the look angles (`SetPlayerLookAnglesFromAngles`) were found like this.
 
-Not looked at yet, but promising: `SetTimeOfDay`, `SetTimeScale`, `SetPlayerMoney`, `AddPlayerMoney`, `TeleportEntity`, `BeginTimedSlowMotion`. `SetSlowMotion` is used, see below.
+Not looked at yet, but promising: `BeginTimedSlowMotion`, `OverridePlayerPosition` (`0x2FAC380`, takes a switch and a place). `SetSlowMotion` is used, see below.
 
 ## 10a. Needs, items, time and the shop
 
@@ -480,6 +582,198 @@ The UI is made with "Fire", Ubisoft's own player for Flash movies. What is on th
 - **Which layout is the HUD:** crosshair, compass, health and the like share one, and each menu has its own. The crosshair leads to it: its clip (`+0x98`), then `+0x18`, `+0`, `+0x30` and `+0x10` is the same object as `[layout +0x30] +8`. The trainer does not draw that layout and calls method 29 of its drawing part instead.
 - The script functions such as `SetHudVisible` do nothing in this build.
 
+## 10e. The world: time of day, weather, map and travel
+
+Found on 2026-12-27. Unless a line says "seen", all of this is **from code** and has not been tried in the running game. The first bytes of the functions here were compared with the Ubisoft+ file: where they are reached by a jump, only the jump target differs.
+
+### Time of day
+
+`look = [[0x4CCBFF8] + 0x10]` is the same object that keeps what the world looks like (section 11).
+
+| Offset | Meaning |
+|---|---|
+| `+0xF20` | the clock in use, 0 = setting the time does nothing |
+| `+0xF24` | game seconds for each real second (seen: 1.0) |
+| `+0xF28` | seconds of the day (seen) |
+| `+0xF2C` | the time that was set last |
+| `+0xF30` | a second clock, used instead when byte `+0x6D2` is not 0 |
+| `+0x10A8` | the time as 0 to 1 |
+| `+0x12E8` | counts the days |
+
+- `0x10E6F90(look, bool at once, float seconds)` sets the time. The trainer calls it, which works in the running game (seen).
+- `0x10EF4B0` moves the world on in every frame. The scripts' `SetTimeScale` ends in `0x10E8E10`.
+
+### Weather
+
+The same object also keeps the storm:
+
+| Offset | Meaning |
+|---|---|
+| `+0xD40` | strength |
+| `+0xD44`, `+0xD48` | where the change starts and ends |
+| `+0xD4C`, `+0xD50` | how long the change takes, and how much of that has passed |
+| `+0xD54`, `+0xD58` | the value now and in the frame before |
+
+What the world uses is `+0xD40` times `+0xD54`. It is stepped in `0x10EF51C` to `0x10EFC68`.
+
+- **Start:** `0x10E7630(look, strength 0 to 1, seconds, end value 0 to 1)`. `StartStorm` is `0x2FC4890(seconds)`: the same with 1 and 1, and then method 6 of the object at `look + 0x130`.
+- **Stop:** `0x10CAA40(look, seconds, bool)`. `StopStorm` also calls method 7 of the object at `+0x130`.
+- **Wind:** `0x10E8FB0(look, &name, a, b)`, removed by the script function at `0x2F84BA0`.
+- **Fog:** `0x10E4210(look, &name, a, b)`, removed by `0x2FB3550`. Both keep overrides under a name.
+- The game's own weather changes by itself in between, so a fixed weather has to be set again.
+
+### The map's fog of war
+
+`CFogOfWarService` is `[0x4FD2838]`.
+
+| Offset | Meaning |
+|---|---|
+| `+0x40` | 1024 x 1024 bits (0x20000 bytes), 1 = uncovered |
+| `+0x200DC`, `+0x200E0` | multipliers of the radius that is uncovered around the player |
+| `+0x200F4`, `+0x200F8`, `+0x200FC` | that radius on foot and for two other ways of moving |
+| `+0x20110` | switched on |
+| `+0x20113` | places may be uncovered (`SetCanUnfog`) |
+
+- `ResetFogOfWar` (`0x1510590`) fills the bits with 0. **So filling them with 1 should uncover the whole map.**
+- The map's picture is 256 x 256 and is made from the bits in `0x2511250`. A dot is only clear when all 4 x 4 bits are set.
+- `0x14E9FE0` works out the radius, so a larger one is another way.
+- **Careful:** whether the bits end up in the save game was not checked. They probably do. Keep a copy of the old ones.
+
+### Markers on the map
+
+`CMapObjectiveMarkerManager` is `[0x5061C60]`. It keeps the markers in a hash table: places at `+0xE0` (a pointer for each), number of places at `+0xD8`, number of markers probably at `+0xD0`. An entry is `next, u64 id, marker`.
+
+`0x1859C90(manager, &out, id, 0)` finds a marker by its id. The answer is counted, so it has to be given back. Reading the table directly avoids that.
+
+| Offset in `CMapObjectiveMarker` | Meaning |
+|---|---|
+| `+0x138` | place in the world, three floats |
+| `+0x150` | name |
+| `+0x160` | offset of the icon |
+| `+0x170` | switched on (byte) |
+| `+0x180`, `+0x190` | type of the marker while locked and later |
+| `+0x1A8` | entity where the player appears |
+| `+0x1C0` | **the outpost it belongs to**, an entity id |
+| `+0x260` | its own id |
+
+- **The player's own marker:** `0x17D9CC0(player index)` returns 0x28 bytes: `+0x00` the index, `+0x04` the place, `+0x10` a state (0 and 2 = no marker shown), `+0x18` the id of a marker when it was put on one. When there is such an id, the game takes the place of that marker instead. Without a marker it returns an empty entry at `0x4CCE480`. The compass (`CFCXPlayerMarkerIndicator`, method 2, `0x2499CC0`) does just this. The index comes from `0x1750EB0(&out, &player id)`.
+- The height in the player's own marker was not checked. It may be 0, so ask for the ground there (`0x5DBAA0`) before going to it.
+- **Outposts:** all markers with a `+0x1C0` belong to one. How to tell which are freed is below.
+- Icons for objectives are set with `0x147B3A0`, which the scripts' `SetObjectiveMarker` (`0x2FBD300`) ends in.
+
+### Outposts
+
+From code. The game calls an outpost a safe house.
+
+- `[0x5059F20]` is `CFCXOpenWorldManager`. `+0x3B8` points to a list of entity handles, and the count is the four bytes at `+0x3C4`. The entity is at `+0x10` of each handle.
+- The entity has a `CSafeHouseComponent` (class getter `0xFD6EA0`). To get a component from an entity: `0xCCD250(entity, &class id)`.
+
+| Offset in the component | Meaning |
+|---|---|
+| `+0xB0` | **state** (`UiSafehouseStateEnum`): 0 unused, 1 hostile, 2 liberated |
+| `+0xB8`, `+0xC0` | its marker, the marker of its cargo |
+| `+0xC8` | the region it belongs to |
+| `+0xDE` | is a compound (byte) |
+| `+0x118` | distance at which the marker is switched off |
+
+- So the list of outposts that are not freed yet is: walk the list and keep those with state 1.
+- Scripts: `IsSafeHouseHostile` `0x2FAA270(&id)`, `IsSafeHouseUnlocked` `0x2FAA330`, `GetClosestSafeHouse` `0x2F9F630`, `UnlockSafeHouse` `0x2FCA1D0`, `LockSafeHouseHostile` `0x2FAB7A0`, `IsSafeHouseAlarmActivated` `0x2FAA1B0`, `IsSafeHouseAIInCombat` `0x2FAA0F0`. `UnlockAllSafeHouses` (`0x2FCA0C0`) walks the list above with `0x1709070(manager, 1)`. **Unlocking changes the progress of the save game.**
+
+### Teleport and fast travel
+
+The game has one function for all of its jumps, with the loading of the place:
+
+1. `0x17DF250(params)` fills 0x78 bytes with the usual values.
+2. Fill in the rest.
+3. `0x17D6150(params)`, which the game calls `CTeleport::Execute`. It hands the job on under that name, so it does not happen at once.
+
+| Offset in `params` | Meaning (names from the game's own log text) |
+|---|---|
+| `+0x00` | entity to move |
+| `+0x08` | entity to go to, or nobody |
+| `+0x20` | `destPos` |
+| `+0x2C` | rotation (guess) |
+| `+0x38`, `+0x44` | `remoteDestPos`, `dynLoadEntityPos` |
+| `+0x50` | `saveType` |
+| `+0x54` | `loadingScreen` |
+| `+0x55` | `noSynch` |
+| `+0x56` | `zCheck` |
+| `+0x57` | `resetEntities` |
+| `+0x58` | `waitPlayGame` |
+| `+0x59` | `changedEngineFlags` |
+| `+0x5A` | `fastTravel` |
+
+- One caller, `0x1CCDBA8`, fills in only a place and the usual rotation, so no target entity is needed. It also sets the word at `+0x54` to 1, so a loading screen and no `noSynch`.
+- The scripts' `TeleportEntity` is `0x2FC67A0`. The map itself calls it in `0x2515FC1`, with a loading screen and without `zCheck`.
+- **Fast travel allowed (solved, from code):** `0x15CF510(CFCXPauseService)` says yes or no. The map's own fast travel, `0x2515EB0`, asks it, and so does `0x250C870`. It says no when one of these is true:
+  - byte `+0x16C` or `+0x16D` of `CFCXPauseService`, `[0x5055150]`, is 0. The first is set by `SetFastTravelEnabled` (`0x15F6670`), also when a mission fails and around challenges.
+  - a challenge is running: `0x1AA2540([0x506BD58])` looks at byte `+0xA8` and at `+0x82` (4 to 7) of `CFCXChallengeManager`.
+  - the player is knocked down or dead: method 40 (`+0x140`, `0x1152340`) of the player's `CCountersComponent` is method 38 (`0x11523A0`, health used up but not dead) or method 39 (`0x1152280`, dead).
+  - an invasion: byte `+0x78` of `CInvasionService`, `[0x4FD1590]`, or byte `0x4CC8FAC` is 0 while that service exists. The fog of war sends the uncovered map to somebody who joins only while `0x4CC8FAC` is set, so it most likely stands for being the host of a co-op game (a guess).
+  - the object from the function pointer at `0x4CC46A8` says no with its method 15 (`+0x78`). That pointer starts as `0x1581F00`, which gives nothing, and then this check is skipped. Which object it gives later was not seen.
+- `0x2515EB0` also stops when the number at `+0x32C` of `[0x505CBB0]` (`CFCXCampaignGameFilesService`) is not 0, or when no marker is chosen.
+- **For fast travel at any time:** calling the jump above (`0x17D6150`) leaves out all of these checks. Byte `+0x16E` only keeps the map from opening.
+
+### Moving an entity, gravity
+
+- `0xCEAFF0(entity, const float place[3], 0)` puts an entity somewhere at once, `0xCD1B30(entity, out)` reads its place. The scripts' `SetEntityPosition` is `0x2FB99F0(&id, axis, value)`.
+- An entity from its id: `0xB27D60([0x4FAC1E0], &handle, id)` or `0x2739A0`. The handle is counted.
+- **The player too (from code):** the third argument of `0xCEAFF0` is who moved the entity. It is passed on at `+0x28` of `CEntityMoveEvent`, and a part ignores only the events that it caused itself. With 0 there, the physics component takes the event (`0x82F1418`) and moves its body to the new place. So the player should stay where they are put, and NoClip can set the place in every frame. Not tried in the game.
+- **Gravity of one entity:** the scripts' `SetGravity` is `0x2FBA770(&id, const float vector[3])`. It takes the entity's physics component (class getter `0xADA120`), the body at `+0x4E0` and its method 100 with the vector. A second class (`0xADA1C0`) is handled after that.
+- **`CCharacterPhysComponent`** (table `0x4237638`), the physics of a person: body `+0x4E0`, a second one at `+0x4F0` (ragdoll, a guess). Methods: 48 (`+0x180`) sets the place, 49 reads it, 50 sets the rotation, 51 reads it, 62 (`0xBA0B40`) switches the physics on or off, with the state in byte `+0x5D1`. In its update (`0xBAFFD0`) it writes the body's place into the entity.
+- For NoClip the falling has to be stopped as well: either method 62, or the speed set to 0. `SetWorldSpeed` (`0x2FC0040`) writes three floats at `[pawn + 0x2A68] + 0x598`.
+- `SetImmuneToCollisions` (`0x2FBB8E0`) sets byte `+0x207` of `CFCXCountersComponent`. By that class it is about damage from collisions, not about walking through walls (a guess).
+- The player's jumping and falling use other values (section 10b), so gravity for everything needs both.
+
+## 10f. The wingsuit
+
+From code. `CVehicleTypeWingsuit` is the wingsuit in the world, `CVehicleWingsuitPhysComponent` (table `0x42DAF68`) its physics.
+
+The settings are `CVehicleWingsuitProperties` (table `0x4419D28`), and those of the flight begin at `+0x50` in it, with their own table `0x41BAED0`. They are registered in `0x7678F0` and get their first values in `0x70E050`. **The files of the game probably replace these values**, so read them in the running game before changing them.
+
+| Offset from the flight settings | Name | First value |
+|---|---|---|
+| `+0x10` | `fMaxRollAngle` | 0.785 (45 degrees) |
+| `+0x14`, `+0x18`, `+0x1C` | `fRollVelScale`, `fRollVelMax`, `fRollAcc` | 2, 5, 1 |
+| `+0x20` | `fMaxPitchAngle` | 0.698 (40 degrees) |
+| `+0x24`, `+0x28`, `+0x2C` | `fPitchVelScale`, `fPitchVelMax`, `fPitchAcc` | 1.5, 5, 1 |
+| `+0x30` | `fPitchSpeedScale`: faster when pointing down | -8 |
+| `+0x34` | `fRollAngleToTurnSpeed` | -2 |
+| `+0x38` | `fTurnAcc` | 1 |
+| `+0x3C` | `fUpPitchAngleSpeedFade` | 2 |
+| `+0x40` | `fBaseSpeed` | 8 |
+| `+0x44` | `fSpeedTurnMax` | 12 |
+| `+0x48` | `fDownSpeed`: always pulls down, "to simulate gravity" | -0.5 |
+| `+0x4C`, `+0x50` | `fLowAltitudeGlideHeight`, `fLowAltitudeDownSpeed` | 0, 0 |
+| `+0x54`, `+0x58`, `+0x5C` | the brakes | 3, 4, 6 |
+| `+0x60` | `fMaxSpeed` | 13 |
+| `+0xE0`, `+0xEC` | opening the parachute by itself | 1, 0.5 |
+| `+0x144` | `bAllowPitchUp` | 0 |
+| `+0x148` | `fPitchUpRestoreRate` | 20 |
+| `+0x150` | `fWindPitchFactor` | 1 |
+
+- **For a flight that never ends:** `fDownSpeed` to 0, `bAllowPitchUp` on, and larger speeds and angles. The hang glider has almost the same settings with other offsets (`0x70DC51C`), so do not mix them up.
+- **Who reads them (solved, from code):** `0x72F5F0`, method 84 of the wingsuit's physics body (table `0x41BDC38`, 0x620 bytes, made in `0x70E2C0`). The body keeps **its own copy of the flight settings at `+0x438`**, so `fMaxSpeed` is at `+0x498` of the body and `fDownSpeed` at `+0x480`.
+- **From the component to the body:** `[[[component + 0x70]] + 0xC0]`. The object in between (table `0x41CE6F8`) only passes calls on. The list at `+0x70` is filled in by method 122 (`0x1118CF0`). The number of entries is in the four bytes at `+0x7C`, 0 without a flight.
+- **Best place for a cheat:** change the copy in the body while the wingsuit is open. It is only for this one flight, and a new body starts with the normal values again.
+- The component keeps the id of a resource at `+0x450` and its pointer at `+0x458` (0 = none, 1 = not looked up yet). `0x10F7B80([0x4EB5AA8], &id)` looks it up. `[resource + 0x18]` is the `CVehicleWingsuitProperties` with the settings above, and method 122 hands `+0x50` of it to the new body.
+- **Opening it:** `DeployWingsuit` is `0x2F977B0(&id)`, which ends in `0x1BE4930(pawn, 1)`. The conditions are in `0x1CADA90`: `+0x33C` allowed at all, `+0x340` lowest height, `+0x344` lowest speed.
+
+## 10g. Effects on the screen
+
+From code. Effects such as those of drugs are named and run on a person.
+
+- **Start and stop by name:** `StartPostFX` is `0x2FC41C0(&entity id, &name)`, `StopPostFX` `0x2FC5AF0`, for all players `0x2FC5D40`. The strength is set with `0x2FBEE20(&entity id, &name, value)`.
+- The name is looked up with `0x1BA7660(&name)`.
+- **`CPostFxManager`** (table `0x4406380`) is a single object, `[[0x4CD01C8] + 0x10]`, and not a part of a person. At `+0x198` is a list with 0x18 bytes for each player (number of the player, then a list of running effects at `+8`), with the count in the four bytes at `+0x1A4`. Method 9 (`0x1BED3F0`) steps each effect with `0x1BF20D0` in every frame.
+- **Every effect starts in one place:** `0x1BDB000(manager, kind, &handle, info, strength)`, with about 75 callers. It goes on to `0x1BDAEE0`, which returns a number for the effect. Stopping is `0x1BE74C0(manager, kind, &handle, info, how)`, a new strength `0x1BE0470`.
+- **A running effect:** `+0x04` busy, `+0x08` what is playing, `+0x38` strength, `+0x3C` time, `+0x40` state, `+0x48` its settings (`CPostFxInfo`).
+- The kinds of effects are clips: `CBlurPostFxClip`, `CColorBurnPostFxClip`, `CColorMaskPostFxClip`, `CDOFPostFxClip`, `CMotionBlurPostFxClip`, `CRGBSepPostFxClip`, `CSourceDistortionPostFxClip`, `CExposurePostFxClip` and `CBloomPostFxClip`, with tables from `0x42989E0` to `0x4299B18`.
+- **Where the results go:** the clips fill one description of the whole screen, built in `0x84BCFA0`: `+0xA0` blur, `+0x100` color mask, `+0x150` split colors (`RGBSeparation`), `+0x1A0` color burn, `+0x1D0` distortion, `+0x210` motion blur. Each is a class `CDescPostFx...`. The renderer has a class `CScenePostFx...` for each, like the one for the depth of field.
+- **Ideas for a switch, none tried:** set the strength at `+0x38` of each running effect to 0 in every frame, before method 9 runs. Or switch off the kinds in the renderer in the same way as the depth of field, where byte `+0x10` is the switch. The strength is the first one to try, because effects still start and end normally for the game.
+
+**The Ubisoft+ build:** the functions named in 10e to 10g were compared with it. They are at the same addresses, except for places inside the protected part of the file (from `0x57CE000` on), such as `0x82F1418` and `0x84BCFA0`. Those differ and must not be used as addresses.
+
 ## 11. Rendering
 
 - Direct3D 11 with deferred contexts, so hooks must cover those too.
@@ -523,6 +817,101 @@ The UI is made with "Fire", Ubisoft's own player for Flash movies. What is on th
 - **Characters** have a `BlendMatrices` buffer in the vertex shader. Material names start with `Character`, `Weapon` or `Vehicle`.
 - The scene's depth texture is `R32G8X24_TYPELESS` (format 19), in one log with 2560x1440.
 - The arms and weapon are drawn with their own field of view. To match the picture, multiply how far a point of the weapon is right and up from the middle of the view by `tan(world / 2) / tan(hands / 2)`.
+
+### How one frame is drawn
+
+From code and from a recorded frame of the real game (2560x1440, about 860 draws and dispatches). Function addresses are for the normal build.
+
+| Step | What happens | Where |
+|---|---|---|
+| Collect | every kind of object puts what it wants drawn into lists: grass, trees, tree pictures, scene objects, terrain, water | `0x47FE80` (`CallObjectRenderers`) |
+| Shadows | cascades of the sun, long-range shadows, lamps | `0x55A070`, `0x507540` (`ShadowMapRenderer`) |
+| Depth | 171 draws that only write depth | `0x498D50` |
+| G-buffer | about 460 draws: characters, buildings, vehicles, trees, terrain, decals at the end | `0x499270` |
+| Hands | arms and weapon have their own lists ("NearZ") | `0x49A470` |
+| Helpers | small depth picture, motion, ambient occlusion | `0x5122D0`, `0x4C5A40` |
+| Reflections | rays through the finished depth picture (SSLR), then smoothing over time | `0x59DDC0`, `0x570E10` |
+| Shadow mask | half size, then enlarged | `0x52EF20`, `0x4CB2A0` |
+| Light | in tiles, by compute shaders `cs_cade48f4`, `cs_87a20188` | in `0x4D0620` |
+| Fog, sky, see-through things | fog, sky, clouds, water, glass | `0x47C460`, `0x4CD9D0`, `0x4CDF00` |
+| Particles | into a half-size picture, then enlarged by `ps_731fc88d` | `0x591210`, `0x56CBA0` |
+| Screen effects | distortion, exposure, bloom, tone mapping (`ps_06f193a9`) | `0x4D0260` |
+| Smooth edges | SMAA, smoothing over time, sharpening | `0x4CFBF0` |
+| HUD | copied to the screen by `ps_2d15084cd6f1a38c`, then the HUD on top | `0x47F120`, `0x49ACB0` |
+
+- One frame is `0x4CC9C0`, one view `0x4D3C70`, the 3D scene in it `0x4D0620`.
+- **The moment before the HUD** is right after the first draw to the back buffer (`ps_2d15084cd6f1a38c`). ESP and chams drawn there would be under the HUD. The trainer draws them later, in `Present`, so they are on top of it.
+
+**The lists.** `0x4B1E20` creates all of them with `0x440DC0(lists, id, name, order, ...)`. `0x445FA0(lists, id)` returns one: `lists[id & 0xFF][id >> 8]`.
+
+| Id | List | Id | List |
+|---|---|---|---|
+| 0x0 | Opaque | 0x10, 0x11 | BlendedParticles, BlendedAfterParticles |
+| 0x1 | Grass | 0x12 | Decal |
+| 0x3 | BlendedAfterWater (0x103 before water, 0x403 hands) | 0x13 to 0x15 | Water, WaterOcclusion, WaterDisplacement |
+| 0x4 | Depth | 0x16 | Clouds |
+| 0x6 | Sky | 0x19 | Unlit |
+| 0x7 | VisibilityTest | 0x1A, 0x1B | UIDepth |
+| 0x8 | Distortion | 0x1C, 0x1D | UI3D (before and after smoothing) |
+| 0x9 to 0xB | Terrain, TerrainShade, TerrainDecal | **0x1E** | **UI2D, the HUD** |
+| 0xD | Shadow (0x10D with holes) | 0x200, 0x300 | OpaqueMotion (things that move) |
+| 0xE | ShowThroughWalls | 0x600, 0x700 | OpaqueMotionNearZ (arms and weapon) |
+| 0xF | Intuition | 0xA00, 0xB00 | OpaqueMotionVisTest |
+
+- **An entry** in a list has its sort key at `+0x00`, the material at `+0x10`, a second key at `+0x38`, a group at `+0x2C` and the distance at `+0x30`. `0x388460` adds one.
+- **Order** (`0x399820`): 0 by shader and material, so the graphics card has to switch less. 1 near to far, 2 by distance in steps and then by shader, 3 near to far, 4 and 8 far to near (glass and smoke), 5 by whole meters and then by shader, 9 as added. Shadows use 2.
+- **Drawing a list** is `0x443480`, `0x442080` and `0x38A700`. The last one only changes shaders, textures and buffers that differ from the entry before.
+- **Counters:** `[0x4EB9148] + 0x88` to `+0x9C` are six counters that `0x38A700` adds to for each list. Two are the entries and how often the shader changed; the others were not matched to a name yet.
+- `0x3C2640` sets a color target, `0x3C1EC0` the depth target.
+
+### Threads
+
+- The engine has its own task system: one worker per core, named `Core_n - Thread n` (`0x1F9160`, all created in `0x201740`). `0x202100` sets it up with one worker per processor, and never fewer than 4.
+- Its kinds of work: EngineThread, EngineThreadHighPrio, RenderThread, AITask, ComponentUpdates, RenderJobs, LPRenderJobs, EngineJobs, HPEngineJobs, StreamingJobs, PhysicJobs.
+- `...FrameJobPool` (shadows, helpers, post effects) are not threads. They are supplies of small lists, used again each frame.
+- Which part of a frame runs as `RenderJobs` was not found. That matters for drawing chams: the trainer has to expect several deferred contexts at once.
+
+### The engine's own graphics options
+
+`[0x4EB73E8]` is the live `CRenderConfig`. The smaller ones are inside it, and `render-options.csv` lists them all with their offset from there:
+
+| Part | Offset | Part | Offset |
+|---|---|---|---|
+| Environment | 0x420 | Terrain | 0x940 |
+| AntiPortal | 0x4C0 | Geometry | 0x9E0 |
+| Portals | 0x5D0 | Ambient | 0xAF0 |
+| Post effects | 0x670 | DeferredAmbient | 0xB88 |
+| Texture | 0x700 | Shadow | 0xC08 |
+| VolumetricFog | 0x788 | Resolution | 0xDB0 |
+| Water | 0x808 | VSync | 0xE80 |
+| Vegetation | 0x8C0 | | |
+
+**The shipped game still reads many of the developers' switches in every frame.** They are 4-byte numbers, 0 is normal, and anything else switches the thing off. Found in `0x47FE80`, `0x47F120` and `0x4D0620`:
+
+| Offset | Switch | Offset | Switch |
+|---|---|---|---|
+| 0x15C | DisableTerrain | 0x178 | DisableDecals |
+| 0x160 | DisableTerrainGrass | **0x17C** | **DisableFireUiPrimitives (the HUD)** |
+| 0x164 | DisableLightEffects | 0x180 | DisablePhoenixUiPrimitives |
+| 0x168 | DisableParticles | 0x184 | DisableClusters (bushes and clutter) |
+| 0x16C | DisableObjects | 0x188 | DisableTrees |
+| 0x170 | DisableSplinePrimitives | 0x460 | DisableSky |
+| 0x174 | DisablePrimitives | 0x464 | DisableRain |
+
+- Values instead of switches: `PostFXLevel` 0x6B0 (0 off), `ArtisticPost` 0x6B4, `GameDepthOfField` 0x6B8, `CinematicDepthOfField` 0x6BC, `ParticleBuffer` 0x6C0, `SSLRMode` 0x47C (0 to 3), `SSAO` 0xB4C, `LodScale` 0xA68, `SunShadowRange0` to `2` 0xC54 to 0xC5C, `LastGrassShadowCascade` 0xC90, `PCSSQuality` 0xC98, `ResolutionScale` 0x130, `ClusterInstancing` 0x1E8.
+- `ArtisticPost` and the two for depth of field are described as "Disable ...", but which number means off was not checked.
+- None of this was tried in the real game. The names and offsets come from the code that registers them, and `LodScale`, `KillLodScale` and `MinZoomFactor` agree with what was found before in another way.
+- `CSceneViewportRenderConfig` has the same kind of switches for one view (sun, fog, sky, clouds, water, particles, bloom, motion blur and more).
+- `CRenderWorldSettings` has all values for burning things, such as `FireGlowBrightnessEV` at `+0xD0` and `BurnSpeedScale` at `+0xD4`.
+
+### Shadows, reflections and particles
+
+- **Sun:** up to three cascades, one after the other, with the ranges `SunShadowRange0` to `2`. At night there are only two (`SunShadowNightRange`). `0x10F13E0` reads the ranges.
+- **Far away:** an "adaptive shadow map" (ASM). It keeps finished pieces in an atlas and only draws what is new (`0x52AF50`, `0x52CB20`, texts such as `CopyCacheToAtlas`). The next time of day is prepared and faded in (`ASMTimeOfDayLerpFactor`).
+- **Lamps:** the options start with `LLSM`. Things that don't move are kept, things that move are drawn again (`LLSMFrameDynamicUpdates` per frame).
+- **What is left out of shadows:** `MinProjectedRatio` 0xC88 skips small things.
+- **Reflections** on wet or shiny things are rays on the screen, so something outside the picture can't be reflected. Water also has real mirror pictures (`WaterReflectionQuality` 0x850, size at 0x85C and 0x860).
+- **Particles** are drawn at half size when `ParticleBuffer` is set. That is why the edges of smoke look soft.
 
 ### Drawing the game's models again
 
@@ -601,6 +990,27 @@ Confirmed in the game.
 - **Sun, moon and clouds are drawn later**, each on its own. They are known by names in the pixel shader: `FlareDiffuseSampler` or `CCelestialBodyShaderParameterProvider` for sun, glow and moon, and `CloudTexture`, `CloudTexture_Layer1` or `CloudHighMipTexture_Layer1` for clouds. That stars use a texture starting with `Star` is a guess.
 - The light on the world is not changed by any of this.
 
+### The glow of burning things (FireGlowEV)
+
+- **The setting:** `CRenderWorldSettings` (table `0x41AE890`, class getter `0x669090`, registered in `0x6A7D80`) holds what fire looks like and how it spreads: `clrColorBurning` `+0xB0`, `BorderMaxGlow` `+0xCC`, `FireGlowBrightnessEV` `+0xD0`, `BurnSpeedScale` `+0xD4`, then the masks and widths up to `DissolveBlendDistance` `+0x100`.
+- **The way to the shaders:** method 6 (`0x694FE0`) copies them once, when a world is loaded, into the object that the renderer reads (color `+0x118`, `BorderMaxGlow` `+0x134`, glow `+0x138`). In every frame `0x5A4020` takes them from there into the shaders' `CGlobalShaderParameterProvider`: `BurnColor` `+0x00`, `FireGlowEV` `+0xD0`. EV means exposure: each 1 more is twice as bright.
+- **That object is kept twice.** `0x3E7370()` gives the copy that the game may write (number at `0x4EBADC4`), `0x3EAD70()` the one that is being drawn (number at `0x4CBC640`). When both are the same one, the first function makes a new copy, so nothing is changed while it is drawn. Many systems hand their values over this way, so this is the place for changing what the renderer gets.
+- **The trainer** calls `0x3E7370()` in the player's update and writes only the glow and the color. The game's own values come back when the switch is off. That the values arrive was seen in the log of the real game.
+- **What you see of it is small.** It is about the line at which grass, trees and houses burn away. Flames are particles with their own shaders. Seen in the game: the glow was 12, the color 0.008 each, and +10 with white was hardly noticed.
+- **In the shaders:** grass (`ps_54e539dedb97512e`) paints that line with `BurnColor` and stores how much it glows, in 16 steps. The tile lighting (`cs_cade48f4`, `cs_87a20188`) adds color x (2^(`FireGlowEV` x glow + exposure) - (1 - glow) x 2^exposure) x 0.000183, limited to 8192. So the brightest part is at the limit early, and more steps only lift the weak parts.
+- **The width** is `CenterBurnlineWidth` (`+0x15C` in the renderer's copy) plus `TransitionToBurnlineWidth` (`+0x160`). The trainer can multiply both (seen).
+- Other values in the same shader buffer: `NormalizedTimeOfDay` `+0xCC`, `WetnessFactor` `+0x104`, `DirtFactor` `+0x108`, `IronSightFactor` `+0x10C`, wind from `+0x80`.
+
+### How simpler models are chosen (LOD)
+
+- Every model has a list of distances: `loddistances` with one `distance` each, in `CGeometryResourceLODMeta` (table `0x41A58B0`, registered in `0x5FC8E0`). Beyond each distance the next simpler model is taken, and beyond the last one nothing.
+- `CRenderGeometryConfig` (table `0x414DAB8`, registered in `0x377DF0`) scales these distances: `LodScale` `+0x88`, `KillLodScale` `+0x8C` (where things vanish), `MinZoomFactor` `+0xD4` (looking through a scope counts as closer), and the same for plants from `+0x78` on. These belong to the graphics settings.
+- **The settings in use** are one `CRenderConfig` (table `0x414DE40`), and the pointer to it is at `0x4EB73E8`. The settings of models are inside of it from `+0x9E0` on, so `LodScale` is at `+0xA68`, `KillLodScale` at `+0xA6C` and `MinZoomFactor` at `+0xAB4`. The field of view of the settings is at `+0x12C`. The game loads `engine\settings\DefaultRenderConfig.xml` for it and knows a second file, `OverrideRenderConfig.xml`.
+- **They can be changed while playing.** The game does it itself: the script function `SetExtremeZoomCamera` (`0x19E7CF0`) keeps the old `LodScale`, writes 0.1 and calls `0x3733E0(settings)`. A trainer could use the same place to show better models further away. Not tried.
+- **The scales for a model** come from `0x47DC50(out, settings, ?, model, view)`: model `+0x118` x `+0x11C` x `LodScale` x zoom at `out + 0x24`, and model `+0x120` x `+0x124` x `KillLodScale` x zoom at `out + 0x28`. The zoom comes from the view (`0x483180`) and is at least `MinZoomFactor`. The comparison with the distances comes after that, in its callers `0x49FBD0` and `0x4B1090`; the exact line was not looked up.
+- Bones have one too: `BoneLODDistance` (`+0x2A` of each bone), beyond which a bone is no longer moved by itself (the last part is a guess from the name).
+- Not found yet: the function that compares the distance, and where the settings in use are kept.
+
 ### Turning off depth of field
 
 Confirmed in the game.
@@ -608,7 +1018,7 @@ Confirmed in the game.
 - **What the world looks like** is kept by one object, `[[0x4CCBFF8] + 0x10]`. It mixes layers in every frame: list at `+0xB60`, count at `+0xB6C`, 0x110 bytes each. Weapons and aiming add layers of their own, with a weight at `+0xFC` of the layer.
 - **The settings of a layer** are at its `+0x40`, a `CEnvironmentDepthOfField` (table `0x4162390`): `+0x08` on, `+0x0C` focus distance, `+0x10` end of the near blur, `+0x14` start of the far blur, `+0x18` circle of confusion, `+0x1C` and `+0x1D` two switches. The settings of scripts and cutscenes are at `+0xD78` of the object itself.
 - **The mix:** `0x10BEE90(object, effect)` writes them into a `CScenePostFxDepthOfField`: `+0x10` on, then the four numbers from `+0x18`. It is on when any layer is on. `0x10EBEA0` does this once per frame, and adds the settings of scripts and those at `+0xAE0` (their meaning is a guess: zones or weather).
-- **Where the effect is:** `[object + 0x1110]` is a list of pointers, one for each kind of effect. The number for depth of field is at `0x4EBADC4`. The pointer goes to its second table, so take 8 off.
+- **Where the effect is:** `[object + 0x1110]` is a list of pointers, one for each kind of effect. The number at `0x4EBADC4` tells which one to use. It is not a number for depth of field, as was written here before, but the copy that the game writes in this frame. The pointer goes to its second table, so take 8 off.
 - **Turning it off:** the trainer clears the "on" byte of all these settings after the camera's update, and sets it again later.
 - The render settings also have `GameDepthOfField` ("Disable the InGame Depth of Field", an int at `+0x48` of a quality preset) and `bEnableDoF` (`+0x26` of `CSceneViewportRenderConfig`). Neither was tried.
 
@@ -690,27 +1100,42 @@ No name was found for `zm_dlc2_pap06`, `dlc3_pap_01`, `dlc3_pap_03`, `pap_dlc4_0
 ## 12. Open questions and guesses
 
 - The box of `CGraphicComponent` (`+0xA8`) looks right in the logs, but whether it is always relative to the body is a guess. The trainer accepts both.
-- The turning of the head (section 6) passes a test with the game's own code. How it looks in the real game is not confirmed yet.
-- Whether headlights and lamps use the same glow shader as the sun is not checked.
-- How the game picks a simpler model for far away people was not looked at. It decides how dense the wireframe looks at a distance.
+- The glow shader of the sun is a general one for lens flares: a picture (`FlareDiffuseSampler`) times a color times the exposure. One recorded frame used it 33 times. Which of those were lamps or headlights was not recorded, but changing the shader itself would change every flare.
+- Whether other values of `LodScale` and `KillLodScale` (section 11) work well while playing.
 - Particles such as smoke get their sunlight in vertex shaders, which are not patched.
-- The buffer value `FireGlowEV` in `CGlobalShaderParameterProvider` exists and is not used yet.
+- Autowall (section 9) and the width of the glow of burning things (section 11) come from code and pass tests outside of the game. The penetration crosshair shows autowall's sum for what is under the crosshair, which makes it easy to compare with real shots.
+- Which work of a frame is done by several cores at once, and whether the graphics options of section 11 react while playing.
 - `properties.csv` is incomplete, and it was read by a script that pairs each name with the number next to it. **Check an offset before writing to it.** Entries of nested groups can count from the start of the group.
 
-- What slows a thrown melee weapon down in the air (section 9) is not known.
-- How thrown things bounce and roll is not worked out, so the prediction ends at the first hit.
+- Whether a melee weapon already has its body while it is in the hand. The trainer's log says so (`not known in the hand`).
+- The prediction ends at the first hit. Drawing the bounces would also need the mass, the spin and the surface normal of each hit.
 - Which class moves things thrown by others was not seen.
 - Whether opened shop items stay open in a save game, and which countdowns on the screen are activities and which have names, was not tried.
+- Whether the uncovered map is saved: the part that writes the world into a save (`CWorldSaveable`, table `0x438FEA0`, method 9 `0x1769F00`) uses the time and `CPersistenceMgr`, but not the pointer to `CFogOfWarService` (`0x4FD2838`). So the map is saved through something else, or worked out again on loading. Method 15 of that service is protected code.
+- Section 10e to 10g: whether effects on the screen vanish with strength 0. The ways to NoClip, the list of outposts, the wingsuit settings and fast travel come from code and have to be tried in the game.
+- Section 3a: 102,000 functions are known only by who calls them or not at all, and 73,000 belong to classes without a known name.
+
+## 12a. Start options
+
+The game reads its command line in many places (`start-options.csv`, 106 options). In Ubisoft Connect they go into the game's launch arguments. Most were for the developers, and **none was tried**, so some may do nothing:
+
+- `-gravityMultiplier=` (`0x201A40`): a number for gravity, read once when the game starts.
+- `-cpuaffinities` (`0x202100`): binds each worker to its core.
+- `-nomip0` (`0x3414D0`): leaves out the sharpest textures, which saves memory.
+- `-RenderProfile_GPU`: takes the default settings of another graphics card class.
+- `-ingamebenchmark`, `-run_benchmark`, `-run_benchmark_autoexit`: the benchmark.
+- `-exec` and `-execline` (`0x1CA4C90`): hand over a file or a line of console commands when a campaign starts. The same function has the texts `cheat_GodMode 2` and `multi_SkipIntroMovie 3`. The earlier ones (`-earlyexec`) go to an empty function, so they do nothing. Whether the later ones reach a working console is open.
 
 ## 13. How to continue
 
-1. **For something with a name:** search `script-functions.csv`, then `classes.csv`, then `properties.csv`.
+1. **For something with a name:** search `functions.csv` (in `functions.zip`) for its texts and classes, then `script-functions.csv`, `services.csv` and `properties.csv`. `enums.csv` tells what the numbers in a state mean.
 2. **For a class:** take its method table, and look at who uses the class getter.
 3. **For a value in a setting:** open the function that registers it, take the offset, and search the code for that offset.
-4. **For something you can see:** use the trainer's Picker page on it. `draws.txt` in the `pickN` folder lists every draw, and `*` marks those that changed the pixel, with its value before and after (half floats in hex, low byte first). The shaders themselves are in the `shaders` folder next to it.
-5. **If a swapped table slot does nothing**, look for direct calls to the function. The game often skips the table, as with the fire rate. Then change the value that the function reads.
-6. **Prefer swapping a pointer in a table** to patching code, and check the expected pointer or the first bytes first. `Resolve`, `Is` and `Swap` in `src\game\memory.h` do this.
-7. **Read the game's data inside `Guarded`**, so that a wrong guess switches off one feature and does not crash the game. It can't be used inside itself.
-8. **After a game update** the time stamp differs and the trainer switches these features off. Class names, script names, property names and bone names stay the best way to find everything again. Offsets inside objects often stay, addresses do not.
+4. **For a setting of the engine:** search `settings.csv` (1068 entries, many with the developers' description).
+5. **For something you can see:** use the trainer's Picker page on it. `draws.txt` in the `pickN` folder lists every draw, and `*` marks those that changed the pixel, with its value before and after (half floats in hex, low byte first). The shaders themselves are in the `shaders` folder next to it.
+6. **If a swapped table slot does nothing**, look for direct calls to the function. The game often skips the table, as with the fire rate. Then change the value that the function reads.
+7. **Prefer swapping a pointer in a table** to patching code, and check the expected pointer or the first bytes first. `Resolve`, `Is` and `Swap` in `src\game\memory.h` do this.
+8. **Read the game's data inside `Guarded`**, so that a wrong guess switches off one feature and does not crash the game. It can't be used inside itself.
+9. **After a game update** the time stamp differs and the trainer switches these features off. Class names, script names, property names and bone names stay the best way to find everything again. Offsets inside objects often stay, addresses do not.
 
 The trainer is for the solo campaign. It stays out when Easy Anti-Cheat runs, and nothing here is about getting around that. Rename `winmm.dll` before co-op or Arcade.

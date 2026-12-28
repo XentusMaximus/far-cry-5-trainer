@@ -1,0 +1,107 @@
+option,read in
+-RenderProfile_GPU,0x3727a0
+-affinity,0x3173360
+-ai_vehicle_historytracking,0x295c910
+-allrigidchars,0xecb4a0
+-alwaysbloomberg,0xeccd50
+-autonetworkcpuprofiler,0xa0b720
+-autonetworkprofiler,0xa0b720
+-bloombergguid,0xeccd50
+-bloombergmetalog,0xeccd50
+-bloombergnetworkprofiler,0xa0b720
+-bloombergreporter,0xeccd50
+-bloombergspamcap,0xeccd50
+-bloombergstats,0xecb4a0
+-bloombergtracedebug,0xeccd50
+-bloomberguser,0xeccd50
+-client,0xd597d0 0x1c770d0 0x3173360
+-consolemode,0xd597d0 0x1281280 0x1574db0
+-coop,0xd597d0 0x9b030
+-cpuaffinities,0x5b314f0
+-d3dmts,0x3173360
+-darespyport,0xecb4a0
+-daresync,0xecb4a0
+-debugFramerateCameras,0x1c57f90
+-dedicated,0x3173360
+-demoType,0x1c57f90 0x1ca4b10
+-disableSectorCollision,0x3173360
+-disablebloomberg,0xeccd50
+-disablebloombergassert,0xeccd50
+-disablebufferedinput,0x1c44780
+-disableplayersetuponquicklaunch,0x1c44780
+-disabletutorials,0x169c9d0
+-dlc_mars_coop,0x9b030
+-dlc_vietnam_coop,0x9b030
+-dlc_zombies,0x9b030
+-earlyexec,0x1eb74e0
+-earlyexecline,0x1eb74e0
+-editormap,0xd597d0 0x9b030
+-editorpc,0x12e0bc0 0x1c770d0 0x3173360
+-editorpvp,0x9b030
+-enableinputdevicepriority,0x1c44780
+-enablesoundprofilingcounters,0xecb4a0
+-exec,0x1c57f90
+-execline,0x1c57f90
+-father_mode_coop,0x9b030
+-floatexceptions,0x3173360
+-forceLoadAllSectors,0x3173360
+-forceTrafficFeedEnable,0x1e96800
+-gravityMultiplier,0x201a40
+-host,0xd597d0 0x1c57f90 0x1c770d0
+-httpproxy,0x13f8270
+-httpproxyport,0x13f8270
+-ignoreSaveSpawnPoint,0x1c58b90
+-ingamebenchmark,0x9b030
+-loadsavegame,0x1c589d0
+-localminidump,0xeccd50
+-localoverridetest,0x13c2540
+-logFile,0x1c44780
+-mpworld,0xd597d0
+-nbphysicworker,0xecb4a0
+-newcampaignexec,0x238cbb0
+-newcampaignexecline,0x238cbb0
+-noabsmousecoords,0x1c44780
+-nobfnotsupportedanymore,0x1c44780
+-nobloomberg,0xeccd50
+-nocompile,0x1c44780
+-noexmouse,0x1c44780
+-nolocdebugcharacter,0x1ca4b10
+-nomip0,0x3414d0
+-nomouse,0xd597d0 0x1c44780
+-nopad,0x1c44780
+-norender,0x1c44780 0x3173360
+-noreverb,0xecb4a0
+-norigidchars,0xecb4a0
+-nosndocc,0xecb4a0
+-nosound,0xecb4a0
+-nospawneval,0x160db90
+-numclients,0x1c590b0
+-pad,0xd597d0 0x3173360
+-password,0x2f6410 0x3173360
+-physicworkeraff,0xecb4a0
+-quarantine,0x1d9e00
+-run_benchmark,0x1eb74e0 0x31723d0
+-run_benchmark_autoexit,0x1eb74e0 0x31723d0
+-runscriptindebug,0x1c44780
+-scansectors,0x1c44780
+-service,0xecb4a0
+-showprocessinfo,0x3173360
+-silentbloomberg,0xeccd50
+-simplephysallocator,0xecb4a0
+-soft3d,0x3bd1d0
+-spawn,0x1c58b90
+-spawnangle,0x1c58b90
+-spawnmap,0x1e9d290 0x1c58b90
+-spawnpos,0x1c58b90
+-specialversiontype,0xecd720
+-splitscreen,0x3173360
+-splitscreen4,0x3173360
+-stormupdatetimeslice,0xa00360
+-usespawnposasreload,0x1c58b90
+-world,0xd597d0 0x1c770d0
+-xmlsaves,0x13f8270
+-xpos,0x3173360
+-xres,0x3173360
+-ypos,0x3173360
+-yres,0x3173360
+-zombieai,0x295c910

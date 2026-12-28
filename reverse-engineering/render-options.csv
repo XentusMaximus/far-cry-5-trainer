@@ -1,0 +1,241 @@
+offset from the live settings (hex),class,name,description,read by (found so far)
+58,CRenderConfig,VideoModeProfileFullscreen,,
+a0,CRenderConfig,VideoModeProfileWindow,,
+e8,CRenderConfig,VideoModeProfile,,
+ec,CRenderConfig,MultimonitorMode,In-game UI display mode on multimonitor systems,0x3c3190
+f0,CRenderConfig,MainMonitor,,
+f4,CRenderConfig,WindowPosition,,
+108,CRenderConfig,HDTexturesEnabled,,0x3b3210
+10c,CRenderConfig,FrameRateLockEnabled,,
+110,CRenderConfig,FrameRateLock,,
+114,CRenderConfig,AntiAliasingMode,,
+118,CRenderConfig,MotionBlur,Disable the Motion Blur.,
+12c,CRenderConfig,Set FOV,,
+130,CRenderConfig,ResolutionScale,,
+134,CRenderConfig,CameraViewCenterOffsetX,View center horizontal offset [-1..1],0x30b9540 0xc025a0
+138,CRenderConfig,CameraViewCenterOffsetY,View center vertical offset [-1..1],
+13c,CRenderConfig,DynamicResolutionEnabled,,
+140,CRenderConfig,DynamicResolutionFrameRateLimit,,
+144,CRenderConfig,SafeFrameAreaWidth,Control width of safe frame (in percent of screen width),0x7968d7f
+148,CRenderConfig,SafeFrameAreaHeight,Control width of safeframe (in percent of screen height),0x7968d7f
+14c,CRenderConfig,NearPassZMin,,0x69a32af
+150,CRenderConfig,NearPassZMax,,
+154,CRenderConfig,WaterDisplayDebug,Draw water debug.,
+158,CRenderConfig,DisableDynamicLigths,Disable the dynamic lights.,
+15c,CRenderConfig,DisableTerrain,Disable the terrain.,0x47fe80
+160,CRenderConfig,DisableTerrainGrass,Disable the terrain grass.,0x47fe80
+164,CRenderConfig,DisableLightEffects,Disable the lights effects.,0x47fe80
+168,CRenderConfig,DisableParticles,Disable the particles.,0x47fe80
+16c,CRenderConfig,DisableObjects,Disable the objects.,0x47fe80
+170,CRenderConfig,DisableSplinePrimitives,Disable the spline primitives.,0x47fe80
+174,CRenderConfig,DisablePrimitives,Disable the primitives.,0x47f120 0x47fe80
+178,CRenderConfig,DisableDecals,Disable the decals primitives.,0x47fe80
+17c,CRenderConfig,DisableFireUiPrimitives,Disable the Fire Ui primitives.,0x47f120
+180,CRenderConfig,DisablePhoenixUiPrimitives,Disable the Phoenix Ui primitives.,0x47f120 0x47fe80
+184,CRenderConfig,DisableClusters,Disable clusters.,0x47fe80
+188,CRenderConfig,DisableTrees,Disable trees.,0x47fe80
+18c,CRenderConfig,DisableAntiPortals,Disable anti portals.,
+190,CRenderConfig,DisablePortalSystem,,0x84f7e10
+194,CRenderConfig,DisableOcclusionMeshes,Disable occlusion meshes.,
+198,CRenderConfig,DisableLoadingMip0,Disable loading of _mip0.xbt files.,
+1a0,CRenderConfig,SectorAmbientSingleFrame,Completely update a sector ambient texture in a single frame (speeds u,
+1a4,CRenderConfig,UpdateCullingCamera,Update the culling camera.,0x4ec612
+1a8,CRenderConfig,UpdateRenderCamera,Update the rendering camera.,0x4ec72e
+1ac,CRenderConfig,DisableVisibilityTest,Disable visibility test.,
+1b0,CRenderConfig,DisplaySafeFrame,Disable safe frame.,
+1b4,CRenderConfig,DisplayAspectRatioArea,Display 4:3 (value 4) or 16:9 (value 16) area in every viewports.,
+1b8,CRenderConfig,DisplayVisibilityNodes,Display bounding sphere of visibility nodes.,
+1bc,CRenderConfig,DisplayVisibilityNodesDistance,Stop displaying bounding sphere of visibility nodes beyond this distan,
+1c0,CRenderConfig,DebugWaterPlaneIndex,Index of camera's plane to debug or -1 for nothing.,
+1c4,CRenderConfig,DisplayText,Display text.,0x47f120 0x47fe80
+1c8,CRenderConfig,DisplayLines,Display lines.,0x47f120 0x47fe80
+1cc,CRenderConfig,DisableLocalGrassForce,"Disable local grass force (from helicopters, etc.)",0x4db65b
+1d0,CRenderConfig,LocalGrassForceNoiseScale,Local grass force noise scale,
+1d4,CRenderConfig,LocalGrassForceNoiseStrength,Local grass force noise strength,
+1d8,CRenderConfig,LocalGrassForceLightingStrength,Local grass force lighting strength,
+1dc,CRenderConfig,GPUMaxBufferedFrames,Max number of frames buffered by the GPU. (-1 to disable),
+1e0,CRenderConfig,DisableRendering,Disable rendering.,
+1e4,CRenderConfig,DisableMeshMerging,Disable mesh merging.,
+1e8,CRenderConfig,ClusterInstancing,"0: no instancing, 1:static instancing, 2:dynamic instancing.",
+1ec,CRenderConfig,LightProfilesPoolSize,,0x5c33f0
+1f0,CRenderConfig,GrassMotionFrenquency,Grass motion frequency.,
+1f4,CRenderConfig,GrassMotionFrenquency2,Grass motion frequency2.,
+1f8,CRenderConfig,GrassMotionOnSlope,Grass motion frequency on slope.,
+1fc,CRenderConfig,GrassMotionPerturbationSin1,Grass motion perturbation sin1.,
+200,CRenderConfig,GrassMotionPerturbationSin2,Grass motion perturbation sin2.,
+204,CRenderConfig,GrassMotionPerturbationRadius1,Grass motion perturbation radius1.,
+208,CRenderConfig,GrassMotionPerturbationRadius2,Grass motion perturbation radius2.,
+20c,CRenderConfig,ClustersZPassMaxLOD,Control last LOD index present in depth pass,
+210,CRenderConfig,ShowFPS,"Display FPS level(0, 1, 2...)",
+214,CRenderConfig,Brightness,Brightness.,
+218,CRenderConfig,Contrast,Contrast.,
+21c,CRenderConfig,GammaRamp,Gamma ramp.,
+220,CRenderConfig,GammaMaximum,,
+224,CRenderConfig,HDRReferenceWhiteNits,HDR reference white nits.,0x6b86150
+228,CRenderConfig,CalibrationScreensShown,,
+229,CRenderConfig,HDRCalibrationScreensShown,,
+22c,CRenderConfig,ShowDynVBAllocStats,Dyn VB Alloc stats,
+230,CRenderConfig,AllowAsynchShaderLoading,,
+234,CRenderConfig,MaxShadersToPreload,Max shaders to preload,
+238,CRenderConfig,MaxShaderObjectToCreateRuntime,Max shaders to create per frame (in game),
+23c,CRenderConfig,MaxShaderObjectToCreateLoadtime,Max shaders to create per frame (loading),0x17cbb10
+240,CRenderConfig,MaxShaderObjectToProcessLoadtime,Max pending shaders to process per frame (loading),
+244,CRenderConfig,SafeAreaBlackBorderPercentHDX,Control width of black border (in percent of screen width) optim for H,
+248,CRenderConfig,SafeAreaBlackBorderPercentHDY,Control height of black border (in percent of screen height) optim for,
+24c,CRenderConfig,SafeAreaBlackBorderPercentSDX,Control width of black border (in percent of screen width) optim for S,
+250,CRenderConfig,SafeAreaBlackBorderPercentSDY,Control height of black border (in percent of screen height) optim for,
+258,CRenderConfig,ConsoleQualityMode,"0: resolution, 1: graphics",
+260,CRenderConfig,RenderQuality,,
+298,CRenderConfig,CustomQuality,,
+3e8,CRenderConfig,Environment,,
+460,CRenderEnvironmentConfig,DisableSky,Disable the sky.,0x4d0620 0x6e475e0
+464,CRenderEnvironmentConfig,DisableRain,Disable the rain.,0x1095ac0 0x9954700
+468,CRenderEnvironmentConfig,RainNumSplashesPerSecond,Set the num of rain splashes per second.,0x1095b42
+46c,CRenderEnvironmentConfig,DisableGodRayCloudMasking,Disable god ray cloud masking.,
+470,CRenderEnvironmentConfig,HighQualityParticles,Enable high quality particles.,
+474,CRenderEnvironmentConfig,HighResCinematicParticles,Enable high res cinematic particles.,0x58b2c0
+47c,CRenderEnvironmentConfig,SSLRMode,"SSLR Mode. 0 - Disabled, 1 - Low, 2 - Normal, 3 - High",
+480,CRenderEnvironmentConfig,EnvironmentMapLOD,"Environment map size (power of '2': 7->128, 8->256, ...)",0x6ae4c00
+488,CRenderConfig,AntiPortal,,
+500,CAntiPortalConfig,AntiPortalUseBoxTest,"Use aabb test if sphere test fails, but center is inside.",
+504,CAntiPortalConfig,AntiPortalKillDistanceScale,Scale anti-portal kill distance.,
+508,CAntiPortalConfig,AntiPortalKillDistanceFromCenter,Test kill distance from center of occluder.,
+50c,CAntiPortalConfig,AntiPortalMaxTestPlanes,Cap the number of planes to test.,
+510,CAntiPortalConfig,AntiPortalSelfCulling,Test portals against other portals.,
+598,CRenderConfig,Portals,,
+610,CPortalConfig,DisablePortals,Disable usage of the portal system.,
+614,CPortalConfig,PortalUseOcclusionCulling,Allow portals to be occluded by anti-portals.,
+618,CPortalConfig,PortalKillDistance,Kill distance from camera to the center of the portal.,
+61c,CPortalConfig,PortalUseGlobalOutdoorTest,Make only one outdoor test for non-clipped camera frustum.,
+620,CPortalConfig,PortalMaxOutdoorTests,Maximum number of outdoor tests made recursively.,
+624,CPortalConfig,PortalMaxIndoorTests,Maximum number of indoor tests made recursively.,
+628,CPortalConfig,DrawObjectSpheres,Debug drawing of all objects that belong to at least one room.,
+62c,CPortalConfig,DrawPortalSpheres,Debug drawing of all portals' spheres.,
+630,CPortalConfig,DrawSectors,Debug drawing of world sectors.,
+634,CPortalConfig,DrawPortalFrustums,Debug drawing of clipped portal frustums.,
+638,CRenderConfig,Post,,
+6b0,CRenderPostFxConfig,PostFXLevel,"Set the postfx level (0 off, 1 sd, 2 hd).",0x1ba7730 0x47fe80 0x4d3c93 0x69c49f0
+6b4,CRenderPostFxConfig,ArtisticPost,Disable the artistic post.,0x47fe80 0x4d3c93 0x69c49f0
+6b8,CRenderPostFxConfig,GameDepthOfField,Disable the InGame Depth of Field.,0x30b9540 0x4d3c93 0x69c49f0
+6bc,CRenderPostFxConfig,CinematicDepthOfField,Disable the Cinematic Depth of Field.,0x4d3c93 0x69c49f0
+6c0,CRenderPostFxConfig,ParticleBuffer,Use offscreen buffer for particles.,0x58b2c0 0x58b4e9
+6c8,CRenderConfig,Texture,,
+740,CRenderTextureConfig,TextureFilteringQuality,,
+744,CRenderTextureConfig,ClampMipLevels,,
+748,CRenderTextureConfig,SkipTopMips,Number skiped top mips. Applied on texture reloading.,0x3b3210
+750,CRenderConfig,VolumetricFog,,
+7c8,CRenderVolumetricFogConfig,VolumetricFogValue,,
+7d0,CRenderConfig,Water,,
+848,CRenderWaterConfig,DisableWater,Disable water.,
+84c,CRenderWaterConfig,WaterReflectionCoverRatioThreshold,Control minimum radius of objects in reflection.,
+850,CRenderWaterConfig,WaterReflectionQuality,Change the water reflection level.,
+854,CRenderWaterConfig,DisableSplinesInReflection,Disable splines in reflection.,
+858,CRenderWaterConfig,ReflectionMaxDistanceScaleModifier,Modifier on current kill distance scale in the reflection.,
+85c,CRenderWaterConfig,ReflectionTextureSizeX,,
+860,CRenderWaterConfig,ReflectionTextureSizeY,,
+864,CRenderWaterConfig,WaterRefraction,Enable water refraction.,0x4d0620
+868,CRenderWaterConfig,WaterDisableVisibilityTest,Disable water visibility test.,
+86c,CRenderWaterConfig,OceanShoreEffect,Enable Ocean Shore Effect.,0x5917df
+870,CRenderWaterConfig,ProtoDisplacement,Enable ocean displacement proto.,
+874,CRenderWaterConfig,OceanRealReflection,Enable ocean reflection.,0x69fff30 0x6a123a3
+878,CRenderWaterConfig,NumWaterReflectionPlanes,,
+87c,CRenderWaterConfig,OceanLODDistance0,Closest ocean LOD distance.,
+888,CRenderConfig,Vegetation,,
+900,CRenderVegetationConfig,TreeLeavesClusterLODScale,Tree leaves cluster LOD Scale.,0x642834
+908,CRenderConfig,Terrain,,
+980,CRenderTerrainConfig,TerrainGeometryLODBias,Geometry LOD level. Higher values give  greater LOD distances.,0x6bb6af0 0x6d1aac0
+984,CRenderTerrainConfig,EnableVirtualTexture,Support terrain virtual texture on this platform.,0x47fe80 0x58dcdb 0x5a4c5c 0x645920 0x865aca0 0xc9aad0
+98c,CRenderTerrainConfig,VirtualTextureUpdateAll,Update all mips in terrain virtual texture.,
+990,CRenderTerrainConfig,VirtualTextureRenderingTimeThreshold,Virtual texture max rendering time per frame.,
+994,CRenderTerrainConfig,VirtualTextureRenderingFrameJobBudget,Virtual texture max rendering frame jobs per frame.,
+998,CRenderTerrainConfig,VirtualTextureRenderingTimeThresholdIGE,Virtual texture max rendering time per frame in IGE.,
+99c,CRenderTerrainConfig,VirtualTextureRenderingFrameJobBudgetIGE,Virtual texture max rendering frame jobs per frame in IGE.,
+9a0,CRenderTerrainConfig,VirtualTextureLODBias,Adjust terrain virtual texture sampling mip level.,
+9a8,CRenderConfig,Geometry,,
+a58,CRenderGeometryConfig,TreesVistaMinViewDistanceScale,Controls minimal view distance of vista trees.,
+a5c,CRenderGeometryConfig,ClustersLodScale,Change the clusters LOD scale.,
+a60,CRenderGeometryConfig,GrassClustersLodScale,Change the grass clusters LOD scale.,
+a64,CRenderGeometryConfig,ClustersMaxCountMultiplier,Change the multiplier applied to the maximum number of cluster instanc,
+a68,CRenderGeometryConfig,LodScale,Change the LOD scale.,0x19e7cf0
+a6c,CRenderGeometryConfig,KillLodScale,Change the Kill LOD scale.,0x3151540
+a70,CRenderGeometryConfig,ClusterZoomFactorScale,Change the clusters zoom factor scale.,
+a74,CRenderGeometryConfig,DetailDistanceScaleModifier,Change the Detail Objects LOD scale. 0 means no detail object.,
+a78,CRenderGeometryConfig,MaxDecalCount,Max decal count for all types,
+a7c,CRenderGeometryConfig,MaxDecalCountPerType,Max decal count per type,
+a80,CRenderGeometryConfig,DecalClusterCullRadius,Cull clustering distance of decals,
+a84,CRenderGeometryConfig,DecalClusterCullMaximum,Max number of decals that can be in cluster range when a decal is plac,
+a88,CRenderGeometryConfig,GraphicObjectMinSize,Scene object min projected size.,
+a8c,CRenderGeometryConfig,TreeNodeMinSize,Tree node min projected size.,
+a90,CRenderGeometryConfig,ClusterObjectMinSize,Cluster object min projected size.,
+a94,CRenderGeometryConfig,GraphicObjectMinSizeShadowScale,Scene object min projected size shadow scale.,
+a98,CRenderGeometryConfig,TreeMinSizeShadowScale,Tree min projected size shadow scale.,
+a9c,CRenderGeometryConfig,ClusterObjectMinSizeShadowScale,Cluster object min projected size shadow scale.,
+aa0,CRenderGeometryConfig,LocalLightShadowGraphicObjectMinSize,,
+aa4,CRenderGeometryConfig,LocalLightShadowTreeNodeMinSize,,
+aa8,CRenderGeometryConfig,LocalLightShadowClusterObjectMinSize,,
+aac,CRenderGeometryConfig,SceneObjectDepthPassMinSize,Scene object min projected size for depth pass.,
+ab0,CRenderGeometryConfig,DisableGraphicObjectInstancing,Disables gfx obj instancing,
+ab4,CRenderGeometryConfig,MinZoomFactor,Lower bound zoom LOD scale.,
+ab8,CRenderConfig,Ambient,,
+b30,CRenderAmbientConfig,DisableSectorAmbient,Disable sector ambient.,0x6b02650
+b34,CRenderAmbientConfig,ShadowMapSize,,
+b38,CRenderAmbientConfig,SectorCountX,Number of sector included in the sector ambient texture (X),
+b3c,CRenderAmbientConfig,SectorCountY,Number of sector included in the sector ambient texture (Y),
+b40,CRenderAmbientConfig,SectorTextureSize,,
+b44,CRenderAmbientConfig,BlurQuality,,
+b48,CRenderAmbientConfig,MinProjectedRatio,,
+b4c,CRenderAmbientConfig,SSAO,Use SSAO,0x4d0620
+b50,CRenderConfig,DeferredAmbient,,
+bb8,CRenderDeferredAmbientConfig,EnableDeferredAmbient,,
+bbc,CRenderDeferredAmbientConfig,OnlyGlobalAmbient,Only use the global ambient,
+bd0,CRenderConfig,Shadow,,
+c4c,CRenderShadowConfig,DisableShadow,Disable the shadow.,
+c50,CRenderShadowConfig,SunShadowFadeRange,Fade to long range shadow range.,
+c54,CRenderShadowConfig,SunShadowRange0,Change shadow range.,0x10f13e0
+c58,CRenderShadowConfig,SunShadowRange1,,0x10f13e0
+c5c,CRenderShadowConfig,SunShadowRange2,,0x10f13e0
+c60,CRenderShadowConfig,SunShadowNightRange,Change shadow night range for CSM 1 and 2.,
+c64,CRenderShadowConfig,SunShadowNightRangeMorningBlendStartTime,Morning start time for blending back to 3 CSM slices.,
+c68,CRenderShadowConfig,SunShadowNightRangeMorningBlendEndTime,Morning end time for blending back to 3 CSM slices.,
+c6c,CRenderShadowConfig,SunShadowNightRangeNightBlendStartTime,Night start time for blending to 2 CSM slices.,
+c70,CRenderShadowConfig,SunShadowNightRangeNightBlendEndTime,,
+c74,CRenderShadowConfig,DisableShadowNightRange,Disable shadow specific night range.,0x10f13e0
+c78,CRenderShadowConfig,CascadedShadowMapSize,Texture size of the cascaded shadow maps.,
+c7c,CRenderShadowConfig,RainShadowMapSize,,
+c80,CRenderShadowConfig,CascadedShadowMapMSAA,Render cascaded shadow maps quarter res with 4xMSAA.,
+c88,CRenderShadowConfig,MinProjectedRatio,Controls the minimum projected ratio to skip objects in the shadow.,
+c8c,CRenderShadowConfig,ForceLeafSingleSlice,The renderer will use only one slice of shadow to render leaf. Ex: if ,
+c90,CRenderShadowConfig,LastGrassShadowCascade,Last cascade where grass is rendered.,0x59e3db
+c94,CRenderShadowConfig,EnableSSLS,Enable screen space local shadows.,
+c98,CRenderShadowConfig,PCSSQuality,"Variable penumbra soft shadows via PCSS : 0 - disabled, 1 - default qu",
+c9c,CRenderShadowConfig,LLSMPersistentDepthTextureWidth,,
+ca0,CRenderShadowConfig,LLSMPersistentDepthTextureHeight,,
+ca4,CRenderShadowConfig,LLSMStaticShadowMapsRectHeight,,
+ca8,CRenderShadowConfig,LLSMEnableDynamicLightsCaching,Enables addional RAM to cache dynamic lights.,
+cac,CRenderShadowConfig,LLSMStaticShadowMapWidth,,
+cb0,CRenderShadowConfig,LLSMStaticShadowMapHeight,,
+cb4,CRenderShadowConfig,LLSMFrameDynamicUpdates,,
+cb8,CRenderShadowConfig,LLSMFilteringQuality,Local lights shadows quality of filtering.,
+d78,CRenderConfig,Resolution,,
+de0,CRenderResolutionConfig,NativeResolutionX,Native resolution width on console,
+de4,CRenderResolutionConfig,NativeResolutionY,Native resolution height on console,
+de8,CRenderResolutionConfig,SubResolutionEnable,Enable rendering to the sub resolution before scaling to native resolu,
+dec,CRenderResolutionConfig,SubResolutionX,Width of the sub resolution in pixels,
+df0,CRenderResolutionConfig,SubResolutionY,Height of the sub resolution in pixels,
+df4,CRenderResolutionConfig,SubResolutionScaleX,Width of the sub resolution as a scale of the native resolution,
+df8,CRenderResolutionConfig,SubResolutionScaleY,Height of the sub resolution as a scale of the native resolution,
+dfc,CRenderResolutionConfig,DynamicResolutionEnable,Enable rendering with dynamic sub resolution,
+e00,CRenderResolutionConfig,DynamicResolutionDefaultWidth,Default width of the dynamic resolution in pixels,
+e04,CRenderResolutionConfig,DynamicResolutionDefaultHeight,Default Height of the dynamic resolution in pixels,
+e08,CRenderResolutionConfig,DynamicResolutionMaxWidth,Maximum width of the dynamic resolution in pixels,
+e0c,CRenderResolutionConfig,DynamicResolutionMaxHeight,Maximum height of the dynamic resolution in pixels,
+e30,CRenderResolutionConfig,DynamicResolutionGPURaiseMargin,Margin below GPU budget at which we raise resolution (ms),
+e34,CRenderResolutionConfig,DynamicResolutionGPUFixedCost,GPU frame time unaffected by dynamic resolution for our compensation c,
+e38,CRenderResolutionConfig,DynamicResolutionCPUBudget,Fixed CPU budget after which we disable dynamic resolution (ms),
+e3c,CRenderResolutionConfig,DynamicResolutionWaitFrames,Number of frames to wait before raising resolution,
+e40,CRenderResolutionConfig,UIOffscreenRenderingResolutionX,UI offscreen rendering resolution width on console,
+e44,CRenderResolutionConfig,UIOffscreenRenderingResolutionY,UI offscreen rendering resolution height on console,
+e48,CRenderConfig,VSync,,
+eb0,CRenderVSyncConfig,VSyncFrames,,0x1373000 0x6f0a9b0
+eb4,CRenderVSyncConfig,VSyncWindow,,
+eb8,CRenderVSyncConfig,VSyncEnabled,Set number of vsync frames.,0x1373000 0x6f0a9b0

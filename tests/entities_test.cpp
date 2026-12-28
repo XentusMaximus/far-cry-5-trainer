@@ -9,7 +9,13 @@
 #include "../src/game/hidden.cpp"
 #include "../src/game/names.cpp"
 #include "../src/cheats/aim.cpp"
+#include "../src/cheats/aura.cpp"
 #include "../src/cheats/blur.cpp"
+#include "../src/cheats/burning.cpp"
+#include "../src/cheats/penetration.cpp"
+#include "../src/cheats/dummy.cpp"
+#include "../src/cheats/clock.cpp"
+#include "../src/cheats/vehicle.cpp"
 #include "../src/cheats/bob.cpp"
 #include "../src/cheats/classics.cpp"
 #include "../src/cheats/damage.cpp"
@@ -50,7 +56,7 @@ struct Fake {
         Put(pawn, 8, handle); Put(handle, 0, id); Put(handle, 8, LONG(1)); Put(handle, 0x10, entity); Put(entity, 8, id);
         Put(entity, 0x60, x); Put(entity, 0x64, 20.0f); Put(entity, 0x68, 30.0f);
         void** list = reinterpret_cast<void**>(New(64));
-        uint8_t* counters = New(256);
+        uint8_t* counters = New(1024);
         auto table = [](void* type) { void** t = reinterpret_cast<void**>(New(1024)); t[1] = type; return t; };
         void** g = table(reinterpret_cast<void*>(&GraphicType));
         g[kSkeletonIndex] = reinterpret_cast<void*>(&Skeleton);
@@ -675,6 +681,207 @@ static void TestBlur(uint8_t* base) {
     CHECK(!BlurWorks());
     SetBlurOff(false); InterlockedExchange(&g_blurWorks, 1);
     Put(base, kWorldLook, worldWas); Put(base, kBlurPlace, placeWas);
+}
+
+// The glow of burning things, on a made-up copy of what is drawn.
+static void TestBurning(uint8_t*) {
+    uint8_t* world = New(0x400);
+    auto glow = [&] { return At<float>(world, kBurnGlow); };
+    auto red = [&] { return At<float>(world, kBurnColor); };
+    Put(world, kBurnGlow, 3.0f); Put(world, kBurnColor, 0.5f);
+    g_burnOn = 0; FollowBurning(); CHECK(!g_worldForDrawing);
+    CHECK(Resolve(kWorldForDrawing, g_worldForDrawing));
+    CHECK(g_worldForDrawing() == nullptr);  // before a world is there
+    static uint8_t* there; there = world;
+    g_worldForDrawing = [] { return static_cast<Object*>(there); };
+    Burning b; b.on = true; b.steps = 2;
+    SetBurning(b); FollowBurning(); FollowBurning();
+    CHECK(BurningWorks() && glow() == 5 && red() == 0.5f);
+    Put(world, kBurnGlow, 1.0f); FollowBurning(); CHECK(glow() == 3);  // the game wrote another one
+    b.steps = -1; b.recolor = true; b.color[0] = 0.25f; SetBurning(b); FollowBurning(); CHECK(glow() == 0 && red() == 0.25f);
+    b.recolor = false; SetBurning(b); FollowBurning(); CHECK(glow() == 0 && red() == 0.5f);
+    b.on = false; SetBurning(b); FollowBurning(); FollowBurning(); CHECK(glow() == 1 && red() == 0.5f);
+    Put(world, kBurnMiddle, 0.02f); Put(world, kBurnEdge, 0.1f);
+    b.on = true; b.width = 5; SetBurning(b); FollowBurning(); FollowBurning();
+    CHECK(std::fabs(At<float>(world, kBurnMiddle) - 0.1f) < 1e-5f && std::fabs(At<float>(world, kBurnEdge) - 0.5f) < 1e-5f);
+    b.width = 1; SetBurning(b); FollowBurning(); CHECK(At<float>(world, kBurnMiddle) == 0.02f && At<float>(world, kBurnEdge) == 0.1f);
+    b.on = false; SetBurning(b); FollowBurning();
+    there = nullptr; b.on = true; SetBurning(b); FollowBurning(); CHECK(BurningWorks());
+    there = world; Put(world, kBurnGlow, 1e9f); FollowBurning(); CHECK(!BurningWorks() && glow() == 1e9f);
+    SetBurning(Burning()); InterlockedExchange(&g_burnWorks, 1); g_worldForDrawing = nullptr;
+    g_keptGlow = {}; for (Kept& k : g_keptColor) k = {}; for (Kept& k : g_keptWidth) k = {};
+}
+
+// The clock, with the game's own function for the time on a made-up look of the world.
+static void TestClock(uint8_t* base) {
+    uint8_t *holder = New(64), *look = New(0x4000);
+    void* worldWas = At<void*>(base, kWorldLook);
+    Put(base, kWorldLook, holder); Put(holder, 0x10, look);
+    Put(look, kTime, 36000.0f); Put(look, kTimeSpeed, 12.0f);
+    auto time = [&] { return At<float>(look, kTime); };
+    auto speed = [&] { return At<float>(look, kTimeSpeed); };
+    FollowClock();
+    CHECK(ClockWorks() && GameHour() == 10 && time() == 36000 && speed() == 12 && reinterpret_cast<uint8_t*>(g_setTime) == base + kSetTime.at);
+    SetTimeFn own = g_setTime;
+    static int jumps; static float to;
+    g_setTime = [](Object*, bool atOnce, float s) { jumps += atOnce; to = s; };
+    SetClock(kClockHold, 22.5f, 1); FollowClock();
+    CHECK(jumps == 1 && to == 81000 && time() == 81000 && GameHour() == 22.5f);
+    Put(look, kTime, 81000.5f); FollowClock();
+    CHECK(jumps == 1 && time() == 81000);
+    SetClock(kClockHold, 24, 1); FollowClock(); CHECK(time() < 86400);
+    Put(look, kTime, 5.0f); FollowClock(); CHECK(jumps == 2 && time() == 86399);  // over midnight it is a small step
+    SetClock(kClockFast, 0, 10); FollowClock(); FollowClock();
+    CHECK(speed() == 120 && time() == 86399);
+    Put(look, kTimeSpeed, 5.0f); FollowClock(); CHECK(speed() == 50);  // the game chose another speed
+    SetClock(kClockOff, 0, 10); FollowClock(); FollowClock(); CHECK(speed() == 5);
+    jumps = 0; JumpClock(6.5f); FollowClock(); FollowClock();
+    CHECK(jumps == 1 && time() == 23400 && speed() == 5);  // once, and it runs on
+    Put(look, kTime, 23410.0f); FollowClock(); CHECK(time() == 23410);
+    SetClock(kClockReal, 0, 1); FollowClock();
+    SYSTEMTIME t; GetLocalTime(&t);
+    CHECK(std::fabs(time() - float(t.wHour * 3600 + t.wMinute * 60 + t.wSecond)) < 40);
+    look[kOtherTime] = 1; Put(look, kTime + 8, 100.0f); Put(look, kTime, 7.0f);
+    SetClock(kClockHold, 1, 1); FollowClock(); CHECK(At<float>(look, kTime + 8) == 3600 && time() == 7);
+    look[kOtherTime] = 0;
+    // The game's own function does nothing while its clock is not in use, and writes the time when it is.
+    own(look, true, 1000); CHECK(time() == 7);
+    look[0xF20] = 1;
+    auto set = [&] { own(look, true, 1000); };
+    printf("the game's own function ran to its end: %d\n", Guarded(set));
+    CHECK(time() == 1000);
+    Put(look, kTime, -5.0f); FollowClock(); CHECK(!ClockWorks());
+    SetClock(kClockOff, 12, 1); InterlockedExchange(&g_clockWorks, 1);
+    Put(base, kWorldLook, worldWas);
+}
+
+static std::vector<uint64_t> g_dummyRemoved;
+static float g_spawned[6];
+static uint64_t g_spawnedKind;
+static void TestDummy(uint8_t* base, Fake& player) {
+    Fake enemy(13, 10);
+    CHECK(FindDummyFunctions() && reinterpret_cast<uint8_t*>(g_spawnKind) == base + kSpawnKind.at && reinterpret_cast<uint8_t*>(g_removeEntity) == base + kRemoveEntity.at);
+    g_spawnKind = [](uint64_t* id, uint64_t kind, float x, float y, float z, float a, float b, float c) {
+        g_spawnedKind = kind; float all[] = {x, y, z, a, b, c}; memcpy(g_spawned, all, sizeof(all)); *id = 700; return id;
+    };
+    g_kindOf = [](const uint64_t* id) { return *id + 5000; };
+    g_removeEntity = [](const uint64_t* id) { g_dummyRemoved.push_back(*id); };
+    static uint64_t s_kept; g_keepLoaded = [](const uint64_t* id) { s_kept = *id; };
+    auto was = g_people; g_people.clear();
+    Object *playerWas = g_player, *world = At<Object*>(base, kPhysicsWorld); g_player = player.handle; Put(base, kPhysicsWorld, uint64_t(0));
+    auto damage = g_damage; auto sightWas = g_sight; const LONG failed = InterlockedExchange(&g_oneHitFailed, 0);
+    auto run = [&](ULONGLONG waited) { if (g_dummyAsked) g_dummyAsked = GetTickCount64() - waited; g_sight = {{0, 0, 0}, {0, 0.8f, 0.6f}, player.pawn, GetTickCount64()}; FollowDummy(player.pawn); return CurrentDummy().state; };
+    CHECK(run(0) == kNoDummy && !DummyComes());
+    SpawnDummy(12); CHECK(run(100) == kDummyComes && run(2000) == kNobodyToCopy && !DummyComes());
+    auto add = [](uint64_t id, float away, int relation) { auto& e = g_people[id]; e.time = GetTickCount64(); e.person.id = id; e.person.kind = kHuman; e.person.relation = decltype(e.person.relation)(relation); e.person.distance = away; };
+    add(10, 5, kFriendly); add(11, 30, kHostile); add(12, 20, kHostile);
+    SpawnDummy(12); CHECK(run(100) == kDummyComes && run(400) == kDummyStands && g_spawnedKind == 5012 && DummyKind() == 5012 && s_kept == 700);
+    CHECK(std::fabs(g_spawned[0] - g_playerPosition[0]) < 0.01f && std::fabs(g_spawned[1] - g_playerPosition[1] - 12) < 0.01f && std::fabs(g_spawned[2] - g_playerPosition[2]) < 0.1f);
+    CHECK(std::fabs(std::fabs(g_spawned[5]) - 180) < 0.01f);  // turned around to the player
+    // It is held after a moment, stays alive and heals.
+    CHECK(!HoldsDummy(enemy.pawn) && !IsDummysHandle(enemy.handle));
+    Put(enemy.entity, 8, uint64_t(700)); CHECK(IsDummysHandle(enemy.handle) && !HoldsDummy(enemy.pawn));
+    g_dummyMade = g_dummyMade - 2000; CHECK(HoldsDummy(enemy.pawn) && At<float>(enemy.health, 0x18) == 75);  // not a counter as expected
+    // The parts of the body are pointers to counters, and stay that.
+    uint8_t *counters = Component(enemy.entity, g_game.countersClass()), *part = New(64), *other = New(64);
+    Put(enemy.health, 0, base + kCounterTable); Put(part, 0, base + kCounterTable); Put(part, 0x18, 40.0f); Put(part, 0x1C, 50.0f); Put(other, 0x18, 40.0f);
+    Put(counters, 0x228, part); Put(counters, 0x230, other);
+    std::vector<uint8_t> before(counters, counters + 1024);
+    HoldsDummy(enemy.pawn); CHECK(At<float>(enemy.health, 0x18) == kHealth && At<float>(enemy.health, 0x1C) == kMostHealth && At<float>(part, 0x18) == 40);
+    CHECK(!memcmp(before.data(), counters, 1024));
+    Put(counters, 0, base + kAiCounters); before.assign(counters, counters + 1024);  // now their class is the one with parts
+    HoldsDummy(enemy.pawn); CHECK(At<float>(part, 0x18) == kHealth && At<float>(part, 0x1C) == kMostHealth && At<float>(other, 0x18) == 40);
+    CHECK(!memcmp(before.data(), counters, 1024));
+    Person seen = {}; seen.id = 700; ShowDummyHealth(seen); CHECK(seen.health == 100 && seen.maxHealth == 100);
+    g_damage = [](uint8_t*, uint8_t*, uint8_t** victim, const float*, uint8_t**, float) { *victim = nullptr; return -500.0f; };
+    uint8_t* hit = New(0x200);
+    auto by = [&](uint8_t* from, uint8_t* victim) { Put(hit, kDamageFrom, from); return Damage(nullptr, hit, &victim, nullptr, nullptr, 0); };
+    CHECK(by(player.handle, enemy.handle) == -500 && by(enemy.handle, player.handle) == 0 && by(nullptr, enemy.handle) == 0);
+    CHECK(CurrentDummy().hits == 1 && CurrentDummy().last == 500);
+    ShowDummyHealth(seen); CHECK(seen.health == 1);
+    HoldsDummy(enemy.pawn); ShowDummyHealth(seen); CHECK(seen.health == 100);  // used up, so full again
+    HurtDummy(-30, true); HoldsDummy(enemy.pawn); ShowDummyHealth(seen); CHECK(seen.health == 70 && HurtDummy(-1e6f, true) == -10000);
+    HurtDummy(0, true); HoldsDummy(enemy.pawn); HurtDummy(-30, true); g_dummyHit = g_dummyHit - 3100; HoldsDummy(enemy.pawn); ShowDummyHealth(seen); CHECK(seen.health == 100);
+    // Again takes the old one away, and so does despawning. The kind is known without anybody around.
+    g_people.clear(); SpawnDummy(20); CHECK(run(400) == kDummyStands && g_dummyRemoved == std::vector<uint64_t>{700} && CurrentDummy().hits == 0 && g_spawnedKind == 5012);
+    g_dummySeen = g_dummySeen - 4000; CHECK(CurrentDummy().state == kDummyAway);
+    RemoveDummy(); CHECK(run(0) == kNoDummy && g_dummyRemoved.size() == 2 && !g_dummyOn && !IsDummysHandle(enemy.handle));
+    g_spawnKind = [](uint64_t* id, uint64_t, float, float, float, float, float, float) { *id = ~0ull; return id; };
+    SpawnDummy(20); CHECK(run(400) == kDummyFailed && !DummyKind());
+    g_dummyOn = 0;
+    Put(base, kPhysicsWorld, world); g_player = playerWas; g_damage = damage; g_people = was; g_sight = sightWas; g_oneHitFailed = failed;
+}
+
+static std::vector<uint64_t> g_killed;
+static uint64_t g_killer;
+static void TestAura(uint8_t* base, Fake& player, Fake&) {
+    KillFn own; CHECK(Resolve(kKill, own) && reinterpret_cast<uint8_t*>(own) == base + kKill.at);
+    g_kill = [](const uint64_t* id, uint64_t by) { g_killed.push_back(*id); g_killer = by; };
+    g_player = player.handle;
+    auto was = g_people; g_people.clear();
+    auto add = [](uint64_t id, float away, int kind, int relation) {
+        auto& e = g_people[id]; e.time = GetTickCount64(); e.person.id = id; e.person.kind = decltype(e.person.kind)(kind); e.person.relation = decltype(e.person.relation)(relation);
+        for (int i = 0; i < 3; i++) e.person.position[i] = g_playerPosition[i] + (i ? 0 : away);
+    };
+    add(100, 5, kHuman, kHostile); add(101, 30, kHuman, kHostile); add(102, 5, kHuman, kFriendly); add(103, 5, kHuman, kNeutral);
+    add(104, 6, kAnimal, kHostile); add(105, 5, kVehicle, kHostile); add(106, 5, kAnimal, kNeutral); add(107, 5, kHuman, kAllied);
+    auto run = [&] { g_killed.clear(); Sleep(130); for (auto& p : g_people) p.second.time = GetTickCount64(); FollowAura(); return g_killed; };
+    CHECK(run().empty());
+    Aim aimWas = CurrentAim(), aim; aim.enemies = true; aim.friendlies = aim.animals = false; SetAim(aim); SetAura(true, 25); CHECK(run() == std::vector<uint64_t>{100} && g_killer == At<uint64_t>(player.entity, 8));
+    CHECK(run().empty());  // not again at once
+    aim.animals = true; SetAim(aim); { auto k = run(); std::sort(k.begin(), k.end()); CHECK((k == std::vector<uint64_t>{104, 106})); }
+    SetAura(true, 40); CHECK(run() == std::vector<uint64_t>{101} && AuraKills() == 4);
+    aim.enemies = false; aim.friendlies = true; aim.animals = false; SetAim(aim);
+    { auto k = run(); std::sort(k.begin(), k.end()); CHECK((k == std::vector<uint64_t>{102, 107})); }  // but nobody neutral
+    aim.friendlies = false; SetAim(aim); for (auto& t : g_tried) t.second.last -= 1100;
+    CHECK(run().empty()); aim.enemies = true; SetAim(aim); g_tried.clear(); g_people.erase(100); g_people.erase(101);
+    for (int i = 0; i < 6; i++) add(200 + i, 10.0f - i, kHuman, kHostile);
+    CHECK((run() == std::vector<uint64_t>{205, 204, 203, 202})); CHECK((run() == std::vector<uint64_t>{201, 200}));
+    for (int i = 0; i < 8; i++) { for (auto& t : g_tried) t.second.last -= 1100; run(); }
+    CHECK(g_tried[200].times == kMostTries && g_killed.empty());  // somebody who can't die is left alone
+    g_kill = [](const uint64_t*, uint64_t) { *reinterpret_cast<volatile int*>(8) = 1; };
+    add(300, 1, kHuman, kHostile); run(); CHECK(!AuraWorks());
+    // The circle: the game's own function says that there is no terrain, so it is flat. Then a slope, a cave and the air.
+    std::vector<float> ring;
+    auto away = [&](size_t i) { float d = 0; for (int k = 0; k < 3; k++) { float x = ring[i * 3 + k] - (k == 2 ? 0.15f : 0) - g_playerPosition[k]; d += x * x; } return std::sqrt(d); };
+    InterlockedExchange(&g_auraWorks, 1); g_playerTime = GetTickCount64();
+    SetAura(true, 25); DrawRing();
+    CHECK(reinterpret_cast<uint8_t*>(g_heightAt) == base + kTerrainHeight.at && AuraRing(ring) && ring.size() == 101 * 3 && std::fabs(ring[2] - g_playerPosition[2] - 0.15f) < 0.001f);
+    HeightFn heightWas = g_heightAt; void* terrainWas = At<void*>(base, kTerrain); static float ground; ground = g_playerPosition[2]; static float middle; middle = g_playerPosition[0];
+    Put(base, kTerrain, New(16));
+    g_heightAt = [](void*, float x, float) { return ground + (x - middle) * 0.5f; };
+    DrawRing(); AuraRing(ring);
+    float least = 1e9f, most = 0; for (size_t i = 0; i < ring.size() / 3; i++) least = std::min(least, away(i)), most = std::max(most, away(i));
+    printf("circle on a slope: %.2f to %.2f m\n", least, most);
+    CHECK(least > 24.5f && most < 25.5f && ring[2] > g_playerPosition[2] + 9);
+    for (float off : {10.0f, -30.0f}) { ground = g_playerPosition[2] + off; DrawRing(); AuraRing(ring); CHECK(std::fabs(ring[2] - g_playerPosition[2] - 0.15f) < 0.001f); }
+    g_heightAt = [](void*, float, float) { return *reinterpret_cast<volatile float*>(8); }; DrawRing(); CHECK(!g_heightAt); DrawRing(); CHECK(AuraRing(ring));
+    g_heightAt = heightWas; Put(base, kTerrain, terrainWas);
+    SetAura(false, 25); CHECK(!AuraRing(ring)); SetAim(aimWas); InterlockedExchange(&g_auraWorks, 1); g_kill = nullptr;
+    g_people = was;
+}
+
+static void TestToughVehicle(uint8_t* base, Fake& player) {
+    VehicleOfFn own; CHECK(Resolve(kVehicleOf, own) && reinterpret_cast<uint8_t*>(own) == base + kVehicleOf.at);
+    static uint64_t in; in = ~0ull;
+    g_vehicleOf = [](const uint64_t*, uint64_t* out) { *out = in; return out; };
+    Fake cars[2] = {{50, 1}, {51, 2}};
+    for (Fake& c : cars) c.pawn[kCanBreak] = 1;
+    auto run = [&] { FollowOwnVehicle(player.pawn); if (WatchesVehicles()) for (Fake& c : cars) ToughenVehicle(c.pawn); return cars[0].pawn[kCanBreak] * 10 + cars[1].pawn[kCanBreak]; };
+    CHECK(run() == 11 && !WatchesVehicles());
+    in = 50; CHECK(run() == 11 && InVehicle());
+    Person car = {}; car.kind = kVehicle; car.id = 50; CHECK(SitsIn(car)); car.id = 51; CHECK(!SitsIn(car)); car.id = 50; car.kind = kHuman; CHECK(!SitsIn(car));
+    // The player's own place stays behind, and the vehicle drives on.
+    float at[3], was[3]; AfterPlayer(player.pawn);
+    Put(cars[0].entity, 0x60, 900.0f); run(); AfterPlayer(player.pawn); CHECK(PlayerPosition(at) && at[0] == 900 && at[1] == 20);
+    in = ~0ull; run(); AfterPlayer(player.pawn); CHECK(PlayerPosition(was) && was[0] == At<float>(player.entity, 0x60));
+    in = 50; SetToughVehicle(true); CHECK(run() == 1 && InVehicle() && run() == 1);
+    in = 51; CHECK(run() == 10);  // changed over
+    in = ~0ull; CHECK(run() == 11 && !InVehicle());
+    in = 50; run(); SetToughVehicle(false); CHECK(run() == 11);
+    cars[0].pawn[kCanBreak] = 0; SetToughVehicle(true); run(); in = ~0ull; run(); CHECK(cars[0].pawn[kCanBreak] == 0);  // the game's own
+    in = 50; Put(cars[0].pawn, 8, uint64_t(0x1234)); run(); CHECK(!ToughVehicleWorks());
+    SetToughVehicle(false); InterlockedExchange(&g_toughWorks, 1); g_vehicleOf = nullptr;
 }
 
 static int g_cleared, g_rendered;
@@ -1803,6 +2010,119 @@ static void TestAim(uint8_t* base, Fake& player, Fake& enemy) {
         }
         HoldAim(true);
     }
+    // Autowall: walls that a bullet gets through, by the sum that the game does for its bullets.
+    {
+        CHECK(g_wallsWork && g_materialOf && g_vehicleClass);
+        struct Wall { float far_; int body; uint8_t part, material; };
+        static std::vector<Wall> s_walls;
+        static uint8_t *s_wood = New(0x100), *s_steel = New(0x100), *s_solid = New(64), *s_ground = New(64), *s_friend = New(64), *s_car = New(64);
+        static void* s_kinds[2][3];
+        s_kinds[0][2] = reinterpret_cast<void*>(+[](Object*) { return 1; });
+        s_kinds[1][2] = reinterpret_cast<void*>(+[](Object*) { return kStopsAll; });
+        for (uint8_t* body : {s_solid, s_friend, s_car}) Put(body, 0, &s_kinds[0][0]);
+        Put(s_ground, 0, &s_kinds[1][0]);
+        Fake buddy(21, 5), car(31, 5);
+        Put(s_friend, 8, buddy.handle); Put(s_car, 8, car.handle);
+        Put(s_wood, kResistance, 30); Put(s_steel, kResistance, 500);
+        auto ray = g_castRay; auto bodyOf = g_bodyOf; auto material = g_materialOf; auto vehicle = g_vehicleClass; auto filter = g_makeFilter;
+        static uint32_t s_mask;
+        g_makeFilter = [](void* f, uint32_t what, int) { s_mask = what; return f; };
+        g_dropFilter = [](void*) {};
+        g_castRay = [](uint8_t*, const Vector* from, const Vector* along, Hits* hits, void*, uint8_t*, int kind) {
+            CHECK((kind == kAllHits && s_mask == kBulletRays) || (kind == kCameraTest && s_mask == kCameraRays));
+            hits->first = New(0x1000);
+            hits->space = hits->count = uint32_t(s_walls.size());
+            for (size_t i = 0; i < s_walls.size(); i++) {
+                Object* h = hits->first + i * kHitSize;
+                Put(h, 0, *from + Unit(*along) * s_walls[i].far_);
+                Put(h, kHitBody, s_walls[i].body); Put(h, kHitPart, s_walls[i].part); Put(h, kHitMaterial, s_walls[i].material);
+            }
+        };
+        g_bodyOf = [](uint8_t*, int id) -> uint8_t* { return id == 9 ? s_ground : id == 7 ? s_friend : id == 6 ? s_car : s_solid; };
+        g_materialOf = [](uint8_t n) -> uint8_t* { return n == 1 ? s_wood : n == 2 ? s_steel : nullptr; };
+        g_vehicleClass = []() -> uint8_t* { return nullptr; };
+        uint8_t *gun = New(0x1000), *strategy = New(0x1000);
+        Put(gun, kWeaponStrategy, strategy); Put(gun, 8, enemy.handle);
+        Put(strategy, 0, base + kBulletStrategyTable); Put(strategy, kShotDamage, 100.0f); Put(strategy, kEnergyCost, 1.0f);
+        uint8_t shown = At<uint8_t>(enemy.entity, kEntityShown);
+        Put(enemy.entity, kEntityShown, uint8_t(0x80));
+        g_people.clear();
+        person(21, {10, 40, 31}, kFriendly); person(22, {10, 60, 31}, kHostile);
+        Aim wall = aim;
+        wall.enemies = true; wall.friendlies = false; wall.animals = false;
+        auto left = [&](std::vector<Wall> walls) { s_walls = walls; return DamageLeft(player.pawn, gun, {10, 20, 31}, {10, 60, 31}, 22, wall); };
+        auto near_ = [](float a, float b) { return std::fabs(a - b) < 0.001f; };
+        CHECK(near_(left({}), 1));
+        CHECK(near_(left({{10, 1, 0, 1}}), 0.7f));
+        CHECK(near_(left({{20, 2, 0, 1}, {10, 1, 0, 1}, {10.2f, 1, 3, 1}}), 0.4f));  // in any order, and the same thing only once
+        CHECK(left({{10, 1, 0, 2}}) == 0 && left({{10, 1, 0, 5}}) == 0 && left({{10, 9, 0, 1}}) == 0);  // steel, no material, the ground
+        CHECK(near_(left({{39.9f, 1, 0, 2}}), 1) && near_(left({{45, 1, 0, 2}}), 1));  // at the target and behind it
+        CHECK(left({{10, 7, 0, 1}}) == 0);  // never through a friend
+        wall.friendlies = true;
+        CHECK(near_(left({{10, 7, 0, 1}}), 0.7f));
+        wall.friendlies = false;
+        Put(strategy, kEnergyCost, 0.5f);
+        CHECK(near_(left({{10, 1, 0, 1}}), 0.85f));
+        Put(strategy, kEnergyCost, 1.0f);
+        // Another part of a vehicle costs again. Here everything with counters passes for a vehicle.
+        g_vehicleClass = []() -> uint8_t* { return g_game.countersClass(); };
+        CHECK(near_(left({{10, 6, 0, 1}, {11, 6, 1, 1}, {11.5f, 6, 1, 1}}), 0.4f));
+        Put(strategy, kShotDamage, 0.0f);
+        CHECK(left({}) == 0);  // not a weapon as expected
+        Put(strategy, kShotDamage, 100.0f);
+        // What the crosshair shows. Looking ahead goes on behind people, and a wall in front of nobody counts too.
+        auto ahead = [&](std::vector<Wall> walls) {
+            s_walls = walls;
+            Sleep(60);
+            g_sight = {{10, 20, 31}, {0, 1, 0}, player.pawn, GetTickCount64()};
+            LookAtWall();
+            return CurrentWall();
+        };
+        g_inHands = gun; g_handsTime = GetTickCount64() + 100000;
+        CHECK(ahead({{10, 1, 0, 1}}).state == kNoWall);  // not asked for
+        WatchWalls(true);
+        CHECK(ahead({}).state == kNoWall && ahead({{10, 7, 0, 1}}).state == kNoWall);  // nothing, or somebody in plain sight
+        WallAhead w = ahead({{10, 1, 0, 1}, {60, 9, 0, 1}});  // wood, and the ground far behind
+        CHECK(w.state == kGoesThrough && near_(w.damage, 70) && near_(w.part, 0.7f) && !w.person && w.walls == 1);
+        w = ahead({{10, 1, 0, 1}, {12, 2, 0, 1}, {14, 3, 0, 1}, {16, 4, 0, 1}, {60, 9, 0, 1}});  // the fourth stops it
+        CHECK(w.state == kGoesThrough && near_(w.damage, 10) && !w.person && w.walls == 3);
+        w = ahead({{10, 1, 0, 1}, {12, 2, 0, 1}, {20, 7, 0, 1}, {60, 9, 0, 1}});  // two walls, and somebody behind them
+        CHECK(w.state == kGoesThrough && near_(w.damage, 40) && w.person && w.walls == 2);
+        {   // Something that is gone does not end it: a pause, and then it goes on. The aimbot is not touched.
+            auto cast = g_castRay;
+            g_castRay = [](uint8_t*, const Vector*, const Vector*, Hits*, void*, uint8_t*, int) { *reinterpret_cast<volatile int*>(8) = 1; };
+            const LONG works = g_aimWorks; Sleep(310);
+            CHECK(ahead({{10, 1, 0, 1}}).state == kNoWall && g_aimWorks == works);
+            g_castRay = cast;
+            CHECK(ahead({{10, 1, 0, 1}}).state == kNoWall); Sleep(1550); CHECK(ahead({{10, 1, 0, 1}}).state == kGoesThrough);
+            g_handsTime = GetTickCount64() - 300; CHECK(ahead({{10, 1, 0, 1}}).state == kNoWall && !InHands());  // a weapon from before loading
+            g_handsTime = GetTickCount64() + 100000;
+        }
+        CHECK(ahead({{10, 1, 0, 2}}).state == kIsStopped && ahead({{10, 9, 0, 1}}).state == kIsStopped);
+        CHECK(ahead({{10, 1, 0, 1}, {12, 2, 0, 2}, {20, 7, 0, 1}}).state == kIsStopped);  // the second wall is steel
+        WatchWalls(false);
+        CHECK(CurrentWall().state == kNoWall);
+        g_inHands = nullptr;
+        // The same for picking a target.
+        auto picks = [&](bool on, float least, std::vector<Wall> walls) {
+            s_walls = walls;
+            wall.wall = on; wall.left = least; wall.visible = true; wall.degrees = 20;
+            g_target = {};
+            g_people.clear();
+            person(22, {10, 60, 31}, kHostile);
+            g_inHands = gun; g_handsTime = GetTickCount64() + 100000;
+            SetAim(wall);
+            PickTarget(player.pawn, {10, 20, 31}, {0, 1, 0}, CurrentAim());
+            return g_target.id == 22 && g_target.clear;
+        };
+        CHECK(!picks(false, 0.2f, {{10, 1, 0, 1}}) && picks(true, 0.2f, {{10, 1, 0, 1}}) && !picks(true, 0.8f, {{10, 1, 0, 1}}) && !picks(true, 0.2f, {{10, 1, 0, 2}}));
+        Put(enemy.entity, kEntityShown, uint8_t(0));  // no gun in the hands
+        CHECK(!picks(true, 0.2f, {{10, 1, 0, 1}}));
+        Put(enemy.entity, kEntityShown, shown);
+        g_inHands = nullptr;
+        g_castRay = ray; g_bodyOf = bodyOf; g_materialOf = material; g_vehicleClass = vehicle; g_makeFilter = filter;
+        SetAim(aim);
+    }
     // Behind the seam where the angle around jumps from 180 to -180 degrees.
     aim.degrees = 20;
     SetAim(aim);
@@ -2262,7 +2582,14 @@ static void TestAim(uint8_t* base, Fake& player, Fake& enemy) {
     g_lookOf = [](uint8_t*) { return reinterpret_cast<uint8_t*>(0x1234); };
     fill();
     frame();
-    CHECK(!AimWorks() && g_viewWorks && g_tracersWork && g_state == LONG(State::kRunning));
+    CHECK(!g_aimWorks && AimWorks() && g_viewWorks && g_tracersWork && g_state == LONG(State::kRunning));  // once is only a pause
+    ResumeAim(); CHECK(!g_aimWorks);
+    for (int i = 2; i <= kAimFailures; i++) {
+        g_aimFailed -= kAimPause + 1; ResumeAim(); CHECK(g_aimWorks && AimWorks());
+        AimFailed("the test");
+    }
+    g_aimFailed -= kAimPause + 1; ResumeAim(); CHECK(!g_aimWorks && !AimWorks());  // too often
+    g_aimFailures = 0;
     SetAim({});
     HoldAim(false);
     g_people.clear();
@@ -3162,6 +3489,39 @@ static void TestThrows(uint8_t* base, Fake& player, Fake& enemy) {
         Put(flight, kLaunchFalls, 0.0f); Put(flight, kArrowTime, 0.5f); CHECK(MeleeLaunch(player.pawn, held, l) && l.straight == 0.5f && Length(After(l, 0.5f), {10, 28, 38}) < 1e-3f && Length(After(l, 1), {10, 36, 41.5f}) < 1e-3f);
         Put(flight, kArrowByDistance, uint8_t(1)); Put(arrow, kArrowStraight, 5.0f); CHECK(MeleeLaunch(player.pawn, held, l) && std::fabs(l.straight - 0.25f) < 0.01f);
         Put(flight, kArrowByDistance, uint8_t(0)); Put(flight, kArrowTime, 1e6f); Put(flight, kLaunchFalls, -12.0f);
+        // The air slows it down, as in the steps of the game's physics.
+        {
+            Launch d = {{1, 2, 3}, {0, 30, 10}, 0, 0.1f, 10, 0.5f};
+            Vector at = d.from, v = d.speed;
+            for (int i = 0; i < 15000; i++) { v.z -= (i < 1000 ? 0 : 10) * 0.0001f; v = v * (1 - 0.5f * 0.0001f); at = at + v * 0.0001f; }
+            CHECK(Length(After(d, 1.5f), at) < 0.02f);
+            d.damping = 1.1e-4f; Launch none = d; none.damping = 0; CHECK(Length(After(d, 1.5f), After(none, 1.5f)) < 0.02f);
+        }
+        // The game's own objects for it: read in the hand, or learned in the air when the body is only made then.
+        {
+            float damping = -1;
+            CHECK(!DampingOf(handle, damping) && damping == -1);
+            uint8_t *thing = New(0x400), *solid = New(0x100), *state = New(0x100), *havok = New(0x300);
+            static uint8_t* moves; moves = thing;
+            static void* table[64]; memcpy(table, base + kRigidPush.table, sizeof(table));
+            Put(thing, 0, base + kRigidPush.table); Put(thing, kThingBody, solid); Put(solid, 0, base + 0x41cb0d8); Put(solid, kBodyState, state);
+            Put(state, 0, base + kStateTable); Put(state, kStateHavok, havok); Put(havok, 0, base + kHavokBodyTable);
+            auto set = [&](float value) { uint32_t bits; memcpy(&bits, &value, 4); Put(havok, kHavokDamping, uint16_t(bits >> 16)); };
+            set(0.14f);
+            auto imitated = g_thingOf;
+            g_thingOf = [](uint8_t**) { return moves; };
+            CHECK(DampingOf(handle, damping) && std::fabs(damping - 0.14f) < 0.001f);
+            Put(solid, 0, base + 0x41cc600); damping = -1; CHECK(!DampingOf(handle, damping)); Put(solid, kBodyStateOther, state); CHECK(DampingOf(handle, damping) && damping > 0.1f);
+            set(-1); CHECK(!DampingOf(handle, damping)); set(0.25f);
+            Put(solid, 0, base + 0x41cda90); CHECK(!DampingOf(handle, damping)); Put(solid, 0, base + 0x41cb0d8);
+            g_thingOf = imitated; CHECK(MeleeLaunch(player.pawn, held, l) && l.damping == 0);
+            g_thingOf = [](uint8_t**) { return moves; };
+            Put(At<uint8_t*>(handle, 0x10), kObjectFlags, uint8_t(0));
+            CHECK(!LearnDamping(handle, At<uint64_t>(handle, 0)) && g_learned.size() == 1);
+            CHECK(!LearnDamping(handle, 1));
+            g_thingOf = imitated; CHECK(MeleeLaunch(player.pawn, held, l) && l.damping == 0.25f);
+            g_learned.clear();
+        }
         // It follows the curve down to a floor.
         g_wallAhead = true; Put(base, kPhysicsWorld, New(0x1000)); FollowThrows(player.pawn);
         ThrowPath line; CHECK(PredictThrow(line) && line.lands && std::fabs(line.points.back() - 30) < 0.01f);
@@ -3302,6 +3662,11 @@ int main(int argc, char** argv) {
     TestReticle(base);
     TestHud(base);
     TestBlur(base);
+    TestClock(base);
+    TestBurning(base);
+    TestAura(base, player, enemy);
+    TestDummy(base, player);
+    TestToughVehicle(base, player);
     TestClassics(base, player, enemy);
     TestMoves(base, player, enemy.pawn);
     printf(g_bad ? "%d FAILED\n" : "all ok\n", g_bad);

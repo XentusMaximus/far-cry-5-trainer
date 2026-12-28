@@ -26,7 +26,7 @@ extern Palette palette;
 float Round(float size);  // like Px, for corners: 0 in a theme with square ones
 ImFont* Bold();
 
-enum Icon { kSun, kDrop, kTarget, kPerson, kBox, kShield, kEye, kHand, kBullet, kCross, kSpin, kBag, kPlus, kStrokes, kFile, kPicture, kDome };
+enum Icon { kSun, kDrop, kTarget, kPerson, kBox, kShield, kEye, kHand, kBullet, kCross, kSpin, kBag, kPlus, kStrokes, kFile, kPicture, kDome, kClock };
 
 void Logo(const char* name, const char* below);
 void Watermark(const char* name, const char* const* parts, int count);  // at the top right of the screen, behind the menu
