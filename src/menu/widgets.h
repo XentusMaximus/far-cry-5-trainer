@@ -1,6 +1,8 @@
 #pragma once
 #include "imgui.h"
 
+struct ID3D11ShaderResourceView;
+
 // The look of the menu: colors, fonts and the few controls that all pages are made of.
 // A control fills the width of its card, with the name on the left and the value on the right.
 namespace ui {
@@ -13,6 +15,7 @@ enum Theme { kOriginal, kGamesense, kStandard, kThemes };  // the last one looks
 extern const char* const kThemeNames[kThemes];
 void UseTheme(int theme);  // before ImGui::NewFrame
 int CurrentTheme();
+bool Original();
 bool Gamesense();
 bool Standard();
 struct Palette {
@@ -28,8 +31,13 @@ ImFont* Bold();
 
 enum Icon { kSun, kDrop, kTarget, kPerson, kBox, kShield, kEye, kHand, kBullet, kCross, kSpin, kBag, kPlus, kStrokes, kFile, kPicture, kDome, kClock };
 
-void Logo(const char* name, const char* below);
-void Watermark(const char* name, const char* const* parts, int count);  // at the top right of the screen, behind the menu
+// The window of Original: a sidebar at the left and a bar at the top.
+void Logo(const char* name);
+void OriginalBack(float side, float top);
+void SidebarFoot(const char* name, const char* label, const char* value, ID3D11ShaderResourceView* picture);  // a round picture and two lines, at its lower end
+bool BarButton(const char* name, bool disk);
+void BarNote(const char* text);  // at the right end of the bar
+void Watermark(const char* name, const char* const* parts, int count, ID3D11ShaderResourceView* picture = nullptr);  // at the top right of the screen, behind the menu
 void Title(const char* text);    // of a page
 void Heading(const char* text);  // a small grey title in the sidebar
 bool NavItem(const char* name, Icon icon, bool selected);

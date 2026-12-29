@@ -200,7 +200,7 @@ void DrawModel(ImVec2 menu, ImVec2 size) {
     ImDrawList* d = ImGui::GetWindowDrawList();
     ui::Title("Model preview");
     const ImVec2 room = ImGui::GetContentRegionAvail();
-    const float footer = Px(78);
+    const float footer = Px(ui::CurrentTheme() == ui::kOriginal ? 92 : 78);
     const ImRect picture(ImGui::GetCursorScreenPos(), ImGui::GetCursorScreenPos() + ImVec2(std::floor(room.x), std::floor(room.y - footer)));
     ImGui::InvisibleButton("model", picture.GetSize(), ImGuiButtonFlags_MouseButtonLeft | ImGuiButtonFlags_MouseButtonRight);
     const ImGuiIO& io = ImGui::GetIO();

@@ -447,4 +447,81 @@ constexpr Method kLayoutRender = {0x41e5ea8, 0x8ebd20};
 constexpr int kLayoutRenderIndex = 8, kLayoutMovie = 0x30, kLayoutPicture = 0x38, kPictureClear = 29;
 constexpr int kClipHandle = 0x18, kNodeFile = 0x30, kFilePlayer = 0x10;
 
+// ---------------------------------------------------------------- gravity, NoClip, travel, weather and screen effects
+
+// CCharacterPhysComponent: what moves a person. Its body is at kMotionBody, with a table of its own, and holds the part with the numbers.
+constexpr Method kSolidMethod = {0x4237638, 0xba0b40};   // (component, on): whether the person is in the world of physics
+constexpr Method kBodyGravityMethod = {0x41bb418, 0x76fd40};  // (body, three floats)
+constexpr int kSolidIndex = 62, kBodyGravityIndex = 100;
+constexpr int kIsSolid = 0x5D1, kBodyNumbers = 0x50, kBodyPull = 0x294;
+constexpr int kStateSpeed = 0x598;                       // in the pawn's state: the speed of the person in the world, three floats
+// Havok's world, for everything else that falls.
+constexpr int kWorldHolder = 0x118, kHavokWorld = 0x28, kHavokPull = 0x20;
+constexpr uint32_t kHavokWorldTable = 0x47fb7d8;
+constexpr int kSidewaysKey = 0x1D0;                      // of the input, beside kForwardKey
+
+// The wingsuit's body. It has a copy of the settings for this flight, and its speed.
+constexpr Method kWingStep = {0x41bdc38, 0x72f5f0};
+constexpr int kWingStepIndex = 84, kWingSettings = 0x438, kWingSettingsSize = 0x158, kWingSpeed = 0x598, kWingBody = 0xB8, kWingState = 0x5CC, kWingFlies = 1;
+constexpr int kWingPitch = 0x20, kWingDive = 0x30, kWingRollTurn = 0x34, kWingTurnAcc = 0x38, kWingSink = 0x48, kWingLowSink = 0x50, kWingMost = 0x60;
+constexpr int kWingPitchUp = 0x144, kWingPitchBack = 0x148;
+constexpr float kWingCap = 27.77f;                       // meters per second along the ground, which the function itself does not go beyond
+constexpr int kRigidPlace = 0x1A0, kRigidMotion = 0x150, kRigidSpeed = 0x230, kSetRigidSpeedIndex = 19;  // in Havok's rigid body. The method is one of the motion
+
+// CTeleport: fill in, change, execute.
+constexpr Function kTravelDefaults = {0x17df250, {0xe9, 0x8b, 0xee, 0xea, 0x09, 0xcc, 0xcc, 0xcc}};
+constexpr Function kTravel = {0x17d6150, {0x4c, 0x8b, 0xc1, 0x48, 0x8d, 0x15, 0x1e, 0xb7}};
+constexpr Function kTextAllocator = {0x1cf140, {0xe9, 0x6b, 0xcf, 0x00, 0x00, 0xcc, 0xcc, 0xcc}};
+constexpr int kTravelSize = 0x78, kTravelTo = 0x20, kTravelLoads = 0x54, kTravelFindsGround = 0x56, kTravelText = 0x60;
+// The marker that the player puts on the map.
+constexpr Function kPlayerNumber = {0x1750eb0, {0xe9, 0x1b, 0xb4, 0xbe, 0x09, 0xcc, 0xcc, 0xcc}};
+constexpr Function kPlayersMarker = {0x17d9cc0, {0xe9, 0x6b, 0x22, 0xea, 0x09, 0xcc, 0xcc, 0xcc}};
+constexpr int kMarkAt = 4, kMarkState = 0x10, kMarkOn = 0x18;
+// CMapObjectiveMarkerManager: all markers by their number, and a tree with those of the current objectives.
+constexpr uint32_t kMarkers = 0x5061c60;
+constexpr int kMarkerPlaces = 0xE0, kMarkerPlaceCount = 0xD8, kObjectiveTree = 0x168, kTreeRoot = 0x10, kTreeKey = 0x20;
+constexpr int kMarkerAt = 0x138;
+// CFCXOpenWorldManager has the outposts, each with a CSafeHouseComponent.
+constexpr uint32_t kOpenWorld = 0x5059f20;
+constexpr Function kOutpostClass = {0xfd6ea0, {0xe9, 0xfb, 0x0a, 0x76, 0x08, 0xcc, 0xcc, 0xcc}};
+constexpr int kOutposts = 0x3B8, kOutpostState = 0xB0, kOutpostHostile = 1, kOutpostMarker = 0xB8;
+// CFCXPauseService: two switches that both have to be on for fast travel. CFogOfWarService: a bit for each place, 1 = uncovered.
+constexpr uint32_t kPauseService = 0x5055150, kFogOfWar = 0x4fd2838;
+constexpr int kTravelAllowed[] = {0x16C, 0x16D};
+// The map's page (CModifierWorldMap) works in steps, each with a function that is called in every frame. This is the step with the
+// free cursor. The game's own question "travel there?" is made of a title, a text and buttons, and kept in a store of values.
+constexpr Method kMapStep = {0x4cd7dc0, 0x252cee0};
+constexpr uint32_t kGameTexts = 0x505cb90, kStore = 0x4f84958, kQuestionKey = 0x4fbd784;
+constexpr int kMapHovered = 0xB28, kMapPressed = 0xB3E, kMapQuestion = 0x1320, kMapBusy[] = {0x1338, 0x1178};
+constexpr int kTravelTitle = 0x27412, kTravelQuestion = 0x16c58;
+constexpr int kButtons = 0x20, kButtonSize = 0x38, kButtonCall = 0x18;
+constexpr Function kMapCursor = {0x2516990, {0x48, 0x89, 0x5c, 0x24, 0x08, 0x57, 0x48, 0x83}};
+constexpr Function kMapByAir = {0x250f3e0, {0xb2, 0x01, 0xe9, 0xc9, 0x6a, 0x00, 0x00, 0xcc}};
+constexpr Function kMapByLand = {0x250fbf0, {0x33, 0xd2, 0xe9, 0xb9, 0x62, 0x00, 0x00, 0xcc}};
+constexpr Function kMapButtons = {0x250fc00, {0x48, 0x8b, 0xc4, 0x55, 0x57, 0x48, 0x8d, 0xa8}};
+constexpr Function kQuestionStarts = {0x1801900, {0xe9, 0x7b, 0x69, 0xee, 0x09, 0xcc, 0xcc, 0xcc}};
+constexpr Function kQuestionEnds = {0x1803ae0, {0xe9, 0x8b, 0xa3, 0xee, 0x09, 0xcc, 0xcc, 0xcc}};
+constexpr Function kGameText = {0x174f080, {0xe9, 0x2b, 0x56, 0xbe, 0x09, 0xcc, 0xcc, 0xcc}};
+constexpr Function kStoreLocks = {0x8d17d0, {0x48, 0x8d, 0x4a, 0x0c, 0xe9, 0x07, 0x00, 0x00}};
+constexpr Function kStoreReads = {0x8d9630, {0x48, 0x8b, 0x02, 0xc3, 0xcc, 0xcc, 0xcc, 0xcc}};
+constexpr Function kStoreFrees = {0x8d6cd0, {0x48, 0x8d, 0x4a, 0x0c, 0xe9, 0x07, 0x00, 0x00}};
+constexpr Function kStoreFinds = {0x8e3a40, {0xe9, 0xfb, 0x20, 0x04, 0x07, 0xcc, 0xcc, 0xcc}};
+constexpr Function kStoreWrites = {0x8d1b80, {0xe9, 0x8b, 0xf0, 0x01, 0x07, 0xcc, 0xcc, 0xcc}};
+constexpr Function kStoreWritten = {0x8d6e50, {0xe9, 0x6b, 0x7f, 0x02, 0x07, 0xcc, 0xcc, 0xcc}};
+constexpr Function kStoreTells = {0xeece00, {0xe9, 0xfb, 0x1b, 0x20, 0x08, 0xcc, 0xcc, 0xcc}};
+constexpr Function kSetQuestion = {0x250ae30, {0x48, 0x89, 0x5c, 0x24, 0x08, 0x48, 0x89, 0x74}};
+constexpr Function kShowQuestion = {0x2158aa0, {0x48, 0x89, 0x5c, 0x24, 0x08, 0x48, 0x89, 0x74}};
+constexpr Function kLeaveMap = {0x1606270, {0x48, 0x89, 0x5c, 0x24, 0x08, 0x57, 0x48, 0x83}};
+constexpr int kFogBits = 0x40, kFogSize = 0x20000;
+
+// The storm, in the object at kWorldLook: how strong, and a value that goes from one to another in some seconds.
+constexpr Function kStartStorm = {0x10e7630, {0xe9, 0x4b, 0x4e, 0x97, 0x08, 0xcc, 0xcc, 0xcc}};
+constexpr Function kStopStorm = {0x10caa40, {0xe9, 0x2b, 0xf1, 0x95, 0x08, 0xcc, 0xcc, 0xcc}};
+constexpr int kStorm = 0xD40, kStormTo = 0xD48, kStormNow = 0xD54, kStormSky = 0x130, kSkyStarts = 6, kSkyStops = 7;
+
+// CPostFxManager: ten running effects for each player.
+constexpr Method kEffectsStep = {0x4406380, 0x1bed3f0};
+constexpr int kEffectsStepIndex = 9, kEffectPlayers = 0x198, kEffectPlayerSize = 0x18, kEffectCount = 10, kEffectSize = 0xA0;
+constexpr int kEffectShown = 8, kEffectStrength = 0x38, kShownStrength = 0x70;
+
 }  // namespace entities

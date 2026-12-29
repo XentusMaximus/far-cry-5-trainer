@@ -16,6 +16,13 @@
 #include "../src/cheats/dummy.cpp"
 #include "../src/cheats/clock.cpp"
 #include "../src/cheats/vehicle.cpp"
+#include "../src/cheats/noclip.cpp"
+#include "../src/cheats/gravity.cpp"
+#include "../src/cheats/wingsuit.cpp"
+#include "../src/cheats/travel.cpp"
+#include "../src/cheats/mappick.cpp"
+#include "../src/cheats/map.cpp"
+#include "../src/cheats/weather.cpp"
 #include "../src/cheats/bob.cpp"
 #include "../src/cheats/classics.cpp"
 #include "../src/cheats/damage.cpp"
@@ -3545,6 +3552,223 @@ static void TestThrows(uint8_t* base, Fake& player, Fake& enemy) {
     Put(player.pawn, 0, table);
 }
 
+// NoClip, gravity, teleports, the map, the weather, the effects on the screen and the wingsuit, all on made-up objects. The game's functions are looked up.
+static Object *t_motion, *t_input, *t_skyTold;
+static int t_solid = -1, t_pulls, t_jumps, t_starts, t_stops, t_told[8];
+static uint8_t t_job[0x78];
+static Object* t_mark;
+static Vector t_at, t_rigidSet;
+static float t_shownDuring, t_least;
+static void TestTravel(uint8_t* base, Fake& player, Fake& enemy) {
+    Object* pawn = player.pawn;
+    auto global = [&](uint32_t at, void* p) { Put(base, at, p); };
+    g_ownVehicle = 0;
+    // --- NoClip
+    CHECK(FindNoclipFunctions());
+    const auto motionOf = g_motionOf; const auto inputOf = g_inputOf; const auto place = g_place;
+    g_motionOf = [](Object*, int) { return t_motion; };
+    g_inputOf = [](Object*) { return t_input; };
+    g_place = [](Object* e, const Vector* v, int) { t_at = *v; Put(e, 0x60, *v); };
+    CHECK(Resolve(kLookOf, g_lookOf) && Resolve(kGetLook, g_getLook) && Resolve(kLocalLook, g_localLook) && Resolve(kSetLook, g_setLook) && Resolve(kTurnEntity, g_turn));
+    const auto lookOf = g_lookOf; const auto getLook = g_getLook; const auto localLook = g_localLook; const auto setLook = g_setLook; const auto turn = g_turn;
+    // The look is kept relative to the body, as in the game.
+    static Vector t_look, t_body; t_look = {0.2f, 0, 3.0f}; t_body = {0, 0, 0};
+    g_lookOf = [](Object* p) { return p; };
+    g_getLook = [](Object*, Vector* out) { *out = {t_look.x, 0, t_look.z + t_body.z}; return out; };
+    g_turn = [](Object*, const Vector* to) { t_body = *to; };
+    g_localLook = [](Vector* out, Object**, const Vector* v) { *out = {v->x, 0, v->z - t_body.z}; return out; };
+    g_setLook = [](Object*, const Vector* v) { t_look = *v; };
+    uint8_t* motion = t_motion = New(0x1000); uint8_t* input = t_input = New(0x400);
+    void** table = reinterpret_cast<void**>(New(0x400));
+    memcpy(table, base + kSolidMethod.table, 0x300);
+    Put(motion, 0, table); Put(motion, kIsSolid, uint8_t(1));
+    uint8_t* state = At<uint8_t*>(pawn, kPawnState) ? At<uint8_t*>(pawn, kPawnState) : New(0x2000);
+    Put(pawn, kPawnState, state); Put(state, kStateSpeed, Vector{1, 2, 3});
+    Put(input, kInputPawn, pawn); Put(input, kForwardKey, 1.0f);
+    auto see = [&](Vector forward) { g_sight = {}; g_sight.pawn = pawn; g_sight.time = GetTickCount64(); g_sight.from = {0, 0, 50}; g_sight.forward = forward; };
+    Put(player.entity, 0x60, Vector{100, 200, 50});
+    table[kSolidIndex] = reinterpret_cast<void*>(+[](Object*, bool) { t_solid = 9; });
+    SetNoclip(true, 20); SteerNoclip(true, false, false, 0); see({0, 1, 0});
+    FollowNoclip(pawn); CHECK(t_solid == -1 && FliesNow());  // another method is not called
+    SetNoclip(false, 20); FollowNoclip(pawn); CHECK(!FliesNow());
+    Sleep(30); SetNoclip(true, 20); FollowNoclip(pawn); Sleep(50); see({0, 1, 0}); FollowNoclip(pawn);
+    CHECK(t_at.x == 100 && t_at.y > 200.8f && t_at.y < 202.1f && t_at.z == 50 && At<Vector>(state, kStateSpeed).z == 0);
+    float y = t_at.y; SteerNoclip(false, false, false, 1); Sleep(20); see({0, 1, 0}); FollowNoclip(pawn); CHECK(t_at.y == y && t_at.x == 100);  // the menu is open
+    Put(input, kForwardKey, 0.0f); SteerNoclip(true, true, true, 1); Sleep(20); see({0, 1, 0}); FollowNoclip(pawn); CHECK(t_at.x > 100.5f && t_at.z < 49.5f);
+    Put(player.entity, 0x60, Vector{900, 900, 9}); SteerNoclip(true, false, false, 0); FollowNoclip(pawn); CHECK(t_at.x == 900);  // the game moved the player
+    CHECK(t_body.z == 3 && t_look.z == 0 && t_look.x == 0.2f);  // the body faces where the view does
+    t_look.z = 0.5f; FollowNoclip(pawn); CHECK(t_body.z == 3.5f && t_look.z == 0);
+    SetNoclip(false, 20); FollowNoclip(pawn); CHECK(!FliesNow() && g_softLanding == 1);
+    g_lookOf = lookOf; g_getLook = getLook; g_localLook = localLook; g_setLook = setLook; g_turn = turn;
+    // --- gravity
+    uint8_t *body = New(0x600), *numbers = New(0x400);
+    Put(motion, kMotionBody, body); Put(body, kBodyNumbers, numbers); Put(numbers, kBodyPull, Vector{0, 0, -20});
+    void** told = reinterpret_cast<void**>(New(0x200)); told[0x158 / 8] = reinterpret_cast<void*>(+[](Object*) { t_pulls++; }); Put(numbers, 0, told);
+    CHECK(Is(kBodyGravityMethod, kBodyGravityIndex));
+    Put(body, 0, base + kBodyGravityMethod.table);
+    g_motionOf = [](Object*, int) { return t_motion; };
+    uint8_t *physics = New(0x200), *holder = New(0x100), *world = New(0x100);
+    Object* realPhysics = At<Object*>(base, kPhysicsWorld);
+    global(kPhysicsWorld, physics); Put(physics, kWorldHolder, holder); Put(holder, kHavokWorld, world); Put(world, 0, base + kHavokWorldTable); Put(world, kHavokPull, Vector{0, 0, -9.81f});
+    SetGravity(0.5f, 1, 0.25f); FollowGravity(pawn, true); FollowGravity(pawn, true);
+    CHECK(GravityWorks() && std::fabs(At<Vector>(numbers, kBodyPull).z + 10) < 1e-4f && std::fabs(At<Vector>(world, kHavokPull).z + 2.4525f) < 1e-4f);
+    CHECK(std::fabs(ThrowGravity() - kThrowGravity / 4) < 1e-4f && PlayersGravity() == 0.5f);
+    Put(numbers, kBodyPull, Vector{0, 0, -30}); FollowGravity(pawn, true); CHECK(At<Vector>(numbers, kBodyPull).z == -15);  // the game chose another one
+    SetGravity(1, 1, 1); FollowGravity(pawn, true); CHECK(At<Vector>(numbers, kBodyPull).z == -30 && At<Vector>(world, kHavokPull).z == -9.81f && ThrowGravity() == kThrowGravity && !ChangedPeople());
+    Put(world, 0, uint64_t(5)); SetGravity(1, 1, 2); FollowGravity(pawn, true); CHECK(!GravityWorks() && At<Vector>(world, kHavokPull).z == -9.81f); g_pullWorks = 1; SetGravity(1, 1, 1); g_thingsNow = 1;
+    // --- teleports
+    CHECK(FindTravelFunctions());
+    { uint8_t job[kTravelSize + 0x80]; memset(job, 0xEE, sizeof(job)); job[kTravelText] = 0; memset(job + 0x68, 0, 8); g_travelDefaults(job);
+      CHECK(job[kTravelSize] == 0xEE && job[kTravelFindsGround] <= 1); }  // the game's own defaults stay inside
+    const auto defaults = g_travelDefaults; const auto travel = g_travel; const auto terrain = g_terrainAt; const auto number = g_playerNumber; const auto mark = g_playersMarker; const auto outpostClass = g_outpostClass;
+    g_place = [](Object* e, const Vector* v, int) { t_at = *v; Put(e, 0x60, *v); };
+    g_travel = [](uint8_t* job) { memcpy(t_job, job, sizeof(t_job)); t_jumps++; };
+    g_playerNumber = [](int* out, Object**) { *out = 0; return out; };
+    g_playersMarker = [](int) { return t_mark; };
+    const auto allocator = g_textAllocator; g_textAllocator = [](uint8_t*) -> uint8_t { return 3; };  // needs more of the game than there is here
+    g_terrainAt = nullptr;
+    t_mark = New(64);
+    see({0, 1, 0}); TravelTo(kToMarker); FollowTravel(pawn); CHECK(t_jumps == 0 && strstr(TravelNote(), "no marker"));
+    Put(t_mark, kMarkState, 1); Put(t_mark, kMarkAt, Vector{3000, 4000, 0}); Put(player.entity, 0x60, Vector{100, 200, 50});
+    TravelTo(kToMarker); FollowTravel(pawn); FollowTravel(pawn);
+    CHECK(t_jumps == 1 && At<uint64_t>(t_job, 0) == At<uint64_t>(player.entity, 8) && At<Vector>(t_job, kTravelTo).x == 3000 && t_job[kTravelLoads] == 1 && t_job[kTravelFindsGround] == 1 && At<uint64_t>(t_job, 0x18) == ~0ull);
+    CHECK(g_softLanding == 1 && g_arrival.until); g_arrival = {};
+    // Markers, objectives and outposts
+    uint8_t *manager = New(0x400), *open = New(0x400); void** places = reinterpret_cast<void**>(New(64)); void** outposts = reinterpret_cast<void**>(New(64));
+    Object *realManager = At<Object*>(base, kMarkers), *realOpen = At<Object*>(base, kOpenWorld);
+    global(kMarkers, manager); global(kOpenWorld, open); Put(manager, kMarkerPlaces, places); Put(manager, kMarkerPlaceCount, uint64_t(4));
+    auto marker = [&](uint64_t id, Vector at) { uint8_t *entry = New(64), *m = New(0x400); Put(m, kMarkerAt, at); Put(entry, 0, places[id % 4]); Put(entry, 8, id); Put(entry, 0x10, m); places[id % 4] = entry; };
+    marker(5, {110, 260, 51}); marker(9, {5000, 0, 40}); marker(13, {600, 200, 45}); marker(17, {1, 1, 1});
+    auto node = [&](uint64_t id, void* left, void* right) { uint8_t* n = New(64); Put(n, 0, left); Put(n, 8, right); Put(n, kTreeKey, id); return n; };
+    Put(manager, kObjectiveTree + kTreeRoot, node(9, node(5, nullptr, nullptr), node(99, nullptr, nullptr)));
+    static uint8_t* type = New(64); Put(type, 8, 1u);
+    g_outpostClass = []() -> decltype(outpostClass()) { return reinterpret_cast<decltype(outpostClass())>(g_countersType); };  // the counters stand in
+    for (int i = 0; i < 3; i++) {
+        Fake* f = new Fake(200 + i, 50); outposts[i] = f->handle; Object* c = Component(f->entity, g_countersType); CHECK(c);
+        Put(c, kOutpostState, i == 1 ? 2 : kOutpostHostile); Put(c, kOutpostMarker, uint64_t(i ? 77 : 13));
+    }
+    Put(open, kOutposts, outposts); Put(open, kOutposts + kListCount, 0x80000003u);
+    CHECK(Outposts().empty()); Put(player.entity, 0x60, Vector{100, 200, 50}); FollowTravel(pawn);
+    std::vector<Goal> o = Outposts(), g = Objectives();
+    CHECK(o.size() == 2 && o[0].id == 202 && o[0].at[0] == 50 && o[1].id == 200 && o[1].distance == 500 && GoalsKnown());
+    CHECK(g.size() == 2 && g[0].id == 5 && g[1].id == 9);
+    TravelTo(kToGoal, 5); FollowTravel(pawn); CHECK(t_jumps == 1 && t_at.x == 110 && std::fabs(t_at.z - 51.3f) < 1e-4f);  // near: at once
+    TravelTo(kToGoal, 200); FollowTravel(pawn); CHECK(t_jumps == 2 && At<Vector>(t_job, kTravelTo).x == 600 && t_job[kTravelFindsGround] == 0);
+    TravelTo(kToGoal, 12345); FollowTravel(pawn); CHECK(t_jumps == 2);
+    Put(t_mark, kMarkOn, uint64_t(9)); TravelTo(kToMarker); FollowTravel(pawn); CHECK(t_jumps == 3 && At<Vector>(t_job, kTravelTo).x == 5000 && !g_arrival.until);
+    // Below the ground after the jump
+    g_terrainAt = [](void*, float, float) { return 80.0f; }; Object* realTerrain = At<Object*>(base, kTerrain); global(kTerrain, New(64));
+    g_arrival = {{100, 200, 0}, GetTickCount64() + 5000, GetTickCount64() - 1000}; Put(player.entity, 0x60, Vector{105, 200, 20}); FollowTravel(pawn); CHECK(t_at.z == 80.5f); g_arrival = {};
+    global(kTerrain, realTerrain); g_terrainAt = nullptr;
+    // Where the player looks
+    const auto ray = g_castRay; const auto filter = g_makeFilter; const auto physicsOf = g_physicsOf; const auto dropHits = g_dropHits; const auto dropFilter = g_dropFilter;
+    g_physicsOf = [](Object*, int) -> decltype(physicsOf(nullptr, 0)) { return nullptr; };
+    g_makeFilter = [](void* f, unsigned, int) -> void* { return f; };
+    g_dropHits = [](void*) {}; g_dropFilter = [](void*) {};
+    static uint8_t* hit = New(kHitSize * 2); Put(hit, 0, Vector{0, 90, 50}); Put(hit, kHitSize, Vector{0, 30, 50});
+    g_castRay = [](uint8_t*, const Vector*, const Vector*, Hits* h, void*, uint8_t*, int) { h->first = hit; h->count = 2; };
+    Put(player.entity, 0x60, Vector{5, 5, 50}); see({0, 1, 0}); TravelTo(kToCrosshair); FollowTravel(pawn); CHECK(t_jumps == 3 && std::fabs(t_at.y - 29.4f) < 0.01f && t_at.x == 0);
+    g_castRay = [](uint8_t*, const Vector*, const Vector*, Hits* h, void*, uint8_t*, int) { h->count = 0; };
+    TravelTo(kToCrosshair); FollowTravel(pawn); CHECK(strstr(TravelNote(), "nothing within"));
+    g_castRay = ray; g_makeFilter = filter; g_physicsOf = physicsOf; g_dropHits = dropHits; g_dropFilter = dropFilter;
+    // Fast travel
+    Object* realStep = At<Object*>(base, kMapStep.table); global(kMapStep.table, base + kMapStep.function);  // the game fills this in when it starts
+    uint8_t* pause = New(0x400); Object* realPause = At<Object*>(base, kPauseService); global(kPauseService, pause);
+    AllowFastTravel(true); FollowTravel(pawn); CHECK(pause[0x16C] == 1 && pause[0x16D] == 1 && pause[0x16B] == 0 && pause[0x16E] == 0); 
+    // A place on the map
+    CHECK(g_mapPickWorks && At<void*>(base, kMapStep.table) == reinterpret_cast<void*>(&MapStep));
+    static uint8_t *page, *buttons; static int t_steps, t_shown, t_set, t_left; page = New(0x1400); buttons = New(kButtonSize * 3); static uint8_t *busy; busy = New(64);
+    Object *realStore = At<Object*>(base, kStore), *realTexts = At<Object*>(base, kGameTexts); global(kStore, New(64)); global(kGameTexts, New(64));
+    for (int at : kMapBusy) Put(page, at, busy);
+    g_mapStep = [](Object*, int) -> uint64_t { t_steps++; return 7; };
+    g_mapCursor = [](Object*, Vector* out) { *out = {3000, 3100, 60}; return out; };
+    g_storeLocks = g_storeFrees = g_storeWrites = g_storeWritten = [](Object*, Object*) {};
+    g_storeReads = [](Object*, Object* v) -> uint8_t* { return v; };
+    g_storeFinds = [](Object*, const void*) -> Object* { return busy; };
+    g_storeTells = [](Object*, const void*, void*) {};
+    g_questionStarts = g_questionEnds = [](uint8_t*) {};
+    g_gameText = [](Object*, void* out, int, const void*, bool) { return out; };
+    static uint8_t* t_base; t_base = base;
+    g_mapButtons = [](Object*, uint8_t* q, const uint8_t*) {
+        Put(buttons, kButtonCall, t_base + kMapByAir.at); Put(buttons, kButtonSize + kButtonCall, t_base + kMapByLand.at); Put(buttons, 2 * kButtonSize + kButtonCall, uint64_t(77));
+        Put(q, kButtons, buttons); Put(q, kButtons + kListCount, 0x80000003u);
+    };
+    g_setQuestion = [](uint8_t*, const uint8_t*) { t_set++; };
+    g_showQuestion = [](Object* at, const uint8_t* on) { CHECK(at == page + kMapQuestion); t_shown = *on; };
+    g_leaveMap = [](Object*, int) { t_left++; };
+    CHECK(MapStep(page, 0) == 7 && t_set == 0 && MapIsOpen());
+    page[kMapPressed] = 1; Put(page, kMapHovered, page); MapStep(page, 0); CHECK(t_set == 0 && page[kMapPressed] == 1);  // a settlement stays the game's
+    Put(page, kMapHovered, nullptr); busy[0] = 1; MapStep(page, 0); CHECK(t_set == 0); busy[0] = 0;
+    MapStep(page, 3); CHECK(t_set == 0);  // not a frame
+    MapStep(page, 0); CHECK(t_set == 1 && t_shown == 1 && page[kMapPressed] == 0 && At<uint64_t>(buttons, 2 * kButtonSize + kButtonCall) == 77);
+    MapStep(page, 0); CHECK(t_set == 1 && t_left == 0);
+    const int jumps = t_jumps;
+    At<void (*)(Object*)>(buttons, kButtonSize + kButtonCall)(page); CHECK(t_shown == 0); MapStep(page, 0); CHECK(t_left == 1);
+    FollowTravel(pawn); CHECK(t_jumps == jumps);  // the map is still open
+    Sleep(330); FollowTravel(pawn); CHECK(t_jumps == jumps + 1 && At<Vector>(t_job, kTravelTo).x == 3000 && t_job[kTravelFindsGround] == 1); g_arrival = {};
+    page[kMapPressed] = 1; MapStep(page, 0); At<void (*)(Object*)>(buttons, kButtonCall)(page); MapStep(page, 0); Sleep(330); FollowTravel(pawn);
+    CHECK(t_jumps == jumps + 2 && At<Vector>(t_job, kTravelTo).z == 310 && t_job[kTravelFindsGround] == 0);  // by air
+    AllowFastTravel(false); page[kMapPressed] = 1; MapStep(page, 0); CHECK(t_set == 2 && page[kMapPressed] == 1);
+    global(kStore, realStore); global(kGameTexts, realTexts); global(kMapStep.table, realStep);
+    g_travelWhere = kNoTravel;
+    AllowFastTravel(false);
+    pause[0x16C] = 0; FollowTravel(pawn); CHECK(pause[0x16C] == 0); global(kPauseService, realPause);
+    CHECK(TravelWorks()); Put(open, kOutposts, uint64_t(0x1234)); g_goalsRead = 0; Outposts(); FollowTravel(pawn); CHECK(!TravelWorks() && g_state != -1); g_travelWorks = 1;
+    global(kMarkers, realManager); global(kOpenWorld, realOpen);
+    g_travelDefaults = defaults; g_textAllocator = allocator; g_travel = travel; g_terrainAt = terrain; g_playerNumber = number; g_playersMarker = mark; g_outpostClass = outpostClass; InterlockedExchange(&g_travelOn, 0);
+    // --- the map
+    SetMapFile(GetModuleHandleA(nullptr)); g_mapFile += std::to_wstring(__rdtsc()); DeleteFileW(g_mapFile.c_str());
+    uint8_t* fog = New(kFogBits + kFogSize + 16); Object* realFog = At<Object*>(base, kFogOfWar); global(kFogOfWar, fog);
+    fog[kFogBits + 77] = 0x5A;
+    SetMapRevealed(true); FollowMap(); CHECK(MapWorks() && fog[kFogBits] == 0xFF && fog[kFogBits + kFogSize - 1] == 0xFF && fog[kFogBits + kFogSize] == 0 && fog[kFogBits - 1] == 0);
+    Sleep(520); FollowMap(); SetMapRevealed(false); Sleep(520); FollowMap(); CHECK(fog[kFogBits] == 0 && fog[kFogBits + 77] == 0x5A);
+    memset(fog + kFogBits, 0xFF, kFogSize); SetMapRevealed(true); Sleep(520); FollowMap(); CHECK(ReadMapFile()[9] == 0x5A0000000000ull);  // the copy is not replaced by an uncovered one
+    SetMapRevealed(false); g_mapWas = 0; DeleteFileW(g_mapFile.c_str()); global(kFogOfWar, realFog);
+    // --- weather
+    uint8_t *look = New(0x2000), *lookHolder = New(64); Object* realLook = At<Object*>(base, kWorldLook); global(kWorldLook, lookHolder); Put(lookHolder, 0x10, look);
+    SetWeather(kStormyWeather, 0.7f); void** sky = reinterpret_cast<void**>(New(128));
+    sky[kSkyStarts] = reinterpret_cast<void*>(+[](Object*, float s) { t_told[6] += s == 4; }); sky[kSkyStops] = reinterpret_cast<void*>(+[](Object*, float s) { t_told[7] += s == 4; });
+    Put(look, kStormSky, sky); FollowStorm();  // the game's own functions, on the made-up object
+    CHECK(WeatherWorks() && g_startStorm && g_stopStorm && std::fabs(At<float>(look, kStorm) - 0.7f) < 1e-4f && At<float>(look, kStormTo) == 1 && t_told[6] == 1);
+    SetWeather(kClearWeather, 0); FollowStorm(); CHECK(WeatherWorks() && At<float>(look, kStormTo) == 0 && t_told[7] == 1);
+    SetWeather(kGamesWeather, 0); FollowStorm(); CHECK(t_told[7] == 1 && g_stormSet == 0);
+    Put(look, kStorm, 55.0f); SetWeather(kStormyWeather, 1); Sleep(1); FollowStorm(); CHECK(!WeatherWorks()); g_weatherWorks = 1; SetWeather(0, 0); g_stormSet = 0; global(kWorldLook, realLook);
+    // --- effects on the screen
+    InstallEffects(); CHECK(EffectsWork() && At<void*>(base + kEffectsStep.table, kEffectsStepIndex * 8) == reinterpret_cast<void*>(&EffectsStep));
+    const auto step = g_effectsStep; static uint8_t *effects, *shown; effects = New(kEffectSize * kEffectCount); shown = New(256);
+    uint8_t *post = New(0x400), *entry = New(64); Put(post, kEffectPlayers, entry); Put(post, kEffectPlayers + kListCount, 0x80000001u); Put(entry, 8, effects);
+    Put(effects, kEffectStrength, 0.8f); Put(effects, kEffectShown, shown); Put(shown, kShownStrength, 0.6f); Put(shown, 0x64, 5.0f);
+    g_effectsStep = [](Object*, float) { t_shownDuring = At<float>(effects, kEffectStrength); };
+    auto weight = [&] { return At<float>(shown, kShownStrength); };
+    EffectsStep(post, 0.01f); CHECK(weight() == 0.6f);
+    SetEffectsOff(true); EffectsStep(post, 0.01f); CHECK(t_shownDuring == 0.8f && At<float>(effects, kEffectStrength) == 0.8f && weight() == 0 && At<float>(shown, 0x64) == 5);
+    EffectsStep(post, 0.01f); CHECK(weight() == 0);
+    Put(shown, kShownStrength, 0.3f); EffectsStep(post, 0.01f); CHECK(weight() == 0);  // the game fades it
+    SetEffectsOff(false); EffectsStep(post, 0.01f); CHECK(weight() == 0.3f);
+    Put(shown, kShownStrength, 0.0f); EffectsStep(post, 0.01f); CHECK(weight() == 0);  // only put back once
+    Put(shown, kShownStrength, 1.0f); SetEffectsOff(true); EffectsStep(post, 0.01f); Put(effects, kEffectShown, nullptr); EffectsStep(post, 0.01f);  // it ended meanwhile
+    Put(effects, kEffectShown, shown); Put(shown, kShownStrength, 0.0f); SetEffectsOff(false); EffectsStep(post, 0.01f); CHECK(weight() == 0);
+    SetEffectsOff(true); Put(entry, 8, uint64_t(0x1234)); EffectsStep(post, 0.01f); CHECK(!EffectsWork()); g_effectsWork = 1; SetEffectsOff(false); g_effectsStep = step;
+    // --- the wingsuit
+    InstallWings(); CHECK(WingsWork() && At<void*>(base + kWingStep.table, kWingStepIndex * 8) == reinterpret_cast<void*>(&WingStep));
+    const auto wing = g_wingStep; static uint8_t* rigid; rigid = New(0x400); static uint8_t* flight; flight = New(0x800); uint8_t* time = New(64); Put(time, 8, 0.1f);
+    void** moves = reinterpret_cast<void**>(New(0x100)); moves[kSetRigidSpeedIndex] = reinterpret_cast<void*>(+[](Object* m, const float* v) { t_rigidSet = {v[0], v[1], v[2]}; memcpy(m + kRigidSpeed - kRigidMotion, v, 12); });
+    Put(rigid, kRigidMotion, moves); Put(flight, kWingBody, rigid);
+    const Vector where = At<Vector>(player.entity, 0x60); AcquireSRWLockExclusive(&g_lock); memcpy(&g_playerPosition, &where, 12); g_playerTime = GetTickCount64(); ReleaseSRWLockExclusive(&g_lock); Put(rigid, kRigidPlace, where);
+    uint8_t* set = flight + kWingSettings; Put(set, kWingMost, 40.0f); Put(set, kWingPitch, 0.8f); Put(set, kWingSink, -5.0f); Put(set, kWingRollTurn, 2.0f); Put(set, kWingPitchBack, 3.0f);
+    Put(flight, kWingState, kWingFlies); Put(flight, kWingSpeed, 10.0f);
+    g_wingStep = [](Object* b, Object*, uint64_t, uint64_t) { t_least = At<float>(b, kWingSpeed); Put(rigid, kRigidSpeed, Vector{0, 20, -1}); };
+    Wings w; w.on = true; w.most = 54.54f; w.cruise = 30; w.turn = 2; SetWings(w);
+    WingStep(flight, time, 0, 0);
+    CHECK(At<float>(set, kWingRollTurn) == 4 && At<float>(set, kWingPitchBack) == 0 && set[kWingPitchUp] == 1 && std::fabs(At<float>(set, kWingMost) - 27.27f) < 0.1f && At<float>(set, kWingSink) == 0);
+    CHECK(t_least > 10.5f && t_least < 11 && std::fabs(t_rigidSet.y - 40) < 0.1f && std::fabs(WingSpeed() - 40.05f) < 0.2f);
+    WingStep(flight, time, 0, 0); CHECK(At<float>(set, kWingRollTurn) == 4);  // not twice
+    SetWings({}); WingStep(flight, time, 0, 0); CHECK(At<float>(set, kWingRollTurn) == 2 && At<float>(set, kWingMost) == 40 && At<float>(set, kWingSink) == -5);
+    SetWings(w); Put(rigid, kRigidPlace, Vector{9999, 0, 0}); t_rigidSet = {}; WingStep(flight, time, 0, 0); CHECK(t_rigidSet.y == 0 && WingsWork());  // somebody else's
+    SetWings({}); g_wingStep = wing;
+    global(kPhysicsWorld, realPhysics); g_motionOf = motionOf; g_inputOf = inputOf; g_place = place; g_sight = {}; InterlockedExchange(&g_softLanding, 0);
+}
+
 int main(int argc, char** argv) {
     setvbuf(stdout, nullptr, _IONBF, 0);
     uint8_t* base = argc > 1 ? reinterpret_cast<uint8_t*>(LoadLibraryExA(argv[1], nullptr, DONT_RESOLVE_DLL_REFERENCES)) : nullptr;
@@ -3669,6 +3893,7 @@ int main(int argc, char** argv) {
     TestToughVehicle(base, player);
     TestClassics(base, player, enemy);
     TestMoves(base, player, enemy.pawn);
+    TestTravel(base, player, enemy);
     printf(g_bad ? "%d FAILED\n" : "all ok\n", g_bad);
     return g_bad;
 }

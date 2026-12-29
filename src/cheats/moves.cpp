@@ -7,8 +7,6 @@ volatile LONG g_hop, g_sprintFire, g_noRagdoll, g_jumpsAllowed, g_spaceHeld;
 volatile LONG g_hopFailed, g_sprintFireFailed, g_ragdollFailed, g_movesReady, g_anyMove;
 
 using CanJumpFn = bool (*)(Object* input);
-using PartOfPawnFn = Object* (*)(Object* pawn);
-using MotionOfFn = Object* (*)(Object* pawn, int unused);
 using DevicesFn = Object* (*)();
 using ButtonValueFn = float (*)(Object* devices, int level, uint32_t button, bool raw);
 using ChangeStatFn = void (*)(Object* stats, int stat, const uint32_t* source);
@@ -284,12 +282,14 @@ void Landed(Object* state, Object* how) {
     float hurts = 0;
     Object* pawn = nullptr;
     auto soften = [&] {
-        if (!g_noRagdoll || g_ragdollFailed) return;
+        const bool harmless = g_softLanding != 0;
+        if ((!g_noRagdoll && !harmless) || g_ragdollFailed) return;
         int told = At<int>(how, kLandedHow);
         if (told < kHardLanding || told > kDeadlyLanding + 1) return;
         pawn = At<Object*>(state + At<int>(At<Object*>(state, kLandedBases), 4), kLandedPawn);
         if (!pawn || !IsPlayersHandle(At<Object*>(pawn, 8))) return;
-        bool god = GodModeIsOn();
+        InterlockedExchange(&g_softLanding, 0);
+        const bool god = harmless || GodModeIsOn();
         if (told >= kDeadlyLanding && !god) return;
         if (!god && At<uint8_t>(g_game.base, kDecidesDamage)) {
             Object* limits = g_fallLimits(pawn);

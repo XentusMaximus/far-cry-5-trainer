@@ -11,7 +11,7 @@ An internal trainer for the single-player campaign of Far Cry 5. It runs inside 
 | Page | What it does |
 |---|---|
 | **Lighting**, **Things** | Recolors the sun, moon, sunlight, sky, lamps, clouds, leaves, grass, fire, smoke and the glow of burning things. Any color can also fade through the rainbow |
-| **Time** | Stop the game's clock, set it, make it faster or slower, or keep it at real time |
+| **Time** | Stop the game's clock, set it, make it faster or slower, or keep it at real time. Clear weather or a storm |
 | **Picker** | Click anything in the game to find what draws it, then give it a color |
 | **Textures** | Show your own pictures in place of the game's textures |
 | **Skybox** | Your own panorama as the sky |
@@ -24,7 +24,9 @@ An internal trainer for the single-player campaign of Far Cry 5. It runs inside 
 | **View** | Field of view, weapon position, third person, no depth of field, hiding the game's HUD, a watermark and the menu's theme |
 | **Aim** | Aimbot (snap or silent) for guns, bows, launchers and throws, with autoshoot, autowall and magic bullets, a choice of targets, a kill-aura, and a test dummy to shoot at |
 | **Projectiles** | Speed, drop and range of bullets, arrows, rockets and throws, homing, guided and other flight paths, bouncing bullets, slower enemy shots |
-| **Player** | God mode, infinite ammo, throwables, stamina and oxygen, no spread, recoil, overheat or camera bob, rapid fire, shooting while sprinting, hitscan bullets, super speed, higher jumps, no ragdoll, auto bunnyhop, one hit kill, indestructible vehicle, stealth, jammed enemy weapons |
+| **Player** | God mode, infinite ammo, throwables, stamina and oxygen, no spread, recoil, overheat, camera bob or screen effects, rapid fire, shooting while sprinting, hitscan bullets, super speed, higher jumps, no ragdoll, auto bunnyhop, one hit kill, indestructible vehicle, stealth, jammed enemy weapons |
+| **Travel** | NoClip, teleports to your marker, where you look, objectives and outposts, fast travel to any spot on the map, revealing the map |
+| **Physics** | Gravity for you, for people and for things, and a wingsuit that never has to land |
 | **Items** | Infinite money, perk points, components and homeopathics, free crafting, unlocked shop, slow motion, more time for countdowns, a fishing line that holds |
 | **Spinbot** | Spins or turns your own character, visible in third person |
 | **Configs** | Save your colors under a name, load them again, share them as a file |
@@ -34,11 +36,15 @@ An internal trainer for the single-player campaign of Far Cry 5. It runs inside 
   <img src="docs/player.png" width="49%" alt="The Player page">
 </p>
 <p>
+  <img src="docs/travel.png" width="49%" alt="The Travel page">
+  <img src="docs/physics.png" width="49%" alt="The Physics page">
+</p>
+<p>
   <img src="docs/projectiles.png" width="49%" alt="The Projectiles page">
   <img src="docs/view.png" width="49%" alt="The View page">
 </p>
 <p>
-  <img src="docs/model.png" width="49%" alt="The Model page with the joints of a model">
+  <img src="docs/model.png" width="49%" alt="The Model page with its preview">
   <img src="docs/gamesense.png" width="49%" alt="The Chams page in the Gamesense theme">
 </p>
 <p>

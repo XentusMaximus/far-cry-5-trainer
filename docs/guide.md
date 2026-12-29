@@ -208,11 +208,11 @@ The model moves like the player, its feet stand on the ground, and its hands hol
 
 The **View** page changes your camera. The settings are saved in `cheats.ini`.
 
-It also has the switch for the **watermark** at the top right: the name, your frames per second and your PC's time. It stays while the menu is closed, and End hides it.
+It also has the switch for the **watermark** at the top right: the name, your frames per second and your PC's time. In the Original theme it also shows how long a frame takes, and your name and picture from Ubisoft Connect. It stays while the menu is closed, and End hides it.
 
 The **Menu** card at the end of the page has the **Theme** of the menu. It changes at once, is remembered, and leaves all other settings alone:
 
-- **Original**: the blue look, with every page in the list on the left.
+- **Original**: dark blue after the CS2 menu Neverlose, with every page in the list on the left. At the top, **Save** writes your colors to the config that is chosen beside it, and the list loads another one.
 - **Gamesense**: a dark look with green checkboxes, after the CS2 menu of that name. The large icons on the left are groups: Aim, Visuals, World, Player, Model and Configs. The pages of a group are the tabs at the top. The minus and plus at the ends of a slider change it in small steps, and a box that is too long for the window scrolls by itself.
 - **ImGui**: close to how ImGui menus look by default, with a blue title bar. The groups are the same as in Gamesense: they are in the top row, and the pages of a group are the buttons below.
 
@@ -264,6 +264,25 @@ The **Player** page has the cheats for your body, your weapons and your enemies,
 - **Line won't break**: the fishing line stays whole.
 
 Money, perk points and what you buy or craft are saved in your save game. Copy the save game first if you want to go back.
+
+## Travel, NoClip and the map
+
+The **Travel** page:
+
+- **Teleport**: to your marker on the map, or to where you look (up to about 1000 meters). Both can have a hotkey.
+- **Objectives** and **Outposts**: lists with the distance and direction. Outposts are the ones that are not freed yet, the nearest first. The game has no names for them that IceWare can read. Far places are loaded with the game's own loading screen.
+- **NoClip**: you fly where you look, through walls and ground. Jump goes up, Ctrl down, Shift is four times as fast. It only works on foot, and the first landing afterwards does not hurt. Close the menu to fly.
+- **Fast travel anywhere**: on the game's map, pick any empty spot the way you pick a settlement and answer the question. It also works where the game forbids fast travel, such as during missions. Travelling in the middle of a mission can confuse the mission.
+- **Reveal the map**: uncovers everything. The game may save this, so the old map is kept in `map-before.bin` beside the DLL and comes back when you switch it off. If you play with several save games, switch it off before you load another one.
+
+## Gravity and wingsuit
+
+The **Physics** page:
+
+- **Gravity**: separately for you, for people and animals, and for things and vehicles. 1 is the game's own, 0 is none, and below 0 they fall up. Things that lie still only notice once something moves them. The throw prediction follows it.
+- **Wingsuit**: with **Infinite wingsuit** you do not lose height. **Keeps at least** is the speed you never fall below, **Top speed** the fastest. **Sinking** pulls you down slowly, **Speed from diving** is how much a dive speeds you up, **Steepest angle** how far you can look up or down, and **Turning** how quickly you turn.
+
+The weather is on the **Time** page: the game's own, always clear, or a storm. **No screen effects** on the **Player** page removes blur and colors from drugs, hits and the like.
 
 ## How projectiles fly
 

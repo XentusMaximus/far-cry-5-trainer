@@ -4,6 +4,7 @@
 #include "hitsound.h"
 #include "input.h"
 #include "menu.h"
+#include "account.h"
 #include "game/avatar.h"
 #include "game/capture.h"
 #include "cheats/aim.h"
@@ -19,7 +20,13 @@
 #include "cheats/classics.h"
 #include "cheats/damage.h"
 #include "cheats/flight.h"
+#include "cheats/gravity.h"
+#include "cheats/map.h"
 #include "cheats/moves.h"
+#include "cheats/noclip.h"
+#include "cheats/travel.h"
+#include "cheats/weather.h"
+#include "cheats/wingsuit.h"
 #include "cheats/projectiles.h"
 #include "cheats/spin.h"
 #include "cheats/throws.h"
@@ -238,6 +245,13 @@ static void TimePage() {
     }
     if (mode == entities::kClockFast) changed |= ui::Slider("Speed##clock", &s.clockSpeed, 0.1f, 200, "%.1fx", true);
     if (mode == entities::kClockReal) ui::Hint("The game has the same time as this PC.");
+    ui::EndCard();
+    ui::BeginCard("WEATHER");
+    static const char* const kWeather[] = {"The game's", "Clear", "Storm"};
+    int weather = std::min(std::max(int(s.weather), 0), 2);
+    if (ui::Choice("Weather", &weather, kWeather, IM_ARRAYSIZE(kWeather))) s.weather = float(weather), changed = true;
+    if (weather == entities::kStormyWeather) changed |= ui::Slider("Strength##storm", &s.storm, 5, 100, "%.0f%%");
+    ui::Hint(entities::WeatherWorks() ? "The change takes a few seconds." : "The game's weather is not built as expected, so this does nothing.");
     ui::EndCard();
     ui::NextColumn();
     ui::BeginCard("NOW");
@@ -494,17 +508,18 @@ static void ChamsPage() {
 }
 
 // A button that waits for the next key. Escape or a click leaves the key as it is. Only one waits at a time.
-enum Hotkey { kMenuKey, kThirdKey, kCrosshairKey, kHudKey, kHotkeys };
-static bool KeyRow(cheats::Settings& s, Hotkey which) {
-    static float cheats::Settings::* const kKeys[kHotkeys] = {&cheats::Settings::menuKey, &cheats::Settings::thirdKey, &cheats::Settings::crosshairKey, &cheats::Settings::hudKey};
-    static const char* const kUsers[kHotkeys] = {"for the menu", "for third person", "for the crosshair", "for the HUD"};
+enum Hotkey { kMenuKey, kThirdKey, kCrosshairKey, kHudKey, kNoclipKey, kMarkerKey, kLookKey, kHotkeys };
+static bool KeyRow(cheats::Settings& s, Hotkey which, const char* label = "Hotkey") {
+    static float cheats::Settings::* const kKeys[kHotkeys] = {&cheats::Settings::menuKey, &cheats::Settings::thirdKey, &cheats::Settings::crosshairKey, &cheats::Settings::hudKey,
+                                                              &cheats::Settings::noclipKey, &cheats::Settings::markerKey, &cheats::Settings::lookKey};
+    static const char* const kUsers[kHotkeys] = {"for the menu", "for third person", "for the crosshair", "for the HUD", "for NoClip", "for going to the marker", "for going where you look"};
     static Hotkey waiting;  // which of the buttons waits
     static char problems[kHotkeys][96];
     auto key = [&](int i) { return i == kMenuKey ? cheats::MenuKey() : int(s.*kKeys[i]); };
     char* problem = problems[which];
     char name[32] = "None";
     if (key(which) > 0) input::KeyName(key(which), name, sizeof(name));
-    if (ui::KeyButton("Hotkey", name, input::WaitsForKey() && waiting == which)) {
+    if (ui::KeyButton(label, name, input::WaitsForKey() && waiting == which)) {
         for (char* p : problems) p[0] = 0;
         waiting = which;
         input::WaitForKey(true);
@@ -1050,6 +1065,118 @@ static void ProjectilesPage() {
     }
 }
 
+static const char* Direction(const entities::Goal& g) {
+    float at[3];
+    if (!entities::PlayerPosition(at)) return "";
+    static const char* const kNames[] = {"east", "north-east", "north", "north-west", "west", "south-west", "south", "south-east"};
+    return kNames[(int(std::floor(std::atan2(g.at[1] - at[1], g.at[0] - at[0]) / 0.7853982f + 0.5f)) + 8) % 8];
+}
+
+static std::string Away(const entities::Goal& g) {
+    char text[64];
+    if (g.distance < 1000) snprintf(text, sizeof(text), "%.0f m %s", g.distance, Direction(g));
+    else snprintf(text, sizeof(text), "%.1f km %s", g.distance / 1000, Direction(g));
+    return text;
+}
+
+// A list of places and a button that goes to the chosen one.
+static void GoalRow(const char* id, const std::vector<entities::Goal>& goals, uint64_t& chosen, const char* none) {
+    const entities::Goal* now = nullptr;
+    for (const auto& g : goals) if (g.id == chosen) now = &g;
+    if (!now && !goals.empty()) now = &goals[0];
+    if (!now) return ui::Hint("%s", entities::GoalsKnown() ? none : "Waiting for the game.");
+    ImGui::PushID(id);
+    const std::string shown = Away(*now);
+    ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x);
+    if (ui::BeginList("##goal", shown.c_str())) {
+        for (const auto& g : goals) {
+            ImGui::PushID(&g);
+            if (ui::ListItem(Away(g).c_str(), &g == now)) chosen = g.id;
+            ImGui::PopID();
+        }
+        ui::EndList();
+    }
+    if (ui::Button("Teleport", true)) chosen = now->id, entities::TravelTo(entities::kToGoal, now->id);
+    ImGui::PopID();
+}
+
+static void TravelPage() {
+    cheats::Settings& s = cheats::settings;
+    static uint64_t outpost, objective;
+    bool changed = false;
+    ui::BeginCards();
+    ui::BeginCard("TELEPORT");
+    if (ui::Button("To the marker on the map", true)) entities::TravelTo(entities::kToMarker);
+    if (ui::Button("Where I look", false)) entities::TravelTo(entities::kToCrosshair);
+    if (entities::TravelNote()[0]) ui::Hint("%s", entities::TravelNote());
+    changed |= KeyRow(s, kMarkerKey, "Marker hotkey");
+    changed |= KeyRow(s, kLookKey, "Look hotkey");
+    ui::EndCard();
+    ui::BeginCard("OBJECTIVES");
+    GoalRow("objective", entities::Objectives(), objective, "There is no objective right now.");
+    ui::EndCard();
+    ui::BeginCard("OUTPOSTS");
+    GoalRow("outpost", entities::Outposts(), outpost, "All of them are freed.");
+    ui::Hint("The ones that are not freed yet, the nearest first.");
+    ui::EndCard();
+    ui::NextColumn();
+    ui::BeginCard("NOCLIP");
+    changed |= ui::Switch("Enabled##noclip", &s.noclip);
+    changed |= ui::Slider("Speed##noclip", &s.noclipSpeed, 2, 200, "%.0f m/s", true);
+    changed |= KeyRow(s, kNoclipKey);
+    ui::Hint(entities::NoclipWorks() ? "You fly where you look, through everything. Jump goes up, Ctrl down, Shift is faster. Only on foot." : "The player is not built as expected, so this does nothing.");
+    ui::EndCard();
+    ui::BeginCard("MAP");
+    changed |= ui::Switch("Fast travel anywhere", &s.fastTravel);
+    ui::Hint("On the game's map, pick any spot as you would a settlement, and answer the question.");
+    changed |= ui::Switch("Reveal the map", &s.map);
+    ui::Hint(entities::MapWorks() ? "The game may save the revealed map. The old one is kept in map-before.bin and comes back when you switch this off."
+                                  : "The map could not be changed. Details are in FarCry5Trainer.log.");
+    ui::EndCard();
+    if (entities::Status() == entities::State::kWrongVersion || !entities::TravelWorks()) {
+        ui::BeginCard("STATUS");
+        ImGui::TextWrapped("Something in the game was not as expected, so teleports are off until the next start. Details are in FarCry5Trainer.log.");
+        ui::EndCard();
+    }
+    ui::EndCards();
+    if (changed) {
+        cheats::Apply();
+        g_cheatsDirty = true;
+    }
+}
+
+static void PhysicsPage() {
+    cheats::Settings& s = cheats::settings;
+    bool changed = false;
+    ui::BeginCards();
+    ui::BeginCard("GRAVITY");
+    changed |= ui::Switch("Enabled##gravity", &s.gravity);
+    changed |= ui::Slider("You", &s.gravityOwn, 0, 3, "%.2fx");
+    changed |= ui::Slider("People and animals", &s.gravityPeople, -1, 3, "%.2fx");
+    changed |= ui::Slider("Things and vehicles", &s.gravityThings, -1, 3, "%.2fx");
+    ui::Hint(entities::GravityWorks() ? "1 is the game's own, 0 is none, and below 0 they fall up. What lies still only notices once it moves." : "The game's physics are not built as expected, so this does nothing.");
+    ui::EndCard();
+    ui::NextColumn();
+    ui::BeginCard("WINGSUIT");
+    changed |= ui::Switch("Infinite wingsuit", &s.wings);
+    changed |= ui::Switch("Climb by looking up", &s.wingsClimb);
+    changed |= ui::Slider("Keeps at least", &s.wingsCruise, 0, 100, "%.0f m/s");
+    changed |= ui::Slider("Top speed", &s.wingsMost, 10, 150, "%.0f m/s");
+    changed |= ui::Slider("Sinking", &s.wingsSink, 0, 10, "%.1f m/s");
+    changed |= ui::Slider("Speed from diving", &s.wingsDive, 0, 5, "%.1fx");
+    changed |= ui::Slider("Steepest angle", &s.wingsSteep, 10, 85, "%.0f deg");
+    changed |= ui::Slider("Turning", &s.wingsTurn, 0.2f, 4, "%.1fx");
+    if (!entities::WingsWork()) ui::Hint("The wingsuit is not built as expected, so this does nothing.");
+    else if (entities::WingSpeed() >= 0) ui::Hint("%.0f m/s now.", entities::WingSpeed());
+    else ui::Hint("Without sinking and with a speed to keep, you fly as long as you like.");
+    ui::EndCard();
+    ui::EndCards();
+    if (changed) {
+        cheats::Apply();
+        g_cheatsDirty = true;
+    }
+}
+
 static void PlayerPage() {
     cheats::Settings& s = cheats::settings;
     bool changed = false;
@@ -1089,6 +1216,8 @@ static void PlayerPage() {
     ui::EndCard();
     ui::BeginCard("CAMERA");
     changed |= ui::Switch("No camera bob", &s.noBob);
+    changed |= ui::Switch("No screen effects", &s.noEffects);
+    ui::Hint(entities::EffectsWork() ? "No blur and colors from drugs, hits and the like." : "The screen effects were not found, so they stay.");
     ui::EndCard();
     ui::BeginCard("VEHICLE");
     changed |= ui::Switch("Indestructible", &s.toughVehicle);
@@ -1254,6 +1383,12 @@ void DrawWatermark() {
     char fps[32], time[32];
     snprintf(fps, sizeof(fps), "%.0f FPS", shown);
     snprintf(time, sizeof(time), "%02d:%02d:%02d", now.wHour, now.wMinute, now.wSecond);
+    if (ui::Original()) {
+        char took[32];
+        snprintf(took, sizeof(took), "%.1f MS", shown > 0 ? 1000 / shown : 0.0f);
+        const char* const parts[] = {fps, took, time, account::Name()[0] ? account::Name() : "Far Cry 5"};
+        return ui::Watermark("IW", parts, 4, account::Picture());
+    }
     const char* const parts[] = {fps, time};
     ui::Watermark("IceWare", parts, 2);
 }
@@ -1572,6 +1707,7 @@ static void ConfigsPage() {
 
     ui::BeginCard("SAVE");
     std::string typed;
+    ImGui::Dummy(ImVec2(0, ui::Px(3)));
     if (NameBox("##name", "A name, such as red night", name, typed)) name = typed;
     ImGui::Dummy(ImVec2(0, ui::Px(4)));
     const std::string clean = configs::Clean(name);
@@ -1633,6 +1769,42 @@ static void ConfigsPage() {
 
 // ---------------------------------------------------------------- the window
 
+// Save and a list of the configs, at the top of the Original theme. True when there is none to save to yet, so that the page for it opens.
+static bool ConfigBar() {
+    static std::vector<std::string> list;
+    static std::string chosen;
+    static const char* told = "";
+    static DWORD looked, toldAt;
+    if (list.empty() || GetTickCount() - looked > 1000) {
+        list = configs::List();
+        looked = GetTickCount();
+        if (std::find(list.begin(), list.end(), chosen) == list.end()) chosen.clear();
+    }
+    bool open = false;
+    const bool fresh = told[0] && GetTickCount() - toldAt < 1500;
+    char label[48];
+    snprintf(label, sizeof(label), "%s###save", fresh ? told : "Save");
+    if (ui::BarButton(label, true)) {
+        if (chosen.empty()) open = true;
+        else told = configs::Save(chosen) ? "Saved" : "Failed", toldAt = GetTickCount();
+    }
+    if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", chosen.empty() ? "Opens the page to save your colors as a new config" : ("Saves your colors to " + chosen).c_str());
+    ImGui::SameLine(0, ui::Px(14));
+    ImGui::SetNextItemWidth(ui::Px(230));
+    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(ui::Px(13), (ui::Px(34) - ImGui::GetFontSize()) / 2));
+    const bool shown = ui::BeginList("##config", chosen.empty() ? "Your colors" : chosen.c_str());
+    ImGui::PopStyleVar(shown ? 0 : 1);
+    if (shown) {
+        if (list.empty()) ui::Hint("Nothing saved yet.");
+        for (const std::string& n : list)
+            if (ui::ListItem(n.c_str(), n == chosen) && configs::Open(n, true, true)) chosen = n;
+        ui::EndList();
+        ImGui::PopStyleVar();
+    }
+    ImGui::SameLine();
+    return open;
+}
+
 void DrawMenu() {
     static const struct Page { const char *section, *name; ui::Icon icon; void (*draw)(); ui::Group group; } kPages[] = {
         {"World", "Lighting", ui::kSun, LightPage, ui::kWorldGroup},
@@ -1652,6 +1824,8 @@ void DrawMenu() {
         {"Cheats", "Aim", ui::kCross, AimPage, ui::kAimGroup},
         {nullptr, "Projectiles", ui::kBullet, ProjectilesPage, ui::kAimGroup},
         {nullptr, "Player", ui::kShield, PlayerPage, ui::kPlayerGroup},
+        {nullptr, "Travel", ui::kTarget, TravelPage, ui::kPlayerGroup},
+        {nullptr, "Physics", ui::kDrop, PhysicsPage, ui::kPlayerGroup},
         {nullptr, "Items", ui::kBag, ItemsPage, ui::kPlayerGroup},
         {nullptr, "Spinbot", ui::kSpin, FunPage, ui::kModelGroup},
         {"Settings", "Configs", ui::kFile, ConfigsPage, ui::kConfigsGroup},
@@ -1663,7 +1837,7 @@ void DrawMenu() {
     g_previewModel = false;
 
     ImVec2 screen = ImGui::GetIO().DisplaySize;
-    ImVec2 window(std::min(Px(780), screen.x), std::min(Px(ui::CurrentTheme() != ui::kOriginal ? 780 : 904), screen.y));
+    ImVec2 window(std::min(Px(ui::CurrentTheme() != ui::kOriginal ? 780 : 940), screen.x), std::min(Px(ui::CurrentTheme() != ui::kOriginal ? 780 : 904), screen.y));
     ImGui::SetNextWindowPos(ImVec2(std::min(Px(60), (screen.x - window.x) / 2), std::min(Px(60), (screen.y - window.y) / 2)), ImGuiCond_FirstUseEver);
     ImGui::SetNextWindowSize(window);
     if (ImGui::Begin("IceWare", nullptr, ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse)) {
@@ -1742,41 +1916,47 @@ void DrawMenu() {
             ImGui::EndChild();
             ImGui::PopID();
         } else {
-            float side = Px(172);
-            ImDrawList* d = ImGui::GetWindowDrawList();
-            d->AddRectFilled(at, ImVec2(at.x + side, at.y + size.y), IM_COL32(10, 17, 27, 255), Px(10), ImDrawFlags_RoundCornersLeft);
-            d->AddLine(ImVec2(at.x + side, at.y), ImVec2(at.x + side, at.y + size.y), ImGui::GetColorU32(ImGuiCol_Border));
-
+            const float side = Px(200), top = Px(62);
+            ui::OriginalBack(side, top);
             ImGui::PushStyleColor(ImGuiCol_ChildBg, IM_COL32(0, 0, 0, 0));
-            ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(Px(12), Px(16)));
+            ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(Px(11), Px(14)));
             ImGui::BeginChild("sidebar", ImVec2(side, 0), ImGuiChildFlags_AlwaysUseWindowPadding, ImGuiWindowFlags_NoScrollbar);
-            ui::Logo("IceWare", "Far Cry 5");
-            ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(ImGui::GetStyle().ItemSpacing.x, Px(3)));
+            ui::Logo("IceWare");
+            ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(ImGui::GetStyle().ItemSpacing.x, Px(1)));
             for (int i = 0; i < IM_ARRAYSIZE(kPages); i++) {
                 if (kPages[i].section) ui::Heading(kPages[i].section);
                 if (ui::NavItem(kPages[i].name, kPages[i].icon, i == current)) current = i;
             }
             ImGui::PopStyleVar();
-            if (ImGui::GetCursorPosY() <= ImGui::GetWindowHeight() - Px(74)) {  // left out when a small screen has no room
-                ImGui::SetCursorPosY(ImGui::GetWindowHeight() - Px(74));
-                ImGui::SetCursorPosX(ImGui::GetCursorPosX() + Px(8));
-                ImGui::BeginGroup();
-                ui::Hint("%.0f FPS\n%s: show or hide\nEnd: switch off", ImGui::GetIO().Framerate, key);
-                ImGui::EndGroup();
+            if (ImGui::GetCursorPosY() <= ImGui::GetWindowHeight() - Px(56)) {  // left out when a small screen has no room
+                ImGui::SetCursorPos(ImVec2(Px(14), ImGui::GetWindowHeight() - Px(52)));
+                ui::SidebarFoot(account::Name()[0] ? account::Name() : "Far Cry 5", "Menu:", key, account::Picture());
             }
             ImGui::EndChild();
 
             ImGui::SameLine(0, 0);
             ImGui::PopStyleVar();
-            ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(Px(18), Px(16)));
+            ImGui::BeginGroup();
+            ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(Px(20), Px(14)));
+            ImGui::BeginChild("bar", ImVec2(0, top), ImGuiChildFlags_AlwaysUseWindowPadding, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
+            if (ConfigBar()) {
+                for (int i = 0; i < IM_ARRAYSIZE(kPages); i++) if (kPages[i].draw == ConfigsPage) current = i;
+            }
+            char note[48];
+            snprintf(note, sizeof(note), "%.0f FPS   End: switch off", ImGui::GetIO().Framerate);
+            ui::BarNote(note);
+            ImGui::EndChild();
+            ImGui::PopStyleVar();
+            ImGui::SetCursorPos(ImVec2(side, top + 1));
+            ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(Px(20), Px(12)));
             ImGui::PushID(current);  // each page keeps its own scroll position
             ImGui::BeginChild("page", ImVec2(0, 0), ImGuiChildFlags_AlwaysUseWindowPadding);
             ImGui::PopStyleVar();
             ImGui::PopStyleColor();
-            ui::Title(kPages[current].name);
             kPages[current].draw();
             ImGui::EndChild();
             ImGui::PopID();
+            ImGui::EndGroup();
         }
         ui::DraggedColor();
     }

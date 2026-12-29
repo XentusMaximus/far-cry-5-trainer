@@ -320,9 +320,15 @@ void Update(Object* self, float seconds, uint64_t phase, uint64_t unused) {
         FollowAura();
         FollowBurning();
         FollowDummy(self);
+        FollowStorm();
+        FollowMap();
+        FollowGravity(self, true);
+        FollowTravel(self);
+        FollowNoclip(self);
     } else if (g_wanted || g_aimOn || g_bendOn || g_predictThrows || g_jam || g_oneHit || g_auraOn || g_dummyOn) {
         AfterAi(self, kActor == kPerson ? kHuman : kActor == kBeast ? kAnimal : kVehicle);
     }
+    if (kActor == kPerson || kActor == kBeast) FollowGravity(self, false);
 }
 
 constexpr UpdateFn kDetours[kUpdateCount] = {Update<0>, Update<1>, Update<2>, Update<3>, Update<4>, Update<5>,
@@ -418,13 +424,14 @@ void Poll() {
         if (!installed) InstallWeapons();
         installed = true;
     }
-    if ((g_anyClassic || g_addTime) && Status() == State::kRunning) {
+    if ((g_anyClassic || g_addTime || g_pullOn) && Status() == State::kRunning) {
         static bool installed;
         if (!installed) InstallClassics();
         installed = true;
     }
     PollClassics();
-    bool hits = g_oneHit || g_watchHits || g_dummyOn, others = g_dummyOn || g_clockMode || g_auraOn || g_tough || g_burnOn;
+    bool hits = g_oneHit || g_watchHits || g_dummyOn, others = g_dummyOn || g_clockMode || g_auraOn || g_tough || g_burnOn ||
+        g_noclip || g_pullOn || g_wingsOn || g_travelOn || g_mapOn || g_storm || g_noEffects;
     if (hits && Status() == State::kRunning) {
         static bool installed;
         if (!installed) InstallDamage();
@@ -436,7 +443,17 @@ void Poll() {
         if (!installed) InstallReticle(), InstallHud();
         installed = true;
     }
-    if (g_anyMove && Status() == State::kRunning) {
+    if (g_wingsOn && Status() == State::kRunning) {
+        static bool installed;
+        if (!installed) InstallWings();
+        installed = true;
+    }
+    if (g_noEffects && Status() == State::kRunning) {
+        static bool installed;
+        if (!installed) InstallEffects();
+        installed = true;
+    }
+    if ((g_anyMove || g_noclip || g_travelOn) && Status() == State::kRunning) {
         static bool installed;
         if (!installed) InstallMoves();
         installed = true;
@@ -448,7 +465,7 @@ void Poll() {
         if (!installed) InstallTracers();
         installed = true;
     }
-    bool view = v.fov || v.hands || v.third || g_watchSights || g_traceMine || g_gripOn || AimRuns() || g_wallsWatched || g_dummyOn || g_noBob || g_noHeat || g_fireSpeed != 100 || g_blurOff;
+    bool view = v.fov || v.hands || v.third || g_watchSights || g_traceMine || g_gripOn || AimRuns() || g_wallsWatched || g_dummyOn || g_noclip || g_travelOn || g_noBob || g_noHeat || g_fireSpeed != 100 || g_blurOff;
     if (view && Status() == State::kRunning) {
         static bool installed;
         if (!installed) InstallView();
@@ -459,7 +476,7 @@ void Poll() {
         if (!installed) InstallBob();
         installed = true;
     }
-    if ((AimRuns() || g_wallsWatched || g_dummyOn) && Status() == State::kRunning) {
+    if ((AimRuns() || g_wallsWatched || g_dummyOn || g_noclip || g_travelOn) && Status() == State::kRunning) {
         static bool installed;
         if (!installed) InstallAim();
         installed = true;

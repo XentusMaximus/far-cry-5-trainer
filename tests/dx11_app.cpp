@@ -28,6 +28,7 @@ static ID3DBlob* Compile(const char* src, const char* model) {
 }
 int main(int argc, char** argv) {
     setvbuf(stdout, nullptr, _IONBF, 0);
+    LoadLibraryA("uplay_r1_loader64.dll");  // a made-up one, when there is one
     bool deferred = argc > 1 && !strcmp(argv[1], "deferred");
     WNDCLASSW wc = {}; wc.lpfnWndProc = Proc; wc.lpszClassName = L"dx11app"; wc.hInstance = GetModuleHandleW(nullptr);
     RegisterClassW(&wc);

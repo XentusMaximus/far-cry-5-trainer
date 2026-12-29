@@ -19,6 +19,13 @@ struct Settings {
     float clock = 0, clockHour = 12, clockSpeed = 10;
     bool aura = false, toughVehicle = false;
     float auraRange = 25, dummyAway = 10;  // where the test dummy is put, in meters
+    // Moving, see entities::Wings. The keys are Windows key codes, or 0.
+    bool noclip = false, gravity = false, wings = false, wingsClimb = true;
+    float noclipSpeed = 20, noclipKey = 0, markerKey = 0, lookKey = 0;
+    float gravityOwn = 1, gravityPeople = 1, gravityThings = 1;  // times the usual
+    float wingsCruise = 20, wingsMost = 60, wingsSink = 0, wingsDive = 1, wingsSteep = 60, wingsTurn = 1;
+    bool fastTravel = false, map = false, noEffects = false;
+    float weather = 0, storm = 100;  // see entities::Storm. In percent
     bool noBlur = false;    // the game's depth of field
     bool hideHud = false;   // the game's own
     // The field of view, and the hands with the weapon: degrees, and centimeters to the right, forward and up.
@@ -42,7 +49,7 @@ struct Settings {
     float lookMode = 0, lookAngle = 0, lookSpeed = 1, lookWidth = 120;  // the head up and down. pitch above is the whole body
     bool Spins() const { return yawMode != 0 || lookMode != 0 || pitchMode != 0; }
     bool Aims() const { return aimMode != 0 || aimMagic; }
-    bool Any() const { return god || ammo || noSpread || noRecoil || noHeat || throwables || rapid || noBob || stamina || oxygen || buffs || stealth || fast || jam || hop || sprintFire || hitscan || oneHit || toughVehicle; }
+    bool Any() const { return god || ammo || noSpread || noRecoil || noHeat || throwables || rapid || noBob || stamina || oxygen || buffs || stealth || fast || jam || hop || sprintFire || hitscan || oneHit || toughVehicle || noclip || gravity || wings || fastTravel || noEffects; }
     bool AnyItem() const { return money || perks || components || potions || crafting || shop || slow || line; }
 };
 extern Settings settings;
@@ -56,5 +63,6 @@ bool CanBeHotkey(int vk);
 int MenuKey();  // shows and hides the menu
 void ToggleThird();  // for the key
 void ToggleHud();
+void ToggleNoclip();
 
 }  // namespace cheats

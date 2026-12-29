@@ -1,4 +1,6 @@
 #pragma once
+#include <algorithm>
+#include <cmath>
 #include <functional>
 
 #include "game/internal.h"
@@ -74,6 +76,27 @@ bool VehiclePosition(float (&at)[3]);    // of the one the player sits in
 bool WatchesVehicles();                  // whether ToughenVehicle has something to do, which also notes the place
 void ToughenVehicle(Object* self);
 
+// ---------------------------------------------------------------- noclip.cpp, gravity.cpp, wingsuit.cpp, travel.cpp, map.cpp, weather.cpp
+
+extern volatile LONG g_noclip, g_softLanding, g_pullOn, g_wingsOn, g_travelOn, g_mapOn, g_storm, g_noEffects;
+
+void FollowNoclip(Object* pawn);  // these in the update of the player, the first after all that moves them
+void FollowGravity(Object* pawn, bool player);  // and of others
+void FollowTravel(Object* pawn);
+void FollowMap();
+void FollowStorm();
+bool FliesNow();
+void MoveNoclip(const Vector& to);
+void SoftLanding();
+void InstallMapPick();   // travelling to any place on the map
+bool MapIsOpen();
+bool PicksOnMap();
+void TravelToMapPlace(const Vector& at, bool above);         // the next landing does not hurt
+float ThrowGravity();       // of thrown things
+float PlayersGravity();     // how many times the usual
+void InstallWings();
+void InstallEffects();
+
 // ---------------------------------------------------------------- dummy.cpp
 
 extern volatile LONG g_dummyOn;          // there is one, or one is asked for
@@ -99,7 +122,7 @@ Object* ParentOf(Object* entity);
 
 // Where a throw starts, how fast, and its gravity. A melee weapon has another one after some seconds, as arrows do.
 // The air takes a share of the speed: damping 0.1 is a tenth of it in each second.
-struct Launch { Vector from, speed; float falls = kThrowGravity, straight = 1e9f, later = kThrowGravity, damping = 0; };
+struct Launch { Vector from, speed; float falls = ThrowGravity(), straight = 1e9f, later = kThrowGravity, damping = 0; };
 Vector After(const Launch& l, float t);  // where it is after a time
 extern Launch g_meleeLaunch;  // the last one that was predicted for a melee weapon, and when, in seconds. Only used in the update of the player
 extern double g_meleeTime;
@@ -162,8 +185,13 @@ extern volatile LONG g_aimOn, g_aimHeld, g_aimReady, g_aimWorks;  // held: the k
 using LookOfFn = Object* (*)(Object* pawn);
 using GetLookFn = Vector* (*)(Object* look, Vector* out);
 
+using LocalLookFn = Vector* (*)(Vector* out, Object** handle, const Vector* angles);
+using SetLookFn = void (*)(Object* look, const Vector* angles);
+
 extern LookOfFn g_lookOf;
 extern GetLookFn g_getLook;
+extern LocalLookFn g_localLook;
+extern SetLookFn g_setLook;
 
 extern volatile LONG g_bendOn;  // from flight.cpp
 inline bool AimRuns() { return g_aimOn || g_sprintFire || g_bendOn; }  // shots in a sprint are aimed here too, also without a target
@@ -401,6 +429,13 @@ void InstallClassics();
 // ---------------------------------------------------------------- moves.cpp
 
 extern volatile LONG g_anyMove;
+
+using PartOfPawnFn = Object* (*)(Object* pawn);
+using MotionOfFn = Object* (*)(Object* pawn, int unused);
+extern PartOfPawnFn g_inputOf;
+extern MotionOfFn g_motionOf;
+bool IsInAir(Object* pawn);
+bool JumpHeld();
 
 void UpdateMoves(Object* pawn);  // after each update of the player
 void InstallMoves();

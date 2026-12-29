@@ -86,7 +86,9 @@ void UpdateSpeed(Object* counters) {
 // Always worked out from the usual height, so it does not grow from update to update. Switched off, the game's own is back.
 void UpdateJump(Object* pawn) {
     static bool changed;  // only the game's thread for the player comes here
+    // The game jumps harder with more gravity, so that the height stays the same. Here the jump stays the same.
     LONG percent = g_jump;
+    if (const float pull = PlayersGravity(); pull != 1) percent = LONG(float(percent) / std::min(std::max(pull, 0.02f), 10.0f));
     if (percent == 100 && !changed) return;
     Try(kJumpPart, [&] {
         Object* state = At<Object*>(pawn, kPawnState);

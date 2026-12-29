@@ -9,8 +9,6 @@ namespace entities {
 volatile LONG g_aimOn, g_aimReady, g_aimWorks = 1;  // ready: the functions are known
 volatile LONG g_aimHeld, g_mayShoot;
 
-using LocalLookFn = Vector* (*)(Vector* out, Object** handle, const Vector* angles);
-using SetLookFn = void (*)(Object* look, const Vector* angles);
 
 LookOfFn g_lookOf;
 GetLookFn g_getLook;

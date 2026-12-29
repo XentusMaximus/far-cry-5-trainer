@@ -65,6 +65,13 @@ Without the script: `cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release`, t
 - `vehicle`: the indestructible vehicle, and whether the player sits in one
 - `clock`: the time of day
 - `burning`: the glow of burning things
+- `weather`: storms and clear weather, and hiding the effects on the screen
+- `noclip`: flying through everything
+- `travel`: teleports, the lists of outposts and objectives, and fast travel
+- `mappick`: travelling to any place that is picked on the game's map
+- `map`: uncovers the map
+- `gravity`: gravity of the player, of people and of things
+- `wingsuit`: the wingsuit without an end
 - `spin`: the spinbot
 - `body`: reads the bones of the player's own body for the model, and hides what the game draws
 - `tracers`: follows bullets for tracers and hitmarkers
@@ -78,6 +85,7 @@ Without the script: `cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release`, t
 `src/menu`: the window
 
 - `menu`: the pages
+- `account`: the name and picture from Ubisoft Connect
 - `crosshair`, `hitmarker`: your own crosshair and hitmarker
 - `hitsound`: reads and plays the hit sound
 - `drawing`: the field to draw them on

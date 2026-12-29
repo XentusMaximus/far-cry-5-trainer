@@ -714,16 +714,45 @@ The game has one function for all of its jumps, with the loading of the place:
 - `0x2515EB0` also stops when the number at `+0x32C` of `[0x505CBB0]` (`CFCXCampaignGameFilesService`) is not 0, or when no marker is chosen.
 - **For fast travel at any time:** calling the jump above (`0x17D6150`) leaves out all of these checks. Byte `+0x16E` only keeps the map from opening.
 
+### Picking a place on the map (worked in the running game)
+
+The map's page is `CModifierWorldMap` (set up in `0x2518D60`). It works in steps. The step it is in is byte `+0x14A`, a step inside of step 3 is byte `+0x153`.
+
+- **Table of the steps:** `0x4CD7C60`, 0x58 bytes for each. It is data that the game fills in when it starts, so a pointer can be swapped there. The first pointer of a step is called as `(page, event)`, with event 0 in every frame.
+- **Step 4 is the free cursor:** pointer at `0x4CD7DC0`, function `0x252CEE0`.
+
+| Offset in the page | Meaning |
+|---|---|
+| `+0xB28` | the icon under the cursor, 0 without one |
+| `+0xB3E` | the key to pick something was pressed (byte, set by `0x251BAF0`) |
+| `+0xB45` | the cursor is on the player's own marker |
+| `+0x69C`, `+0x6B0`, `+0xBB4` | middle of the map, its scale, and the cursor. Place in the world = (cursor - middle) x scale |
+| `+0x1178`, `+0x1338` | values that are on while something else has the attention, such as the question |
+
+- `0x2516990(page, out)` gives the place under the cursor in the world, for mouse and controller. The key for the marker is `0x2520C30`.
+- **The question "travel there?"** is asked in `0x250F3F0`: title `0x27412` and text `0x16C58` from the game's texts (`0x174F080([0x505CB90], out, number, values, 0)`), buttons from `0x250FC00(page, question, &on)`. The question goes into the store of values `[0x4F84958]` under the key at `0x4FBD784`, and `0x2158AA0(page + 0x1320, &on)` shows it.
+- The buttons are a list at `+0x20` of the question, 0x38 bytes each, with the function at `+0x18`: `0x250F3E0` arrives by air, `0x250FBF0` on the ground. Both lead to `0x2515EB0`, which needs a settlement. The trainer puts its own functions there.
+- `0x1606270(CFCXPauseService, 0)` closes the map, as `ShowWorldMap(false)` does. The jump is started after that.
+
 ### Moving an entity, gravity
 
 - `0xCEAFF0(entity, const float place[3], 0)` puts an entity somewhere at once, `0xCD1B30(entity, out)` reads its place. The scripts' `SetEntityPosition` is `0x2FB99F0(&id, axis, value)`.
 - An entity from its id: `0xB27D60([0x4FAC1E0], &handle, id)` or `0x2739A0`. The handle is counted.
-- **The player too (from code):** the third argument of `0xCEAFF0` is who moved the entity. It is passed on at `+0x28` of `CEntityMoveEvent`, and a part ignores only the events that it caused itself. With 0 there, the physics component takes the event (`0x82F1418`) and moves its body to the new place. So the player should stay where they are put, and NoClip can set the place in every frame. Not tried in the game.
+- **The player too (from code):** the third argument of `0xCEAFF0` is who moved the entity. It is passed on at `+0x28` of `CEntityMoveEvent`, and a part ignores only the events that it caused itself. With 0 there, the physics component takes the event (`0x82F1418`) and moves its body to the new place. So the player should stay where they are put, and NoClip can set the place in every frame. **NoClip works this way in the running game.** The person is also taken out of the physics with method 62.
+- **The view belongs to the body:** the angles that the game keeps for the view are relative to the turn of the entity, and limited to it. Without the physics the body does not turn along, so the view stops at some angle. The game's own helper `0x161E4F0` shows the way: turn the entity with `0xCE9420(entity, {0, 0, yaw})`, work out the angles again with `0x1A94D80`, set them with `0x1A76920`.
 - **Gravity of one entity:** the scripts' `SetGravity` is `0x2FBA770(&id, const float vector[3])`. It takes the entity's physics component (class getter `0xADA120`), the body at `+0x4E0` and its method 100 with the vector. A second class (`0xADA1C0`) is handled after that.
 - **`CCharacterPhysComponent`** (table `0x4237638`), the physics of a person: body `+0x4E0`, a second one at `+0x4F0` (ragdoll, a guess). Methods: 48 (`+0x180`) sets the place, 49 reads it, 50 sets the rotation, 51 reads it, 62 (`0xBA0B40`) switches the physics on or off, with the state in byte `+0x5D1`. In its update (`0xBAFFD0`) it writes the body's place into the entity.
 - For NoClip the falling has to be stopped as well: either method 62, or the speed set to 0. `SetWorldSpeed` (`0x2FC0040`) writes three floats at `[pawn + 0x2A68] + 0x598`.
 - `SetImmuneToCollisions` (`0x2FBB8E0`) sets byte `+0x207` of `CFCXCountersComponent`. By that class it is about damage from collisions, not about walking through walls (a guess).
-- The player's jumping and falling use other values (section 10b), so gravity for everything needs both.
+- **Where the numbers are:** a person's body has a part at `+0x50`, and its gravity is three floats at `+0x294` of that. Vehicles, dead bodies and loose things use the one of Havok's world: `[[[0x4F7E828] + 0x118] + 0x28] + 0x20`. Bodies that sleep only notice a change when something wakes them.
+- The game jumps harder with more gravity, so that a jump stays as high as before.
+
+### The player's name and picture
+
+The game takes both from `uplay_r1_loader64.dll`:
+
+- `UPLAY_USER_GetNameUtf8()` returns the name, `UPLAY_USER_GetAccountIdUtf8()` the account.
+- `UPLAY_AVATAR_Get(account, size, &pixels, &request)` asks for the picture. Size 1 is 128 x 128, four bytes for each pixel, from the top, **blue first**. It is there once `UPLAY_HasOverlappedOperationCompleted(&request)` says so, and `UPLAY_AVATAR_Release(pixels)` gives it back. The game does this in `0x6095A60` and `0x2FFF70`.
 
 ## 10f. The wingsuit
 
@@ -757,6 +786,7 @@ The settings are `CVehicleWingsuitProperties` (table `0x4419D28`), and those of 
 - **From the component to the body:** `[[[component + 0x70]] + 0xC0]`. The object in between (table `0x41CE6F8`) only passes calls on. The list at `+0x70` is filled in by method 122 (`0x1118CF0`). The number of entries is in the four bytes at `+0x7C`, 0 without a flight.
 - **Best place for a cheat:** change the copy in the body while the wingsuit is open. It is only for this one flight, and a new body starts with the normal values again.
 - The component keeps the id of a resource at `+0x450` and its pointer at `+0x458` (0 = none, 1 = not looked up yet). `0x10F7B80([0x4EB5AA8], &id)` looks it up. `[resource + 0x18]` is the `CVehicleWingsuitProperties` with the settings above, and method 122 hands `+0x50` of it to the new body.
+- **The function has a limit of its own:** 27.77 m/s along the ground. For more, the speed of Havok's rigid body has to be set after the step (body `+0xB8`, its motion at `+0x150`, method 19, speed at `+0x230`).
 - **Opening it:** `DeployWingsuit` is `0x2F977B0(&id)`, which ends in `0x1BE4930(pawn, 1)`. The conditions are in `0x1CADA90`: `+0x33C` allowed at all, `+0x340` lowest height, `+0x344` lowest speed.
 
 ## 10g. Effects on the screen
@@ -768,6 +798,7 @@ From code. Effects such as those of drugs are named and run on a person.
 - **`CPostFxManager`** (table `0x4406380`) is a single object, `[[0x4CD01C8] + 0x10]`, and not a part of a person. At `+0x198` is a list with 0x18 bytes for each player (number of the player, then a list of running effects at `+8`), with the count in the four bytes at `+0x1A4`. Method 9 (`0x1BED3F0`) steps each effect with `0x1BF20D0` in every frame.
 - **Every effect starts in one place:** `0x1BDB000(manager, kind, &handle, info, strength)`, with about 75 callers. It goes on to `0x1BDAEE0`, which returns a number for the effect. Stopping is `0x1BE74C0(manager, kind, &handle, info, how)`, a new strength `0x1BE0470`.
 - **A running effect:** `+0x04` busy, `+0x08` what is playing, `+0x38` strength, `+0x3C` time, `+0x40` state, `+0x48` its settings (`CPostFxInfo`).
+- **Hiding effects (worked in the running game):** what is playing is a sequence, with its state at `+0x50`, its speed at `+0x6C` and its **weight at `+0x70`**. Each part (blur, colors, masks, distortion) is multiplied by that weight in every frame. With 0 nothing shows, while the effect starts and ends as usual. The game only writes the weight while an effect fades, so it has to be kept and put back for effects that are still running. `+0x64` is not the weight: with 0 there the effect stays on the screen.
 - The kinds of effects are clips: `CBlurPostFxClip`, `CColorBurnPostFxClip`, `CColorMaskPostFxClip`, `CDOFPostFxClip`, `CMotionBlurPostFxClip`, `CRGBSepPostFxClip`, `CSourceDistortionPostFxClip`, `CExposurePostFxClip` and `CBloomPostFxClip`, with tables from `0x42989E0` to `0x4299B18`.
 - **Where the results go:** the clips fill one description of the whole screen, built in `0x84BCFA0`: `+0xA0` blur, `+0x100` color mask, `+0x150` split colors (`RGBSeparation`), `+0x1A0` color burn, `+0x1D0` distortion, `+0x210` motion blur. Each is a class `CDescPostFx...`. The renderer has a class `CScenePostFx...` for each, like the one for the depth of field.
 - **Ideas for a switch, none tried:** set the strength at `+0x38` of each running effect to 0 in every frame, before method 9 runs. Or switch off the kinds in the renderer in the same way as the depth of field, where byte `+0x10` is the switch. The strength is the first one to try, because effects still start and end normally for the game.
@@ -1112,7 +1143,7 @@ No name was found for `zm_dlc2_pap06`, `dlc3_pap_01`, `dlc3_pap_03`, `pap_dlc4_0
 - Which class moves things thrown by others was not seen.
 - Whether opened shop items stay open in a save game, and which countdowns on the screen are activities and which have names, was not tried.
 - Whether the uncovered map is saved: the part that writes the world into a save (`CWorldSaveable`, table `0x438FEA0`, method 9 `0x1769F00`) uses the time and `CPersistenceMgr`, but not the pointer to `CFogOfWarService` (`0x4FD2838`). So the map is saved through something else, or worked out again on loading. Method 15 of that service is protected code.
-- Section 10e to 10g: whether effects on the screen vanish with strength 0. The ways to NoClip, the list of outposts, the wingsuit settings and fast travel come from code and have to be tried in the game.
+- Section 10e: whether the map can say the height of a place that is not loaded. The height under its cursor was 3 m off in the one jump that was logged.
 - Section 3a: 102,000 functions are known only by who calls them or not at all, and 73,000 belong to classes without a known name.
 
 ## 12a. Start options

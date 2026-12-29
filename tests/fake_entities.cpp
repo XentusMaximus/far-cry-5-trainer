@@ -7,6 +7,12 @@
 #include "cheats/penetration.h"
 #include "cheats/clock.h"
 #include "cheats/vehicle.h"
+#include "cheats/gravity.h"
+#include "cheats/map.h"
+#include "cheats/noclip.h"
+#include "cheats/travel.h"
+#include "cheats/weather.h"
+#include "cheats/wingsuit.h"
 #include "cheats/body.h"
 #include "fake_body.h"
 #include "cheats/classics.h"
@@ -81,6 +87,28 @@ Dummy CurrentDummy() { return g_fakeDummy; }
 void SetDummyKind(uint64_t) {}
 uint64_t DummyKind() { return 0; }
 void SetToughVehicle(bool) {}
+void SetNoclip(bool, float) {}
+void SteerNoclip(bool, bool, bool, int) {}
+bool NoclipWorks() { return true; }
+void SetGravity(float, float, float) {}
+bool GravityWorks() { return true; }
+void SetWings(const Wings&) {}
+bool WingsWork() { return true; }
+float WingSpeed() { return -1; }
+void TravelTo(Travel, uint64_t) {}
+const char* TravelNote() { return ""; }
+std::vector<Goal> Outposts() { return {{1, {1300, 2100, 50}, 316}, {2, {200, 2900, 50}, 1204}, {3, {1000, -500, 50}, 2500}}; }
+std::vector<Goal> Objectives() { return {{7, {1000, 2480, 50}, 480}}; }
+bool GoalsKnown() { return true; }
+void AllowFastTravel(bool) {}
+bool TravelWorks() { return true; }
+void SetMapFile(HMODULE) {}
+void SetMapRevealed(bool) {}
+bool MapWorks() { return true; }
+void SetWeather(int, float) {}
+bool WeatherWorks() { return true; }
+void SetEffectsOff(bool) {}
+bool EffectsWork() { return true; }
 bool ToughVehicleWorks() { return true; }
 bool InVehicle() { return false; }
 bool SitsIn(const Person&) { return false; }

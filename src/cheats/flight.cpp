@@ -528,7 +528,7 @@ void BendFlyer(Object* self, FlyerKind kind, FlyerBend& f) {
         c = StartCourse(at, velocity * times, mine ? OfFlyer(kind, flying) : flying, id);
         c.others = !mine;
         c.game = velocity;
-        c.usual = flying.gravity ? flying.gravity : -kThrowGravity;
+        c.usual = flying.gravity ? flying.gravity : -ThrowGravity();
         static volatile LONG lines;
         if (InterlockedIncrement(&lines) <= 10)
             Log("Projectiles: %s projectile of kind %d, %.0f m/s, gravity %.1f after %.0f m; usually %.0f m/s", mine ? "the player's" : "somebody's", int(kind), speed * times, c.flying.gravity, c.flying.from, speed);
@@ -669,7 +669,7 @@ void WeaponThrow(Object* strategy, Object* pawn) {
 
 Flying OfThrow(float speed) {
     Ballistics b = CurrentBallistics();
-    Flying f = {speed, -kThrowGravity, 0, -kThrowGravity};
+    Flying f = {speed, -ThrowGravity(), 0, -ThrowGravity()};
     return b.throws && b.Changes() && g_bendWorks ? Changed(f, b, false) : f;
 }
 
@@ -859,7 +859,7 @@ void BendThrows(Object* pawn) {
             }
             t.last = now;
             passed = std::min(passed, 0.1f);
-            Vector hoped = t.course.set + Vector{0, 0, -kThrowGravity * passed};
+            Vector hoped = t.course.set + Vector{0, 0, -ThrowGravity() * passed};
             Vector place = {}, out;
             if (Length(velocity, hoped) > 3 + 0.3f * speed) {  // it has hit something
                 static volatile LONG lines;
@@ -873,7 +873,7 @@ void BendThrows(Object* pawn) {
                 if (t.left < 0.02f || !IntoTarget(t.target, at, t.left, t.course.flying.gravity, place, out)) continue;
             } else out = Advance(t.course, b, at, passed);
             if (t.course.over) continue;
-            t.course.set = out + Vector{0, 0, kThrowGravity * passed * 0.5f};  // the game's own gravity until the next time
+            t.course.set = out + Vector{0, 0, ThrowGravity() * passed * 0.5f};  // the game's own gravity until the next time
             SetVelocity(thing, t.course.set);
             g_throwing[kept++] = t;
         }

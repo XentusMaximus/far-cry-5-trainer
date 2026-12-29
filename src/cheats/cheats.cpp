@@ -7,13 +7,19 @@
 #include "clock.h"
 #include "damage.h"
 #include "flight.h"
+#include "gravity.h"
 #include "hud.h"
+#include "map.h"
 #include "moves.h"
+#include "noclip.h"
 #include "projectiles.h"
 #include "spin.h"
+#include "travel.h"
 #include "vehicle.h"
 #include "view.h"
 #include "weapons.h"
+#include "weather.h"
+#include "wingsuit.h"
 #include "game/entities.h"
 #include "game/log.h"
 
@@ -37,7 +43,8 @@ static const struct { const char* key; bool Settings::*value; } kKeys[] = {
     {"aim.magic", &Settings::aimMagic}, {"aim.visible", &Settings::aimVisible}, {"aim.enemies", &Settings::aimEnemies}, {"aim.friendlies", &Settings::aimFriendlies}, {"aim.animals", &Settings::aimAnimals}, {"aim.shoot", &Settings::aimShoot}, {"aim.wall", &Settings::aimWall},
     {"flight", &Settings::flight}, {"flight.bullets", &Settings::flightBullets}, {"flight.arrows", &Settings::flightArrows}, {"flight.throws", &Settings::flightThrows}, {"flight.through", &Settings::flightThrough},
     {"pitch.middle", &Settings::pitchMiddle}, {"watermark", &Settings::watermark}, {"hidehud", &Settings::hideHud}, {"noblur", &Settings::noBlur},
-    {"aura", &Settings::aura}, {"vehicle", &Settings::toughVehicle}};
+    {"aura", &Settings::aura}, {"vehicle", &Settings::toughVehicle}, {"noclip", &Settings::noclip}, {"gravity", &Settings::gravity}, {"wingsuit", &Settings::wings}, {"wingsuit.climb", &Settings::wingsClimb},
+    {"fasttravel", &Settings::fastTravel}, {"map", &Settings::map}, {"noeffects", &Settings::noEffects}};
 static const struct { const char* key; float Settings::*value; } kNumbers[] = {
     {"rapidfire.speed", &Settings::rapidSpeed}, {"speed.times", &Settings::fastSpeed}, {"jump.times", &Settings::jumpTimes}, {"slowmotion.times", &Settings::slowSpeed},
     {"fov.degrees", &Settings::degrees}, {"viewmodel.degrees", &Settings::handsDegrees},
@@ -51,7 +58,11 @@ static const struct { const char* key; float Settings::*value; } kNumbers[] = {
     {"yaw.mode", &Settings::yawMode}, {"yaw.angle", &Settings::yawAngle}, {"yaw.speed", &Settings::yawSpeed}, {"yaw.width", &Settings::yawWidth},
     {"pitch.mode", &Settings::pitchMode}, {"pitch.angle", &Settings::pitchAngle}, {"pitch.speed", &Settings::pitchSpeed}, {"pitch.width", &Settings::pitchWidth},
     {"look.mode", &Settings::lookMode}, {"look.angle", &Settings::lookAngle}, {"look.speed", &Settings::lookSpeed}, {"look.width", &Settings::lookWidth},
-    {"clock", &Settings::clock}, {"clock.hour", &Settings::clockHour}, {"clock.speed", &Settings::clockSpeed}, {"aura.range", &Settings::auraRange}, {"dummy.distance", &Settings::dummyAway}};
+    {"clock", &Settings::clock}, {"clock.hour", &Settings::clockHour}, {"clock.speed", &Settings::clockSpeed}, {"aura.range", &Settings::auraRange}, {"dummy.distance", &Settings::dummyAway},
+    {"noclip.speed", &Settings::noclipSpeed}, {"noclip.key", &Settings::noclipKey}, {"marker.key", &Settings::markerKey}, {"look.key", &Settings::lookKey},
+    {"gravity.own", &Settings::gravityOwn}, {"gravity.people", &Settings::gravityPeople}, {"gravity.things", &Settings::gravityThings},
+    {"wingsuit.cruise", &Settings::wingsCruise}, {"wingsuit.most", &Settings::wingsMost}, {"wingsuit.sink", &Settings::wingsSink}, {"wingsuit.dive", &Settings::wingsDive},
+    {"wingsuit.steep", &Settings::wingsSteep}, {"wingsuit.turn", &Settings::wingsTurn}, {"weather", &Settings::weather}, {"weather.storm", &Settings::storm}};
 
 void Load(HMODULE self) {
     wchar_t path[MAX_PATH];
@@ -102,6 +113,23 @@ void Apply() {
     auto between = [](float v, float low, float high) { return v < low ? low : v > high ? high : v; };
     entities::SetClock(g_suspended ? 0 : int(between(s.clock, 0, 3)), between(s.clockHour, 0, 24), between(s.clockSpeed, 0, 1000));
     entities::SetAura(!g_suspended && s.aura, between(s.auraRange, 1, 500));
+    entities::SetNoclip(!g_suspended && s.noclip, between(s.noclipSpeed, 1, 500));
+    const bool pulls = !g_suspended && s.gravity;
+    entities::SetGravity(pulls ? between(s.gravityOwn, 0.02f, 5) : 1, pulls ? between(s.gravityPeople, -1, 5) : 1, pulls ? between(s.gravityThings, -1, 5) : 1);
+    entities::Wings w;
+    w.on = !g_suspended && s.wings;
+    w.cruise = between(s.wingsCruise, 0, 200);
+    w.most = between(s.wingsMost, 5, 200);
+    w.sink = between(s.wingsSink, 0, 20);
+    w.dive = between(s.wingsDive, 0, 10);
+    w.steep = between(s.wingsSteep, 5, 85);
+    w.turn = between(s.wingsTurn, 0.1f, 5);
+    w.climbs = s.wingsClimb;
+    entities::SetWings(w);
+    entities::AllowFastTravel(!g_suspended && s.fastTravel);
+    entities::SetMapRevealed(s.map);  // stays, so that the map is not saved again and again
+    entities::SetWeather(g_suspended ? 0 : int(between(s.weather, 0, 2)), between(s.storm, 0, 100) / 100);
+    entities::SetEffectsOff(!g_suspended && s.noEffects);
     entities::SetToughVehicle(!g_suspended && s.toughVehicle);
     entities::SetBlurOff(!g_suspended && s.noBlur);
     entities::SetHudHidden(!g_suspended && s.hideHud);
@@ -175,6 +203,13 @@ bool ShowsWatermark() { return settings.watermark && !g_suspended; }
 void ToggleThird() {
     if (g_suspended) return;
     settings.third = !settings.third;
+    Apply();
+    Save();
+}
+
+void ToggleNoclip() {
+    if (g_suspended) return;
+    settings.noclip = !settings.noclip;
     Apply();
     Save();
 }

@@ -12,6 +12,9 @@
 #include "cheats/camo.h"
 #include "cheats/cheats.h"
 #include "cheats/moves.h"
+#include "cheats/map.h"
+#include "cheats/noclip.h"
+#include "cheats/travel.h"
 #include "game/entities.h"
 #include "backends/imgui_impl_dx11.h"
 #include "backends/imgui_impl_win32.h"
@@ -26,6 +29,7 @@
 #include "game/textures.h"
 #include "game/sky.h"
 #include "menu/hitsound.h"
+#include "menu/account.h"
 #include "menu/menu.h"
 #include "game/shaders.h"
 #include "cheats/visuals.h"
@@ -195,23 +199,21 @@ void PollInput() {
         avatar::SetSuspended(false);
         SetOpen(!g_open);
     }
-    static bool thirdWas = false;
-    int thirdKey = int(cheats::settings.thirdKey);
-    bool third = thirdKey > 0 && down(thirdKey);
-    if (third && !thirdWas && !typing && !waits && !waited && thirdKey != menuKey) cheats::ToggleThird();
-    thirdWas = third;
-    static bool hudWas = false;
-    int hudKey = int(cheats::settings.hudKey);
-    bool hud = hudKey > 0 && down(hudKey);
-    if (hud && !hudWas && !typing && !waits && !waited && hudKey != menuKey) cheats::ToggleHud();
-    hudWas = hud;
-    static bool crossWas = false;
-    int crossKey = int(cheats::settings.crosshairKey);
-    bool cross = crossKey > 0 && down(crossKey);
-    if (cross && !crossWas && !typing && !waits && !waited && crossKey != menuKey) crosshair::Toggle();
-    crossWas = cross;
+    // Every other hotkey, once for each press.
+    static const struct { float cheats::Settings::*key; void (*pressed)(); } kHotkeys[] = {
+        {&cheats::Settings::thirdKey, cheats::ToggleThird}, {&cheats::Settings::hudKey, cheats::ToggleHud}, {&cheats::Settings::crosshairKey, crosshair::Toggle},
+        {&cheats::Settings::noclipKey, cheats::ToggleNoclip},
+        {&cheats::Settings::markerKey, [] { entities::TravelTo(entities::kToMarker); }}, {&cheats::Settings::lookKey, [] { entities::TravelTo(entities::kToCrosshair); }}};
+    static bool hotkeyWas[sizeof(kHotkeys) / sizeof(kHotkeys[0])];
+    for (size_t i = 0; i < sizeof(kHotkeys) / sizeof(kHotkeys[0]); i++) {
+        const int vk = int(cheats::settings.*kHotkeys[i].key);
+        const bool now = vk > 0 && down(vk);
+        if (now && !hotkeyWas[i] && !typing && !waits && !waited && vk != menuKey) kHotkeys[i].pressed();
+        hotkeyWas[i] = now;
+    }
     int aimKey = int(cheats::settings.aimKey);
     entities::AllowJumps(!g_open, down(VK_SPACE));
+    entities::SteerNoclip(focused && !g_open, down(VK_CONTROL), down(VK_SHIFT), int(down('D')) - int(down('A')));
     entities::WatchSights(crosshair::Shown());
     entities::WatchWalls(crosshair::ShowsWalls());
     entities::SetReticle(crosshair::Shown() || crosshair::ShowsWalls() || hitmarker::Wanted(), crosshair::HidesGamesOwn());
@@ -257,6 +259,7 @@ void ShutdownUi() {
     shaders::Reset();
     visuals::Reset();
     textures::Reset();
+    account::Reset();
     sky::Reset();
     avatar::Reset();
     ImGui_ImplDX11_Shutdown();
@@ -355,6 +358,7 @@ void Render(IDXGISwapChain* chain) {
     ImGui::NewFrame();
     crosshair::Draw();
     hitmarker::Draw();
+    if (watermark || g_open) account::Frame(g_device, g_context);
     if (watermark) DrawWatermark();
     if (g_open) DrawMenu();
     ImGui::Render();
@@ -688,6 +692,7 @@ DWORD WINAPI Main(LPVOID) {
     sky::Load(g_self);
     avatar::Load(g_self);
     fade::Load(g_self);
+    entities::SetMapFile(g_self);
     cheats::Load(g_self);
     configs::Load(g_self);
     if (!Install()) return 0;
