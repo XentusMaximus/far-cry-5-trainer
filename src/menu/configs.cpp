@@ -18,6 +18,7 @@ namespace {
 
 constexpr char kFirstLine[] = "IceWare colors 1";
 constexpr char kWorld[] = "light.";  // how the keys of the recolors of the world begin
+constexpr char kMenu[] = "menu.";    // the colors of the menu itself are left out, see custom.h
 constexpr size_t kLongestName = 40, kLargestFile = 1 << 20;
 
 std::wstring g_folder;
@@ -41,6 +42,7 @@ std::string Now() {
     std::string text = std::string(kFirstLine) + "\n" + shaders::Write();
     char line[160];
     for (const fade::Color& c : fade::All()) {
+        if (!c.key.compare(0, strlen(kMenu), kMenu)) continue;
         snprintf(line, sizeof(line), "color %s %f %f %f %d %f\n", c.key.c_str(), c.rgb[0], c.rgb[1], c.rgb[2], c.fade->on, c.fade->seconds);
         text += line;
     }
@@ -57,7 +59,7 @@ void Use(const std::string& text, bool world, bool rest) {
         int on;
         const bool read = sscanf(text.substr(at, end - at).c_str(), "color %63s %f %f %f %d %f", key, &v[0], &v[1], &v[2], &on, &seconds) == 6;
         at = end + 1;
-        if (!read || !(strncmp(key, kWorld, strlen(kWorld)) ? rest : world)) continue;
+        if (!read || !strncmp(key, kMenu, strlen(kMenu)) || !(strncmp(key, kWorld, strlen(kWorld)) ? rest : world)) continue;
         if (!std::isfinite(v[0]) || !std::isfinite(v[1]) || !std::isfinite(v[2])) continue;
         for (const fade::Color& c : all) {
             if (c.key != key) continue;

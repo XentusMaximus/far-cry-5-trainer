@@ -57,7 +57,7 @@ bool Drawing::Canvas(ImU32 color) {
         m_lastX = -1;
 
     ImDrawList& list = *ImGui::GetWindowDrawList();
-    list.AddRectFilled(at, end, ui::ClaudeWare() ? ui::palette.picture : ui::palette.field);
+    list.AddRectFilled(at, end, ui::ClaudeWare() || ui::Bright() ? ui::palette.picture : ui::palette.field);
     const int middle = kSide / 2;
     for (int y = 0; y < kSide; y++)
         for (int x = 0; x < kSide; x++) {

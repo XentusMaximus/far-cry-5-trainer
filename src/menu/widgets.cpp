@@ -1,5 +1,6 @@
 #define IMGUI_DEFINE_MATH_OPERATORS
 #include "widgets.h"
+#include "custom.h"
 #include "imgui_internal.h"
 #include "game/fade.h"
 #include "../../third_party/instrument-sans/instrument_sans.h"
@@ -31,7 +32,13 @@ constexpr Palette kPalettes[kThemes] = {
      IM_COL32(10, 10, 10, 255), IM_COL32(74, 74, 74, 255), IM_COL32(45, 45, 45, 255), IM_COL32(15, 15, 15, 240), IM_COL32(140, 140, 140, 40), IM_COL32(24, 24, 24, 255)},
     {}};  // ClaudeWare has two, in claudeware.cpp
 
-float g_scale = 1;
+constexpr Palette kBright = {IM_COL32(28, 126, 240, 255), IM_COL32(34, 45, 66, 255), IM_COL32(118, 131, 153, 255), IM_COL32(210, 219, 232, 255), IM_COL32(219, 226, 238, 255),
+                             IM_COL32(236, 241, 249, 255), IM_COL32(223, 232, 245, 255), IM_COL32(190, 217, 251, 255),
+                             IM_COL32(24, 32, 46, 255), IM_COL32(112, 128, 152, 255), IM_COL32(66, 82, 108, 255), IM_COL32(24, 32, 46, 240), IM_COL32(150, 170, 200, 45), IM_COL32(44, 58, 82, 255)};
+bool g_bright;                               // the light mode of Original
+custom::Look g_look;                         // what the style of Standard was made from
+ImFont* g_choices[kFonts];                   // for Standard
+float g_scale = 1, g_base = 1;               // with and without the size that Standard is set to
 int g_theme = -1;
 ImFont *g_regular, *g_bold;
 ImFont *g_fonts[kThemes], *g_bolds[kThemes];
@@ -96,10 +103,10 @@ void PointCard(const char* title) { g_point.inCard = ImGui::GetTime() - g_point.
 
 bool Inline() { return Original() || ClaudeWare(); }  // names and values are in one line
 float RowHigh() { return ClaudeWare() ? 34.0f : 38.0f; }
-constexpr ImU32 kQuiet = IM_COL32(160, 174, 192, 255);  // the names of what is not switched on, in Original
+ImU32 Pick(ImU32 dark, ImU32 bright) { return g_bright ? bright : dark; }  // for Original
 
 
-ImU32 Quiet() { return ClaudeWare() ? Mix(palette.muted, palette.text, 0.6f) : kQuiet; }
+ImU32 Quiet() { return ClaudeWare() ? Mix(palette.muted, palette.text, 0.6f) : Pick(IM_COL32(160, 174, 192, 255), IM_COL32(74, 88, 112, 255)); }
 
 // Room for one line of a card, with the name already drawn. The value goes to the right of it.
 struct Row {
@@ -137,7 +144,7 @@ void Shaded(ImDrawList* d, ImVec2 low, ImVec2 high, ImU32 top, ImU32 bottom) {
 float Gutter() { return Gamesense() && !g_inCard ? Px(20) : 0; }
 
 // How wide a slider or dropdown is, when its name is above it.
-float FieldWidth(const ImRect& box) { return Standard() ? ImMin(box.GetWidth(), Px(230)) : std::floor(ImMin(box.GetWidth() - Px(g_inCard ? 26 : 12), Px(240))); }
+float FieldWidth(const ImRect& box) { return Standard() ? ImMin(box.GetWidth(), Px(custom::look.field)) : std::floor(ImMin(box.GetWidth() - Px(g_inCard ? 26 : 12), Px(240))); }
 
 bool HasName(const char* name) { return ImGui::FindRenderedTextEnd(name) != name; }
 
@@ -168,6 +175,9 @@ void SetColors(std::initializer_list<ImGuiCol> which, ImU32 color) {
 void OriginalStyle();
 void GamesenseStyle();
 void StandardStyle();
+}  // namespace
+static void StandardColors();
+namespace {
 
 }  // namespace
 
@@ -316,6 +326,7 @@ void DrawIcon(ImDrawList* d, Icon icon, ImVec2 c, ImU32 color) {
     }
 }
 
+const char* const kFontNames[kFonts] = {"Outfit", "Segoe UI", "Verdana", "Tahoma", "Consolas", "Instrument Sans", "Newsreader"};
 const char* const kThemeNames[kThemes] = {"Original", "Gamesense", "ImGui", "ClaudeWare"};
 Palette palette = kPalettes[kOriginal];
 
@@ -324,14 +335,15 @@ bool Original() { return g_theme == kOriginal; }
 bool Gamesense() { return g_theme == kGamesense; }
 bool Standard() { return g_theme == kStandard; }
 bool ClaudeWare() { return g_theme == kClaudeWare; }
-float Round(float size) { return Gamesense() ? 0 : Px(size); }
+float Round(float size) { return Gamesense() ? 0 : Px(Standard() ? size * custom::look.corners / 5 : size); }
+bool Bright() { return Original() ? g_bright : ClaudeWare() && IsPaper(); }
 ImFont* Bold() { return g_bold; }
 ImFont* Serif() { return g_serif; }
 
 float Px(float size) { return std::floor(size * g_scale + 0.5f); }
 
 void Setup(float scale) {
-    g_scale = scale;
+    g_scale = g_base = scale;
     g_theme = -1;
     ImFont* regular = LoadFont(L"segoeui.ttf");  // comes with Windows
     if (!regular) regular = ImGui::GetIO().Fonts->AddFontDefault();
@@ -358,14 +370,57 @@ void Setup(float scale) {
         LoadFont(i == 1 ? L"segoeuib.ttf" : L"segoeui.ttf", 0, true);
         *built[i] = font ? font : regular;
     }
+    ImFont* const fonts[kFonts] = {g_fonts[kStandard], regular, LoadFont(L"verdana.ttf"), LoadFont(L"tahoma.ttf"), LoadFont(L"consola.ttf"), g_fonts[kClaudeWare], g_serif};
+    for (int i = 0; i < kFonts; i++) g_choices[i] = fonts[i] ? fonts[i] : regular;
     UseTheme(kOriginal);
 }
 
-void UseTheme(int theme) {
+// The colors can be in a fade, so this is done for every frame.
+static void StandardColors() {
+    ImU32 now[custom::kParts];
+    for (int i = 0; i < custom::kParts; i++) {
+        const float* c = fade::Now(custom::look.colors[i]);
+        now[i] = ImGui::ColorConvertFloat4ToU32(ImVec4(c[0], c[1], c[2], 1));
+    }
+    const ImU32 back = now[custom::kBackground], text = now[custom::kText], accent = now[custom::kAccent], knob = now[custom::kKnobs];
+    palette = {accent, text, now[custom::kGreyText], Mix(back, text, 0.04f), now[custom::kEdges], now[custom::kControls], now[custom::kHovered], Mix(accent, back, 0.2f),
+               Mix(back, IM_COL32_BLACK, 0.35f), Mix(back, text, 0.3f), Mix(back, text, 0.15f), now[custom::kLists], ImGui::GetColorU32(text, 0.16f), Mix(back, text, 0.04f)};
+    auto clear = [](ImU32 color) { return (color & ~IM_COL32_A_MASK) | (ImU32(custom::look.opacity * 255 + 0.5f) << IM_COL32_A_SHIFT); };
+    SetColors({ImGuiCol_Text}, text);
+    SetColors({ImGuiCol_TextDisabled}, palette.muted);
+    SetColors({ImGuiCol_WindowBg}, clear(back));
+    SetColors({ImGuiCol_ChildBg, ImGuiCol_ScrollbarBg, ImGuiCol_NavCursor}, 0);
+    SetColors({ImGuiCol_PopupBg}, now[custom::kLists]);
+    SetColors({ImGuiCol_Border, ImGuiCol_Separator}, palette.line);
+    SetColors({ImGuiCol_FrameBg, ImGuiCol_Button}, palette.field);
+    SetColors({ImGuiCol_FrameBgHovered, ImGuiCol_ButtonHovered}, palette.fieldHovered);
+    SetColors({ImGuiCol_FrameBgActive, ImGuiCol_ButtonActive}, Mix(palette.fieldHovered, text, 0.05f));
+    SetColors({ImGuiCol_Header, ImGuiCol_CheckMark}, accent);
+    SetColors({ImGuiCol_HeaderHovered, ImGuiCol_HeaderActive}, Mix(accent, IM_COL32_WHITE, 0.1f));
+    SetColors({ImGuiCol_SliderGrab, ImGuiCol_ScrollbarGrab}, knob);
+    SetColors({ImGuiCol_SliderGrabActive, ImGuiCol_ScrollbarGrabHovered, ImGuiCol_ScrollbarGrabActive}, Mix(knob, text, 0.16f));
+    SetColors({ImGuiCol_TextSelectedBg}, ImGui::GetColorU32(accent, 0.45f));
+}
+
+static bool SameSizes(const custom::Look& a, const custom::Look& b) {
+    return a.font == b.font && a.text == b.text && a.scale == b.scale && a.corners == b.corners && a.edge == b.edge && a.gap == b.gap;
+}
+
+void UseTheme(int theme, bool bright) {
     if (theme < 0 || theme >= kThemes) theme = kOriginal;
-    if (theme == g_theme) return;
+    bright = bright && theme == kOriginal;
+    // Not while a slider is held, as it would move away from the mouse.
+    const bool changed = theme == kStandard && !SameSizes(g_look, custom::look) && !ImGui::IsMouseDown(0);
+    if (theme == g_theme && bright == g_bright && !changed) {
+        if (theme == kStandard) StandardColors();
+        return;
+    }
     g_theme = theme;
-    palette = kPalettes[theme];
+    g_bright = bright;
+    g_look = custom::look;
+    g_scale = theme == kStandard ? g_base * g_look.scale : g_base;
+    if (theme == kStandard) g_fonts[theme] = g_bolds[theme] = g_choices[ImClamp(int(g_look.font), 0, kFonts - 1)];
+    palette = bright ? kBright : kPalettes[theme];
     g_regular = g_fonts[theme];
     g_bold = g_bolds[theme];
     ImGui::GetIO().FontDefault = g_regular;
@@ -399,17 +454,17 @@ void OriginalStyle() {
 
     SetColors({ImGuiCol_Text}, palette.text);
     SetColors({ImGuiCol_TextDisabled}, palette.muted);
-    SetColors({ImGuiCol_WindowBg}, IM_COL32(8, 9, 15, 252));
-    SetColors({ImGuiCol_ChildBg}, IM_COL32(3, 16, 32, 255));
-    SetColors({ImGuiCol_PopupBg}, IM_COL32(4, 16, 31, 254));
+    SetColors({ImGuiCol_WindowBg}, Pick(IM_COL32(8, 9, 15, 252), IM_COL32(242, 245, 250, 253)));
+    SetColors({ImGuiCol_ChildBg}, Pick(IM_COL32(3, 16, 32, 255), IM_COL32(253, 254, 255, 255)));
+    SetColors({ImGuiCol_PopupBg}, Pick(IM_COL32(4, 16, 31, 254), IM_COL32(253, 254, 255, 254)));
     SetColors({ImGuiCol_Border, ImGuiCol_Separator}, palette.line);
     SetColors({ImGuiCol_FrameBg, ImGuiCol_Button}, palette.field);
     SetColors({ImGuiCol_FrameBgHovered, ImGuiCol_ButtonHovered}, palette.fieldHovered);
-    SetColors({ImGuiCol_FrameBgActive, ImGuiCol_ButtonActive}, IM_COL32(10, 40, 68, 255));
-    SetColors({ImGuiCol_Header}, IM_COL32(4, 44, 77, 255));
-    SetColors({ImGuiCol_HeaderHovered, ImGuiCol_HeaderActive}, IM_COL32(6, 54, 93, 255));
+    SetColors({ImGuiCol_FrameBgActive, ImGuiCol_ButtonActive}, Pick(IM_COL32(10, 40, 68, 255), IM_COL32(208, 222, 242, 255)));
+    SetColors({ImGuiCol_Header}, Pick(IM_COL32(4, 44, 77, 255), IM_COL32(205, 226, 252, 255)));
+    SetColors({ImGuiCol_HeaderHovered, ImGuiCol_HeaderActive}, Pick(IM_COL32(6, 54, 93, 255), IM_COL32(190, 217, 251, 255)));
     SetColors({ImGuiCol_ScrollbarBg}, 0);
-    SetColors({ImGuiCol_ScrollbarGrab}, IM_COL32(14, 42, 70, 255));
+    SetColors({ImGuiCol_ScrollbarGrab}, Pick(IM_COL32(14, 42, 70, 255), IM_COL32(196, 208, 226, 255)));
     SetColors({ImGuiCol_CheckMark, ImGuiCol_SliderGrab, ImGuiCol_SliderGrabActive}, palette.accent);
     SetColors({ImGuiCol_TextSelectedBg}, IM_COL32(0, 164, 236, 90));
     SetColors({ImGuiCol_NavCursor}, 0);
@@ -451,36 +506,23 @@ void GamesenseStyle() {
 void StandardStyle() {
     ImGui::StyleColorsDark();
     ImGuiStyle& s = ImGui::GetStyle();
-    s.FontSizeBase = 15;
+    s.FontSizeBase = g_look.text;
     s.WindowPadding = ImVec2(0, 0);
-    s.WindowRounding = 6;
-    s.WindowBorderSize = 1;
+    s.WindowRounding = g_look.corners * 1.2f;
+    s.WindowBorderSize = std::round(g_look.edge);
     s.ChildBorderSize = 0;
-    s.PopupRounding = 5;
-    s.FrameRounding = 5;
-    s.GrabRounding = 5;
+    s.PopupRounding = s.FrameRounding = s.GrabRounding = g_look.corners;
     s.GrabMinSize = 9;
     s.FramePadding = ImVec2(6, 3);
     s.ItemSpacing = ImVec2(6, 5);
     s.ScrollbarSize = 8;
     s.ScrollbarRounding = 4;
+    const float border = s.WindowBorderSize;
     s.ScaleAllSizes(g_scale);
+    s.WindowBorderSize = border;
     s.FontScaleDpi = g_scale;
 
-    SetColors({ImGuiCol_Text}, palette.text);
-    SetColors({ImGuiCol_TextDisabled}, palette.muted);
-    SetColors({ImGuiCol_WindowBg}, IM_COL32(15, 15, 15, 255));
-    SetColors({ImGuiCol_ChildBg, ImGuiCol_ScrollbarBg, ImGuiCol_NavCursor}, 0);
-    SetColors({ImGuiCol_PopupBg}, IM_COL32(20, 20, 20, 252));
-    SetColors({ImGuiCol_Border, ImGuiCol_Separator}, IM_COL32(38, 38, 38, 255));
-    SetColors({ImGuiCol_FrameBg, ImGuiCol_Button}, palette.field);
-    SetColors({ImGuiCol_FrameBgHovered, ImGuiCol_ButtonHovered}, palette.fieldHovered);
-    SetColors({ImGuiCol_FrameBgActive, ImGuiCol_ButtonActive}, IM_COL32(44, 44, 44, 255));
-    SetColors({ImGuiCol_Header, ImGuiCol_CheckMark}, palette.accent);
-    SetColors({ImGuiCol_HeaderHovered, ImGuiCol_HeaderActive}, IM_COL32(20, 115, 215, 255));
-    SetColors({ImGuiCol_SliderGrab, ImGuiCol_ScrollbarGrab}, IM_COL32(74, 74, 74, 255));
-    SetColors({ImGuiCol_SliderGrabActive, ImGuiCol_ScrollbarGrabHovered, ImGuiCol_ScrollbarGrabActive}, IM_COL32(100, 100, 100, 255));
-    SetColors({ImGuiCol_TextSelectedBg}, IM_COL32(0, 99, 200, 110));
+    StandardColors();
 }
 
 }  // namespace
@@ -496,7 +538,7 @@ void Logo(const char* name) {
     text[n] = 0;
     const float size = Px(30), wide = g_heavy->CalcTextSizeA(size, FLT_MAX, 0, text).x, x = std::floor(at.x + (ImGui::GetContentRegionAvail().x - wide) / 2);
     d->AddText(g_heavy, size, ImVec2(x - Px(1), at.y + Px(1)), ImGui::GetColorU32(palette.accent, 0.75f), text);  // a blue edge
-    d->AddText(g_heavy, size, ImVec2(x, at.y), IM_COL32_WHITE, text);
+    d->AddText(g_heavy, size, ImVec2(x, at.y), Pick(IM_COL32_WHITE, IM_COL32(18, 32, 58, 255)), text);
     ImGui::Dummy(ImVec2(0, Px(42)));
 }
 
@@ -505,7 +547,7 @@ void OriginalBack(float side, float top) {
     const ImVec2 at = ImGui::GetWindowPos(), end = at + ImGui::GetWindowSize();
     const float round = Px(10), low = end.y - round;
     // Lighter blue at the top of the sidebar, which fades towards its lower end. The corners are round, the rest between them is not.
-    const ImU32 above = IM_COL32(3, 21, 40, 255), below = IM_COL32(2, 11, 22, 255);
+    const ImU32 above = Pick(IM_COL32(3, 21, 40, 255), IM_COL32(221, 233, 250, 255)), below = Pick(IM_COL32(2, 11, 22, 255), IM_COL32(234, 240, 249, 255));
     d->AddRectFilled(at, ImVec2(at.x + side, at.y + round), above, round, ImDrawFlags_RoundCornersTopLeft);
     d->AddRectFilledMultiColor(ImVec2(at.x, at.y + round), ImVec2(at.x + side, low), above, above, below, below);
     d->AddRectFilled(ImVec2(at.x, low), ImVec2(at.x + side, end.y), below, round, ImDrawFlags_RoundCornersBottomLeft);
@@ -515,7 +557,7 @@ void OriginalBack(float side, float top) {
 
 // A snowflake in a circle.
 static void Badge(ImDrawList* d, ImVec2 c, float round) {
-    d->AddCircleFilled(c, round, IM_COL32(4, 40, 70, 255));
+    d->AddCircleFilled(c, round, Pick(IM_COL32(4, 40, 70, 255), IM_COL32(214, 230, 251, 255)));
     const float one = round / 18, line = std::max(1.5f * one, 1.2f);
     for (int i = 0; i < 6; i++) {
         const float a = float(i) * IM_PI / 3 + IM_PI / 2;
@@ -548,7 +590,7 @@ bool BarButton(const char* name, bool disk) {
     const ImVec2 at = ImGui::GetCursorScreenPos(), text = ImGui::CalcTextSize(name, nullptr, true), size(text.x + Px(disk ? 56 : 28), Px(34));
     const bool clicked = ImGui::InvisibleButton(name, size), hovered = ImGui::IsItemHovered();
     ImDrawList* d = ImGui::GetWindowDrawList();
-    d->AddRectFilled(at, at + size, hovered ? palette.field : IM_COL32(5, 10, 19, 255), Px(5));
+    d->AddRectFilled(at, at + size, hovered ? palette.field : Pick(IM_COL32(5, 10, 19, 255), IM_COL32(253, 254, 255, 255)), Px(5));
     d->AddRect(at, at + size, palette.line, Px(5));
     if (disk) {
         const ImVec2 c = ImFloor(at + ImVec2(Px(23), size.y / 2));
@@ -603,18 +645,18 @@ void Watermark(const char* name, const char* const* parts, int count, ID3D11Shad
     for (int i = 0; i < count; i++) width += icon + after + g_bold->CalcTextSizeA(size, FLT_MAX, 0, parts[i]).x + gap;
     width = std::ceil(width);
     const ImVec2 at(std::floor(ImGui::GetIO().DisplaySize.x - width - Px(16)), Px(16)), end = at + ImVec2(width, height);
-    d->AddRectFilled(at, end, IM_COL32(4, 17, 32, 235), Px(6));
-    d->AddRect(at, end, IM_COL32(60, 130, 190, 60), Px(6));
+    d->AddRectFilled(at, end, Pick(IM_COL32(4, 17, 32, 235), IM_COL32(236, 242, 251, 240)), Px(6));
+    d->AddRect(at, end, Pick(IM_COL32(60, 130, 190, 60), IM_COL32(120, 160, 215, 110)), Px(6));
     float x = at.x + pad;
     const float middle = at.y + height / 2, y = std::floor(middle - size / 2);
     const float top = std::floor(middle - logo / 2);
     d->AddText(g_heavy, logo, ImVec2(x - Px(1), top + Px(1)), ImGui::GetColorU32(palette.accent, 0.75f), name);
-    d->AddText(g_heavy, logo, ImVec2(x, top), IM_COL32_WHITE, name);
+    d->AddText(g_heavy, logo, ImVec2(x, top), Pick(IM_COL32_WHITE, IM_COL32(18, 32, 58, 255)), name);
     x += first + gap;
     for (int i = 0; i < count; i++) {
         WatermarkIcon(d, i, ImVec2(x + icon / 2, middle), icon);
         x += icon + after;
-        d->AddText(g_bold, size, ImVec2(x, y), IM_COL32(214, 226, 240, 255), parts[i]);
+        d->AddText(g_bold, size, ImVec2(x, y), Pick(IM_COL32(214, 226, 240, 255), IM_COL32(52, 68, 98, 255)), parts[i]);
         x += g_bold->CalcTextSizeA(size, FLT_MAX, 0, parts[i]).x + gap;
     }
     Face(d, ImVec2(x + badge, middle), badge, picture);
@@ -662,9 +704,9 @@ bool NavItem(const char* name, Icon icon, bool selected) {
     bool clicked = ImGui::InvisibleButton(name, size, kOpensOnDrag);
     float on = Ease(ImGui::GetItemID(), selected ? 1.0f : ImGui::IsItemHovered() ? 0.4f : 0.0f);
     ImDrawList* d = ImGui::GetWindowDrawList();
-    d->AddRectFilled(at, at + size, ImGui::GetColorU32(IM_COL32(4, 52, 92, 255), on), Px(6));
+    d->AddRectFilled(at, at + size, ImGui::GetColorU32(Pick(IM_COL32(4, 52, 92, 255), IM_COL32(190, 217, 251, 255)), on), Px(6));
     DrawIcon(d, icon, at + ImVec2(Px(20), size.y / 2), palette.accent);
-    d->AddText(at + ImVec2(Px(40), (size.y - ImGui::GetFontSize()) / 2), Mix(kQuiet, IM_COL32_WHITE, selected ? 1.0f : 0.55f + on), name);
+    d->AddText(at + ImVec2(Px(40), (size.y - ImGui::GetFontSize()) / 2), Mix(Quiet(), Pick(IM_COL32_WHITE, IM_COL32(18, 32, 58, 255)), selected ? 1.0f : 0.55f + on), name);
     return clicked;
 }
 
@@ -681,7 +723,7 @@ bool ResultRow(const char* name, const char* place, Icon icon, bool selected) {
     const ImVec2 at = ImGui::GetCursorScreenPos(), size(ImGui::GetContentRegionAvail().x, Px(Inline() ? 36 : 28));
     const bool clicked = ImGui::InvisibleButton("row", size);
     ImDrawList* d = ImGui::GetWindowDrawList();
-    d->AddRectFilled(at, at + size, selected ? (Original() ? IM_COL32(4, 52, 92, 255) : palette.fieldHovered) : ClaudeWare() ? 0 : palette.field, Round(6));
+    d->AddRectFilled(at, at + size, selected ? (Original() ? Pick(IM_COL32(4, 52, 92, 255), IM_COL32(190, 217, 251, 255)) : palette.fieldHovered) : ClaudeWare() ? 0 : palette.field, Round(6));
     if (selected && !Original()) d->AddRectFilled(at, at + ImVec2(Px(2), size.y), palette.accent);
     DrawIcon(d, icon, ImFloor(at + ImVec2(Px(20), size.y / 2)), palette.accent);
     const float y = std::floor(at.y + (size.y - ImGui::GetFontSize()) / 2);
@@ -840,11 +882,11 @@ void BeginCard(const char* title) {
         const ImVec2 at = ImGui::GetCursorScreenPos(), size = ImGui::CalcTextSize(text);
         const float room = ImGui::GetContentRegionAvail().x, left = std::floor((room - size.x) / 2), y = at.y + std::floor(size.y / 2);
         ImDrawList* d = ImGui::GetWindowDrawList();
-        const ImU32 line = ImGui::GetColorU32(palette.accent, 0.65f);
+        const ImU32 line = ImGui::GetColorU32(ImGui::ColorConvertFloat4ToU32(ImVec4(fade::Now(custom::look.colors[custom::kLines])[0], fade::Now(custom::look.colors[custom::kLines])[1], fade::Now(custom::look.colors[custom::kLines])[2], 1)), 0.65f);
         d->AddRectFilled(ImVec2(at.x, y), ImVec2(at.x + left - Px(9), y + Px(2)), line);
         d->AddRectFilled(ImVec2(at.x + left + size.x + Px(9), y), ImVec2(at.x + room, y + Px(2)), line);
         d->AddText(ImVec2(at.x + left, at.y), palette.text, text);
-        ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(Px(6), Px(3)));
+        ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(Px(6), Px(custom::look.gap)));
         ImGui::Dummy(ImVec2(0, size.y + Px(2)));
         return;
     }
@@ -868,7 +910,7 @@ void BeginCard(const char* title) {
     const char* end = ImGui::FindRenderedTextEnd(title);
     ImGui::PushFont(g_bold, 13);
     ImGui::SetCursorPosX(ImGui::GetCursorPosX() + Px(14));
-    ImGui::PushStyleColor(ImGuiCol_Text, IM_COL32(74, 90, 110, 255));
+    ImGui::PushStyleColor(ImGuiCol_Text, Pick(IM_COL32(74, 90, 110, 255), IM_COL32(128, 142, 165, 255)));
     ImGui::TextUnformatted(title, end);
     ImGui::PopStyleColor();
     ImGui::PopFont();
@@ -902,7 +944,7 @@ bool Switch(const char* name, bool* on) {
         const bool clicked = ImGui::InvisibleButton(name, row.box.GetSize());
         if (clicked) *on = !*on;
         ImDrawList* d = ImGui::GetWindowDrawList();
-        d->AddRectFilled(at, end, ImGui::GetColorU32(ImGui::IsItemHovered() ? palette.fieldHovered : palette.field), Px(5));
+        d->AddRectFilled(at, end, ImGui::GetColorU32(ImGui::IsItemHovered() ? palette.fieldHovered : palette.field), Round(5));
         if (*on) {
             for (ImVec2 p : {ImVec2(3.5f, 8.5f), ImVec2(6.5f, 11.5f), ImVec2(12.5f, 5)}) d->PathLineTo(at + p * (Px(100) / 100));
             d->PathStroke(ImGui::GetColorU32(palette.accent), 0, Px(2));
@@ -936,9 +978,9 @@ bool Switch(const char* name, bool* on) {
     }
     const float w = Px(34), h = Px(18), r = Px(8);
     const ImVec2 at(row.box.Max.x - w, row.middle - h / 2), knob = at + ImVec2(h / 2 + (w - h) * t, h / 2);
-    d->AddRectFilled(at, at + ImVec2(w, h), Mix(palette.track, IM_COL32(3, 28, 50, 255), t), h / 2);
+    d->AddRectFilled(at, at + ImVec2(w, h), Mix(palette.track, Pick(IM_COL32(3, 28, 50, 255), IM_COL32(168, 206, 252, 255)), t), h / 2);
     Glow(d, knob, r, t);
-    d->AddCircleFilled(knob, r, Mix(ImGui::IsItemHovered() ? IM_COL32(172, 180, 190, 255) : IM_COL32(136, 143, 153, 255), palette.accent, t));
+    d->AddCircleFilled(knob, r, Mix(ImGui::IsItemHovered() ? Pick(IM_COL32(172, 180, 190, 255), IM_COL32(140, 154, 178, 255)) : Pick(IM_COL32(136, 143, 153, 255), IM_COL32(253, 254, 255, 255)), palette.accent, t));
     return clicked;
 }
 
@@ -989,8 +1031,8 @@ bool Slider(const char* name, float* value, float low, float high, const char* f
     snprintf(text, sizeof(text), format, *value);
     if (standard) {
         const bool active = g.ActiveId == row.id;
-        d->AddRectFilled(touch.Min, touch.Max, ImGui::GetColorU32(active ? ImGuiCol_FrameBgActive : hovered ? ImGuiCol_FrameBgHovered : ImGuiCol_FrameBg), Px(5));
-        d->AddRectFilled(grab.Min, grab.Max, ImGui::GetColorU32(active ? ImGuiCol_SliderGrabActive : ImGuiCol_SliderGrab), Px(5));
+        d->AddRectFilled(touch.Min, touch.Max, ImGui::GetColorU32(active ? ImGuiCol_FrameBgActive : hovered ? ImGuiCol_FrameBgHovered : ImGuiCol_FrameBg), Round(5));
+        d->AddRectFilled(grab.Min, grab.Max, ImGui::GetColorU32(active ? ImGuiCol_SliderGrabActive : ImGuiCol_SliderGrab), Round(5));
         d->AddText(ImFloor(touch.GetCenter() - ImGui::CalcTextSize(text) * 0.5f), ImGui::GetColorU32(ImGuiCol_Text), text);
         return changed;
     }
@@ -1011,10 +1053,10 @@ bool Slider(const char* name, float* value, float low, float high, const char* f
     float room = touch.GetWidth() - grab.GetWidth();
     float t = room > 0 ? ImSaturate((grab.Min.x - touch.Min.x) / room) : 0, r = Px(6);
     float y = two ? touch.Min.y + Px(9) : row.middle, left = touch.Min.x + r, right = touch.Max.x - r, x = ImLerp(left, right, t);
-    d->AddRectFilled(ImVec2(touch.Min.x, y - Px(2)), ImVec2(touch.Max.x, y + Px(2)), ClaudeWare() ? palette.track : IM_COL32(8, 26, 46, 255), Px(2));
-    d->AddRectFilled(ImVec2(touch.Min.x, y - Px(2)), ImVec2(x, y + Px(2)), ClaudeWare() ? palette.accent : IM_COL32(0, 116, 184, 255), Px(2));
+    d->AddRectFilled(ImVec2(touch.Min.x, y - Px(2)), ImVec2(touch.Max.x, y + Px(2)), ClaudeWare() ? palette.track : Pick(IM_COL32(8, 26, 46, 255), palette.track), Px(2));
+    d->AddRectFilled(ImVec2(touch.Min.x, y - Px(2)), ImVec2(x, y + Px(2)), ClaudeWare() ? palette.accent : Pick(IM_COL32(0, 116, 184, 255), IM_COL32(110, 172, 248, 255)), Px(2));
     if (ClaudeWare()) d->AddCircleFilled(ImVec2(x, y), r + Px(2), ImGui::GetColorU32(ImGuiCol_WindowBg));
-    d->AddCircleFilled(ImVec2(x, y), hovered || g.ActiveId == row.id ? r + Px(1) : r, ClaudeWare() ? palette.accent : IM_COL32(38, 138, 255, 255));
+    d->AddCircleFilled(ImVec2(x, y), hovered || g.ActiveId == row.id ? r + Px(1) : r, ClaudeWare() ? palette.accent : Pick(IM_COL32(38, 138, 255, 255), palette.accent));
     return changed;
 }
 
@@ -1065,8 +1107,8 @@ bool Color(const char* name, float* rgb) {
     }
     ImDrawList* d = ImGui::GetWindowDrawList();
     if (plain) Shaded(d, at, at + ImVec2(w, h), Shown(rgb), Mix(Shown(rgb), IM_COL32_BLACK, 0.3f));
-    else d->AddRectFilled(at, at + ImVec2(w, h), Shown(rgb), Px(5));
-    if (!plain || ImGui::IsItemHovered()) d->AddRect(at, at + ImVec2(w, h), ImGui::IsItemHovered() ? palette.accent : ClaudeWare() ? ImGui::GetColorU32(palette.text, 0.25f) : IM_COL32(255, 255, 255, 40), Round(5));
+    else d->AddRectFilled(at, at + ImVec2(w, h), Shown(rgb), Round(5));
+    if (!plain || ImGui::IsItemHovered()) d->AddRect(at, at + ImVec2(w, h), ImGui::IsItemHovered() ? palette.accent : ClaudeWare() || Standard() || g_bright ? ImGui::GetColorU32(palette.text, 0.25f) : IM_COL32(255, 255, 255, 40), Round(5));
     if (target) d->AddRect(at - ImVec2(Px(3), Px(3)), at + ImVec2(w + Px(3), h + Px(3)), palette.text, Round(7), 0, Px(1.5f));
     if (clicked) ImGui::OpenPopup("picker");
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(Px(10), Px(10)));
@@ -1191,7 +1233,7 @@ bool Tabs(const char* const* names, const bool* marked, int count, int* value) {
     ImDrawList* d = ImGui::GetWindowDrawList();
     if (Gamesense()) Shaded(d, at + ImVec2(1, 1), at + size - ImVec2(1, 1), IM_COL32(31, 31, 31, 255), IM_COL32(36, 36, 36, 255));
     else if (ClaudeWare()) d->AddRectFilled(at + ImVec2(0, size.y - 1), at + size, palette.line);
-    else d->AddRectFilled(at, at + size, ImGui::GetColorU32(ImGuiCol_FrameBg), Px(6));
+    else d->AddRectFilled(at, at + size, ImGui::GetColorU32(ImGuiCol_FrameBg), Round(6));
     bool changed = false;
     for (int i = 0; i < count; i++) {
         ImVec2 low(at.x + std::floor(size.x * i / count), at.y), high(at.x + std::floor(size.x * (i + 1) / count), at.y + size.y);
@@ -1206,11 +1248,11 @@ bool Tabs(const char* const* names, const bool* marked, int count, int* value) {
             d->AddRectFilled(ImVec2(low.x + 1, high.y - 1 - Px(1)), high - ImVec2(1, 1), palette.accent);
         } else if (selected && ClaudeWare()) {
             d->AddRectFilled(ImVec2(low.x, high.y - Px(2)), high, palette.accent);
-        } else if (selected) d->AddRectFilled(low, high, Standard() ? palette.accent : IM_COL32(4, 72, 124, 255), Px(6));
+        } else if (selected) d->AddRectFilled(low, high, Standard() ? palette.accent : Pick(IM_COL32(4, 72, 124, 255), palette.accent), Round(6));
         ImVec2 text = ImGui::CalcTextSize(names[i]);
         float dot = marked[i] ? Px(11) : 0, x = std::floor((low.x + high.x - text.x - dot) / 2);
         if (marked[i]) d->AddCircleFilled(ImVec2(x + Px(3), (low.y + high.y) / 2), Px(2.5f), selected && !Gamesense() && !ClaudeWare() ? IM_COL32_WHITE : ImGui::GetColorU32(palette.accent));
-        d->AddText(ImVec2(x + dot, std::floor((low.y + high.y - text.y) / 2)), selected ? (ClaudeWare() ? palette.text : IM_COL32_WHITE) : ImGui::GetColorU32(ImGui::IsItemHovered() ? palette.text : palette.muted), names[i]);
+        d->AddText(ImVec2(x + dot, std::floor((low.y + high.y - text.y) / 2)), selected ? (ClaudeWare() || Standard() ? palette.text : IM_COL32_WHITE) : ImGui::GetColorU32(ImGui::IsItemHovered() ? palette.text : palette.muted), names[i]);
     }
     ImGui::SetCursorScreenPos(at);
     ImGui::Dummy(size + ImVec2(0, ClaudeWare() ? Px(6) : 0));
@@ -1270,9 +1312,9 @@ static bool PlainButton(const char* name, bool primary, float width) {
     }
     if (primary) {
         const bool standard = Standard();
-        ImGui::PushStyleColor(ImGuiCol_Button, standard ? palette.accent : IM_COL32(3, 78, 134, 255));
-        ImGui::PushStyleColor(ImGuiCol_ButtonHovered, standard ? IM_COL32(20, 115, 215, 255) : IM_COL32(4, 98, 166, 255));
-        ImGui::PushStyleColor(ImGuiCol_ButtonActive, standard ? IM_COL32(0, 84, 172, 255) : IM_COL32(3, 66, 114, 255));
+        ImGui::PushStyleColor(ImGuiCol_Button, standard ? palette.accent : Pick(IM_COL32(3, 78, 134, 255), palette.accent));
+        ImGui::PushStyleColor(ImGuiCol_ButtonHovered, standard ? Mix(palette.accent, IM_COL32_WHITE, 0.1f) : Pick(IM_COL32(4, 98, 166, 255), IM_COL32(58, 146, 248, 255)));
+        ImGui::PushStyleColor(ImGuiCol_ButtonActive, standard ? Mix(palette.accent, IM_COL32_BLACK, 0.15f) : Pick(IM_COL32(3, 66, 114, 255), IM_COL32(20, 108, 214, 255)));
     }
     if (primary && ClaudeWare()) {
         ImGui::PopStyleColor(3);
@@ -1280,13 +1322,15 @@ static bool PlainButton(const char* name, bool primary, float width) {
         for (int i = 0; i < 3; i++) ImGui::PushStyleColor(ImGuiCol_Button + i, clay[i]);
         ImGui::PushStyleColor(ImGuiCol_Text, IM_COL32(255, 250, 242, 255));
     }
+    const bool white = primary && Original();
+    if (white) ImGui::PushStyleColor(ImGuiCol_Text, Pick(palette.text, IM_COL32_WHITE));
     const bool room = g_card;  // rows have no gaps, so the buttons bring theirs
     if (room) ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(Px(8), Px(5)));
     if (room && !g_lined) FirstOfCard();
     bool clicked = ImGui::Button(name, ImVec2(width, 0));
     if (room) ImGui::PopStyleVar();
     g_button = true;
-    if (primary) ImGui::PopStyleColor(ClaudeWare() ? 4 : 3);
+    if (primary) ImGui::PopStyleColor(ClaudeWare() || white ? 4 : 3);
     return clicked;
 }
 

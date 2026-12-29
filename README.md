@@ -51,6 +51,10 @@ An internal trainer for the single-player campaign of Far Cry 5. It runs inside 
   <img src="docs/imgui.png" width="49%" alt="The ESP page in the ImGui theme">
   <img src="docs/crosshair.png" width="49%" alt="The Crosshair page">
 </p>
+<p>
+  <img src="docs/light.png" width="49%" alt="The View page in light mode">
+  <img src="docs/imgui-custom.png" width="49%" alt="The ImGui theme with other colors">
+</p>
 
 The [user guide](docs/guide.md) explains every page, and the [player model guide](docs/player-model.md) shows how to use your own character.
 

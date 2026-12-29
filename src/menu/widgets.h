@@ -13,8 +13,11 @@ float Px(float size);     // a size in pixels, scaled for the screen
 // Themes. Every control draws itself in both, so the pages don't have to know which one is on.
 enum Theme { kOriginal, kGamesense, kStandard, kClaudeWare, kThemes };  // Standard looks like most ImGui windows
 extern const char* const kThemeNames[kThemes];
-void UseTheme(int theme);  // before ImGui::NewFrame
+void UseTheme(int theme, bool bright = false);  // before ImGui::NewFrame. Bright is for Original
+enum { kFonts = 7 };
+extern const char* const kFontNames[kFonts];  // for the theme ImGui, see custom.h
 int CurrentTheme();
+bool Bright();  // dark text on a light window
 bool Original();
 bool Gamesense();
 bool Standard();

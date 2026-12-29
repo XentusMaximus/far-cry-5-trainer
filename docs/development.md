@@ -94,6 +94,7 @@ Without the script: `cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release`, t
 - `widgets`: the look of the menu and its controls, in all themes. Take colors from `ui::palette`, so that they fit the theme
 - `gamesense`: what only the Gamesense theme has, such as its window, sidebar and icons
 - `standard`: the same for the ImGui theme
+- `custom`: the colors and sizes the user picks for the ImGui theme, and `imgui-theme.ini`
 - `input`: keeps the mouse and keyboard away from the game while the menu is open
 
 ## Tests and libraries

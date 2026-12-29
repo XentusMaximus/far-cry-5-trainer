@@ -42,7 +42,7 @@ static const struct { const char* key; bool Settings::*value; } kKeys[] = {
     {"fov", &Settings::fov}, {"viewmodel", &Settings::hands}, {"viewmodel.closer", &Settings::closer}, {"third", &Settings::third},
     {"aim.magic", &Settings::aimMagic}, {"aim.visible", &Settings::aimVisible}, {"aim.enemies", &Settings::aimEnemies}, {"aim.friendlies", &Settings::aimFriendlies}, {"aim.animals", &Settings::aimAnimals}, {"aim.shoot", &Settings::aimShoot}, {"aim.wall", &Settings::aimWall},
     {"flight", &Settings::flight}, {"flight.bullets", &Settings::flightBullets}, {"flight.arrows", &Settings::flightArrows}, {"flight.throws", &Settings::flightThrows}, {"flight.through", &Settings::flightThrough},
-    {"pitch.middle", &Settings::pitchMiddle}, {"watermark", &Settings::watermark}, {"hidehud", &Settings::hideHud}, {"noblur", &Settings::noBlur},
+    {"pitch.middle", &Settings::pitchMiddle}, {"watermark", &Settings::watermark}, {"menu.bright", &Settings::bright}, {"hidehud", &Settings::hideHud}, {"noblur", &Settings::noBlur},
     {"aura", &Settings::aura}, {"vehicle", &Settings::toughVehicle}, {"noclip", &Settings::noclip}, {"gravity", &Settings::gravity}, {"wingsuit", &Settings::wings}, {"wingsuit.climb", &Settings::wingsClimb},
     {"fasttravel", &Settings::fastTravel}, {"map", &Settings::map}, {"noeffects", &Settings::noEffects}};
 static const struct { const char* key; float Settings::*value; } kNumbers[] = {

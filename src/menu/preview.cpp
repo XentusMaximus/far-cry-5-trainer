@@ -61,7 +61,7 @@ bool Put(Style& style, int element, const ImRect& box, const ImRect* rooms, ImVe
 void Chip(ImDrawList* d, const ImRect& r, const char* name, bool on, bool hovered) {
     d->AddRectFilled(r.Min, r.Max, on ? ImGui::GetColorU32(ui::palette.lit, hovered ? 1.0f : 0.824f) : hovered ? ui::palette.fieldHovered : ui::palette.field, ui::Round(5));
     ImVec2 size = ImGui::CalcTextSize(name);
-    d->AddText(ImFloor(r.GetCenter() - size * 0.5f), on ? (ui::ClaudeWare() ? ui::palette.text : IM_COL32(232, 242, 250, 255)) : ui::palette.muted, name);
+    d->AddText(ImFloor(r.GetCenter() - size * 0.5f), on ? (ui::Gamesense() ? IM_COL32(232, 242, 250, 255) : ui::palette.text) : ui::palette.muted, name);
 }
 
 // A window beside the menu. End it also when this returns false.

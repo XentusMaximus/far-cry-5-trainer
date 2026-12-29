@@ -15,6 +15,7 @@ struct Settings {
     float jumpTimes = 3;                    // how many times as high
     bool watermark = true;  // name, frames per second and time in the corner of the screen
     float theme = 0;        // of the menu, see ui::Theme
+    bool bright = false;    // the theme Original in light colors
     float light = 0;        // of the theme ClaudeWare, see ui::Light
     // The time of day, see entities::ClockMode. The kill-aura's range is in meters.
     float clock = 0, clockHour = 12, clockSpeed = 10;

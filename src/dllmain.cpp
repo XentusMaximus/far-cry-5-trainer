@@ -37,6 +37,7 @@
 #include "cheats/damage.h"
 #include "cheats/reticle.h"
 #include "cheats/view.h"
+#include "menu/custom.h"
 #include "menu/widgets.h"
 
 extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND, UINT, WPARAM, LPARAM);
@@ -355,7 +356,7 @@ void Render(IDXGISwapChain* chain) {
     ImGui_ImplDX11_NewFrame();
     ImGui_ImplWin32_NewFrame();
     if (g_open && input::Working()) input::Feed();
-    ui::UseTheme(int(cheats::settings.theme));
+    ui::UseTheme(int(cheats::settings.theme), cheats::settings.bright);
     ui::FollowLight(int(cheats::settings.light), entities::GameHour());
     ImGui::NewFrame();
     crosshair::Draw();
@@ -689,6 +690,7 @@ DWORD WINAPI Main(LPVOID) {
     visuals::Load(g_self);
     crosshair::Load(g_self);
     hitmarker::Load(g_self);
+    custom::Load(g_self);
     hitsound::Load(g_self);
     textures::Load(g_self);
     sky::Load(g_self);

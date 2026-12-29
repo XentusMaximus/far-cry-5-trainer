@@ -219,12 +219,24 @@ It also has the switch for the **watermark** at the top right: the name, your fr
 The **Menu** card at the end of the page has the **Theme** of the menu. It changes at once, is remembered, and leaves all other settings alone:
 
 - **Original**: dark blue after the CS2 menu Neverlose, with every page in the list on the left. At the top, **Save** writes your colors to the config that is chosen beside it, and the list loads another one.
+  - **Light mode**, a switch below the theme, turns this theme and its watermark light.
 - **Gamesense**: a dark look with green checkboxes, after the CS2 menu of that name. The large icons on the left are groups: Aim, Visuals, World, Player, Model and Configs. The pages of a group are the tabs at the top. The minus and plus at the ends of a slider change it in small steps, and a box that is too long for the window scrolls by itself.
-- **ImGui**: close to how ImGui menus look by default, with a blue title bar. The groups are the same as in Gamesense: they are in the top row, and the pages of a group are the buttons below.
+- **ImGui**: close to how ImGui menus look by default, with a blue title bar. The groups are the same as in Gamesense: they are in the top row, and the pages of a group are the buttons below. You can change all of it, see below.
 
 ![The Chams page in the Gamesense theme](gamesense.png)
 
 ![The ESP page in the ImGui theme](imgui.png)
+
+![The Original theme in light mode](light.png)
+
+While the ImGui theme is on, two more cards are at the left of this page:
+
+- **Theme colors**: every color of the menu, from the title bar to the edges. Each one can use the rainbow fade.
+- **Theme shape**: the font, the size of the text and of everything, opacity, round corners, the edge of the window, the room between rows, and the size of the sliders and the menu. **Reset the theme** brings the usual look back, after a second click.
+
+Your look is saved in `imgui-theme.ini` beside the DLL. To share it, send that file. It is not part of the color configs.
+
+![A light look made with these cards](imgui-custom.png)
 
 The same card sets the **hotkey** that shows and hides the menu. Click the button, then press the new key or mouse button. Escape or a click cancels. End, Escape, the left Ctrl, Alt and the Windows key are not possible, and neither are keys that the trainer already uses for something else. Pick a key that the game does not use, because the game notices it too. If you forget the key, look for it in the lower left of the menu (at the top right in the ImGui theme), or delete the line `menu.key` in `cheats.ini` to get Insert back.
 

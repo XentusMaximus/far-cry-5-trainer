@@ -202,9 +202,35 @@ const Feature kFeatures[] = {
     {"View", "GAME'S HUD", nullptr, "interface screenshot ui", "Hide"},
     {"View", "GAME'S HUD", "Hotkey", "key bind hide", nullptr},
     {"View", "WATERMARK", nullptr, "fps clock name", nullptr},
+    {"View", "MENU", "Light mode", "original neverlose white bright dark", "Theme"},
     {"View", "MENU", "Light", "claudeware paper ink day night dark mode", "Theme"},
     {"View", "MENU", "Theme", "claudeware neverlose gamesense imgui original look style", nullptr},
     {"View", "MENU", "Hotkey", "key bind open menu", nullptr},
+    {"View", "THEME COLORS", nullptr, "imgui customize custom style menu", nullptr},
+    {"View", "THEME COLORS", "Title bar", "imgui theme customize menu color", nullptr},
+    {"View", "THEME COLORS", "Title text", "imgui theme customize menu color", nullptr},
+    {"View", "THEME COLORS", "Accent", "imgui theme customize menu color", nullptr},
+    {"View", "THEME COLORS", "Lines", "imgui theme customize menu color", nullptr},
+    {"View", "THEME COLORS", "Background", "imgui theme customize menu color", nullptr},
+    {"View", "THEME COLORS", "Text", "imgui theme customize menu color", nullptr},
+    {"View", "THEME COLORS", "Grey text", "imgui theme customize menu color", nullptr},
+    {"View", "THEME COLORS", "Controls", "imgui theme customize menu color", nullptr},
+    {"View", "THEME COLORS", "Controls, hovered", "imgui theme customize menu color", nullptr},
+    {"View", "THEME COLORS", "Slider knobs", "imgui theme customize menu color", nullptr},
+    {"View", "THEME COLORS", "Lists and popups", "imgui theme customize menu color", nullptr},
+    {"View", "THEME COLORS", "Edges", "imgui theme customize menu color", nullptr},
+    {"View", "THEME SHAPE", nullptr, "imgui customize custom style menu", nullptr},
+    {"View", "THEME SHAPE", "Font", "imgui theme customize menu typeface", nullptr},
+    {"View", "THEME SHAPE", "Text size", "imgui theme customize menu font", nullptr},
+    {"View", "THEME SHAPE", "Size of everything", "imgui theme customize menu scale zoom", nullptr},
+    {"View", "THEME SHAPE", "Opacity", "imgui theme customize menu transparent", nullptr},
+    {"View", "THEME SHAPE", "Round corners", "imgui theme customize menu rounding", nullptr},
+    {"View", "THEME SHAPE", "Edge of the window", "imgui theme customize menu border", nullptr},
+    {"View", "THEME SHAPE", "Room between rows", "imgui theme customize menu spacing", nullptr},
+    {"View", "THEME SHAPE", "Width of sliders", "imgui theme customize menu ", nullptr},
+    {"View", "THEME SHAPE", "Width of the menu", "imgui theme customize menu window size", nullptr},
+    {"View", "THEME SHAPE", "Height of the menu", "imgui theme customize menu window size", nullptr},
+    {"View", "THEME SHAPE", "Reset the theme", "imgui theme customize menu default", nullptr},
     // Aim
     {"Aim", "AIMBOT", nullptr, "aim assist silent snap lock", "Mode"},
     {"Aim", "AIMBOT", "Mode", "silent snap off", nullptr},
@@ -464,6 +490,7 @@ const Feature* Results(ui::Icon (*icon)(const char* page)) {
         while (words.size() > 1 && words.back() == ' ') words.pop_back();
         std::vector<std::pair<int, const Feature*>> fits;
         for (const Feature& f : kFeatures) {
+            if (!ui::Standard() && !strncmp(f.card, "THEME ", 6)) continue;  // only there while that theme is on
             const int fit = Fit(f, words);
             if (fit >= 0) fits.push_back({fit, &f});
         }

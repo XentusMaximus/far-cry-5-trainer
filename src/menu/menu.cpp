@@ -43,6 +43,7 @@
 #include "game/sky.h"
 #include "cheats/visuals.h"
 #include "preview.h"
+#include "custom.h"
 #include "search.h"
 #include "widgets.h"
 
@@ -159,6 +160,7 @@ static void SaveWhenDone(bool& dirty, Save save) {
 // ---------------------------------------------------------------- pages
 
 static bool g_lightingDirty, g_visualsDirty, g_cheatsDirty;
+static bool g_customDirty;
 static bool g_crosshairDirty, g_hitmarkerDirty, g_hitsoundDirty, g_skyDirty, g_modelDirty;
 
 static bool ShadersMissing() {
@@ -712,6 +714,36 @@ static void HitmarkerPage() {
     if (changed) g_hitmarkerDirty = true;
 }
 
+// What can be changed about the theme ImGui, while it is on.
+static void CustomCards() {
+    custom::Look& l = custom::look;
+    bool changed = false;
+    ui::BeginCard("THEME COLORS");
+    for (int i = 0; i < custom::kParts; i++) changed |= ui::Color(custom::kPartNames[i], l.colors[i]);
+    ui::EndCard();
+    ui::BeginCard("THEME SHAPE");
+    int font = std::min(std::max(int(l.font), 0), ui::kFonts - 1);
+    if (ui::Choice("Font", &font, ui::kFontNames, ui::kFonts)) l.font = float(font), changed = true;
+    changed |= ui::Slider("Text size", &l.text, 12, 18, "%.0f px");
+    changed |= ui::Slider("Size of everything", &l.scale, 0.7f, 1.6f, "%.2fx");
+    changed |= ui::Slider("Opacity##theme", &l.opacity, 0.3f, 1, "%.2f");
+    changed |= ui::Slider("Round corners", &l.corners, 0, 10, "%.0f px");
+    changed |= ui::Slider("Edge of the window", &l.edge, 0, 4, "%.0f px");
+    changed |= ui::Slider("Room between rows", &l.gap, 0, 14, "%.0f px");
+    changed |= ui::Slider("Width of sliders", &l.field, 120, 400, "%.0f px");
+    changed |= ui::Slider("Width of the menu", &l.width, 600, 1400, "%.0f px");
+    changed |= ui::Slider("Height of the menu", &l.height, 400, 1200, "%.0f px");
+    static DWORD asked;  // one wrong click must not cost the whole look
+    const bool sure = asked && GetTickCount() - asked < 4000;
+    if (ui::Button(sure ? "Sure?###resettheme" : "Reset the theme###resettheme")) {
+        if (sure) custom::Reset(), ui::fadesChanged = changed = true;
+        asked = sure ? 0 : GetTickCount();
+    }
+    ui::Hint("Saved in imgui-theme.ini beside the DLL. To share your theme, send that file.");
+    ui::EndCard();
+    if (changed) g_customDirty = true;
+}
+
 static void ViewPage() {
     cheats::Settings& s = cheats::settings;
     entities::GameView game = entities::GamesView();
@@ -746,6 +778,7 @@ static void ViewPage() {
             ui::Hint("Ready");
         ui::EndCard();
     }
+    if (ui::Standard()) CustomCards();
     ui::NextColumn();
     ui::BeginCard("VIEWMODEL");
     changed |= ui::Switch("Enabled", &s.hands);
@@ -781,6 +814,8 @@ static void ViewPage() {
         s.theme = float(theme);
         changed = true;
     }
+    if (theme == ui::kOriginal) changed |= ui::Switch("Light mode", &s.bright);
+    if (theme == ui::kStandard) ui::Hint("Every part of it can be changed in the cards at the left.");
     if (theme == ui::kClaudeWare) {
         static const char* const kLights[] = {"The game's time", "Paper", "Ink"};
         int light = std::min(std::max(int(s.light), 0), 2);
@@ -1919,7 +1954,9 @@ void DrawMenu() {
     g_previewModel = false;
 
     ImVec2 screen = ImGui::GetIO().DisplaySize;
-    ImVec2 window(std::min(Px(ui::ClaudeWare() ? 980 : ui::Original() ? 940 : 780), screen.x), std::min(Px(ui::ClaudeWare() ? 880 : ui::Original() ? 904 : 780), screen.y));
+    static ImVec2 held(custom::look.width, custom::look.height);
+    if (!ImGui::IsMouseDown(ImGuiMouseButton_Left)) held = ImVec2(custom::look.width, custom::look.height);  // not while the slider for it moves
+    ImVec2 window(std::min(Px(ui::ClaudeWare() ? 980 : ui::Original() ? 940 : ui::Standard() ? held.x : 780), screen.x), std::min(Px(ui::ClaudeWare() ? 880 : ui::Original() ? 904 : ui::Standard() ? held.y : 780), screen.y));
     ImGui::SetNextWindowPos(ImVec2(std::min(Px(60), (screen.x - window.x) / 2), std::min(Px(60), (screen.y - window.y) / 2)), ImGuiCond_FirstUseEver);
     ImGui::SetNextWindowSize(window);
     if (ImGui::Begin("IceWare", nullptr, ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse)) {
@@ -2120,6 +2157,7 @@ void DrawMenu() {
     SaveWhenDone(g_cheatsDirty, cheats::Save);
     SaveWhenDone(g_crosshairDirty, crosshair::Save);
     SaveWhenDone(g_hitmarkerDirty, hitmarker::Save);
+    SaveWhenDone(g_customDirty, custom::Save);
     SaveWhenDone(g_hitsoundDirty, hitsound::Save);
     SaveWhenDone(g_skyDirty, sky::Save);
     SaveWhenDone(g_modelDirty, avatar::Save);

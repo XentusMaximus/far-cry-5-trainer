@@ -53,15 +53,25 @@ void DrawBorder(ImDrawList* d, ImVec2 low, ImVec2 high) {
     for (int i = 0; i < 6; i++) d->AddRectFilled(low + ImVec2(float(i), float(i)), high - ImVec2(float(i), float(i)), IM_COL32(shades[i], shades[i], shades[i], 255));
 }
 
-// The line from blue over pink to yellow.
+// The line from blue over pink to yellow, which moves to the right.
 void DrawRainbow(ImDrawList* d, ImVec2 low, float right) {
-    const float middle = std::floor((low.x + right) / 2);
+    static const ImVec4 colors[] = {ImVec4(59, 175, 222, 0), ImVec4(202, 70, 205, 0), ImVec4(201, 227, 58, 0)};
+    const float moved = float(std::fmod(ImGui::GetTime() / 6, 1.0));  // one round in 6 seconds
+    auto shade = [&](float t, int alpha) {
+        // The window shows two thirds of a round.
+        const float at = (t * 2 / 3 - moved + 1) * 3, part = at - std::floor(at);
+        const ImVec4 c = ImLerp(colors[int(at) % 3], colors[(int(at) + 1) % 3], part);
+        return IM_COL32(int(c.x), int(c.y), int(c.z), alpha);
+    };
+    const int pieces = 24;
     for (int i = 0; i < 2; i++) {
         const int a = i ? 90 : 230;
-        const ImU32 blue = IM_COL32(59, 175, 222, a), pink = IM_COL32(202, 70, 205, a), yellow = IM_COL32(201, 227, 58, a);
         const float y = low.y + Px(1) * float(i);
-        d->AddRectFilledMultiColor(ImVec2(low.x, y), ImVec2(middle, y + Px(1)), blue, pink, pink, blue);
-        d->AddRectFilledMultiColor(ImVec2(middle, y), ImVec2(right, y + Px(1)), pink, yellow, yellow, pink);
+        for (int k = 0; k < pieces; k++) {
+            const float t = float(k) / pieces, u = float(k + 1) / pieces, from = std::floor(ImLerp(low.x, right, t)), to = std::floor(ImLerp(low.x, right, u));
+            const ImU32 left = shade(t, a), end = shade(u, a);
+            d->AddRectFilledMultiColor(ImVec2(from, y), ImVec2(to, y + Px(1)), left, end, end, left);
+        }
     }
 }
 
