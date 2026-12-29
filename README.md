@@ -18,10 +18,10 @@ An internal trainer for the single-player campaign of Far Cry 5. It runs inside 
 | **Model** | Your own player model, with or without bones, and its arms in first person |
 | **Chams**, **ESP** | Colored models, wireframes, glowing outlines, boxes, skeletons, health, weapon names and distances that you place by drag and drop, set separately for hostiles, friendlies, neutral people, animals and vehicles |
 | **Local** | Chams for your own arms, weapon and body, including a moving dark matter camo |
-| **Tracers** | Lines that follow each bullet and each throw, through walls too, with a small box on each surface that a bullet went through, hitmarkers, and where a throw will land |
+| **Tracers** | Lines that follow each bullet and each throw, through walls too, with a small box on each surface that a bullet went through, a hitmarker that you can design or draw, and where a throw will land |
 | **Crosshair** | Your own crosshair: a few shapes or one that you draw yourself, with color, outline and rotation. It can show whether a bullet gets through the walls ahead and how much damage is left |
 | **Hits** | A mark that you draw yourself and a sound of your choice when you hurt somebody |
-| **View** | Field of view, weapon position, third person, no depth of field, hiding the game's HUD, a watermark and the menu's theme |
+| **View** | Field of view, weapon position, third person, no depth of field, hiding the game's HUD or giving it and the game's menus other colors, a watermark and the menu's theme |
 | **Aim** | Aimbot (snap or silent) for guns, bows, launchers and throws, with autoshoot, autowall and magic bullets, a choice of targets, a kill-aura, and a test dummy to shoot at |
 | **Projectiles** | Speed, drop and range of bullets, arrows, rockets and throws, homing, guided and other flight paths, bouncing bullets, slower enemy shots |
 | **Player** | God mode, infinite ammo, throwables, stamina and oxygen, no spread, recoil, overheat, camera bob or screen effects, rapid fire, shooting while sprinting, hitscan bullets, super speed, higher jumps, no ragdoll, auto bunnyhop, one hit kill, indestructible vehicle, stealth, jammed enemy weapons |
@@ -43,6 +43,10 @@ An internal trainer for the single-player campaign of Far Cry 5. It runs inside 
 <p>
   <img src="docs/spawner.png" width="49%" alt="The Spawner page">
   <img src="docs/tracers.png" width="49%" alt="The Tracers page">
+</p>
+<p>
+  <img src="docs/tracer-hitmarker.png" width="49%" alt="The hitmarker of the tracers">
+  <img src="docs/hud.png" width="49%" alt="The colors of the game's HUD">
 </p>
 <p>
   <img src="docs/projectiles.png" width="49%" alt="The Projectiles page">

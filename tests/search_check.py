@@ -13,6 +13,7 @@ listed = re.findall(r"^    \{%s, %s, (?:nullptr|%s), (?:nullptr|%s), (?:nullptr|
 clean = lambda name: name.split("##")[0]
 cards = {clean(c) for c in re.findall(r'(?:BeginCard|GroupCard)\([^"\n]*' + text, pages)}
 rows = {clean(r) for r in re.findall(r"\b(?:ui::(?:Switch|Slider|Color|Choice|Button)|choice|KeyRow)\([^\"\n]*?" + text, pages)} | {"Hotkey", "Spawn", "Reset the theme"} | {clean(p) for p in re.findall(text, re.search(r"kPartNames\[kParts\] = \{(.*?)\}", (menu / "custom.cpp").read_text(encoding="utf-8")).group(1))}
+rows |= set(re.findall(text, re.search(r"kNames\[entities::kHudParts\] = \{(.*?)\}", pages).group(1)))
 # Not features: what only tells something, and small buttons that belong to another row.
 skipped = {"STATUS", "NOT READY", "NOW", "PREVIEW", "WHICH FILES WORK", "Enabled", "Recolor", "Cancel", "Stop", "Try", "Forget these shaders", "Clear",
            "Undo / redo", "Play", "Remove", "Despawn", "Teleport", "Start over", "Load", "X", "Turn on third person", "Use these switches for all groups",

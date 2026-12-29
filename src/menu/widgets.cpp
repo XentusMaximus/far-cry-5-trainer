@@ -700,7 +700,7 @@ void Heading(const char* text) {
 }
 
 bool NavItem(const char* name, Icon icon, bool selected) {
-    ImVec2 at = ImGui::GetCursorScreenPos(), size(ImGui::GetContentRegionAvail().x, Px(30));
+    ImVec2 at = ImGui::GetCursorScreenPos(), size(ImGui::GetContentRegionAvail().x, Px(29));
     bool clicked = ImGui::InvisibleButton(name, size, kOpensOnDrag);
     float on = Ease(ImGui::GetItemID(), selected ? 1.0f : ImGui::IsItemHovered() ? 0.4f : 0.0f);
     ImDrawList* d = ImGui::GetWindowDrawList();
@@ -1255,7 +1255,7 @@ bool Tabs(const char* const* names, const bool* marked, int count, int* value) {
         d->AddText(ImVec2(x + dot, std::floor((low.y + high.y - text.y) / 2)), selected ? (ClaudeWare() || Standard() ? palette.text : IM_COL32_WHITE) : ImGui::GetColorU32(ImGui::IsItemHovered() ? palette.text : palette.muted), names[i]);
     }
     ImGui::SetCursorScreenPos(at);
-    ImGui::Dummy(size + ImVec2(0, ClaudeWare() ? Px(6) : 0));
+    ImGui::Dummy(size + ImVec2(0, ClaudeWare() ? Px(6) : Original() ? Px(4) : 0));
     return changed;
 }
 

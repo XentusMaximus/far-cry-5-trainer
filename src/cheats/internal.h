@@ -397,11 +397,14 @@ void FollowBlur();  // after the camera of each frame
 
 // ---------------------------------------------------------------- hud.cpp
 
-extern volatile LONG g_hideHud;
+extern volatile LONG g_hideHud, g_colorHud;
 
 using ReticleUpdateFn = void (*)(Object* logic, float seconds);
 extern ReticleUpdateFn g_reticleUpdate;  // the game's own, once ours is in its place
 
+void InstallHudColors();
+void TintLayout(Object* layout);  // before it is drawn
+bool HookLayouts();
 void InstallHud();  // after InstallReticle
 void FollowHud(Object* logic);
 

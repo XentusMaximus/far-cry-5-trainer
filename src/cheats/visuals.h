@@ -4,6 +4,7 @@
 #include <string>
 
 #include "burning.h"
+#include "hudcolors.h"
 
 // Chams, boxes, skeletons, health bars and texts, drawn over the finished picture.
 namespace visuals {
@@ -49,13 +50,17 @@ struct Tracers {
     float show = 1.0f, fade = 1.0f;  // seconds after the hit: at full strength, and then until it is gone
     float width = 2;                 // at a height of 1080 pixels
     bool throughWalls = true;
-    bool marks = true;               // a cross where a bullet has hit somebody
-    float markColor[3] = {1, 1, 1}, markSize = 10;  // pixels from its middle to an end, at a height of 1080
-    float markWidth = 2;
     bool holes = true;               // a box where a bullet went through a surface
     float holeColor[3] = {1.0f, 0.8f, 0.2f}, holeSize = 12, holeWidth = 1.5f;  // centimeters, and pixels
     bool Any() const { return mine || others; }
 };
+
+// The hitmarker at the end of a tracer in visuals.ini of older versions. Now it is in menu/tracermark.h.
+struct OldMark {
+    bool known = false, on = true;
+    float color[3] = {1, 1, 1}, size = 10, width = 2;
+};
+extern OldMark oldMark;
 
 // The same for dynamite, grenades and knives, with the times of the tracers. And the way that one will take.
 struct Throws {
@@ -80,11 +85,20 @@ struct Ring {
     float width = 2;
 };
 
+// Colors for the parts of the game's own HUD, or one for all of them.
+struct HudColors {
+    bool on = false, one = true;
+    float all[3] = {0.35f, 0.8f, 1.0f};
+    float parts[entities::kHudParts][3];
+    HudColors() { for (auto& part : parts) for (float& x : part) x = 1; }
+};
+
 struct Settings {
     Tracers tracers;
     Throws throws;
     Circle circle;
     Ring ring;
+    HudColors hud;
     entities::Burning burning;
     float distance = 200;    // meters
     float strength = 0.7f;   // of the chams, 0 to 1

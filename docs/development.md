@@ -42,7 +42,7 @@ Without the script: `cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release`, t
 - `dxbc`: finds the light values in a compiled shader and adds the recoloring
 - `fade`: the rainbow fade. A new color field needs `fade::Add` where it is loaded and `fade::Now` where it is drawn
 - `capture`: finds the draws behind a clicked point
-- `log`: the log file
+- `log`: the log file, with crashes and what threads did when the game stands still
 - `loader.cpp`: loads the DLL into the game
 - `proxy.cpp`, `proxy_exports.inc`, `winmm.def`: the `winmm.dll` that the game loads by itself
 
@@ -76,6 +76,8 @@ Without the script: `cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release`, t
 - `gravity`: gravity of the player, of people and of things
 - `wingsuit`: the wingsuit without an end
 - `spin`: the spinbot
+- `hud`: hides the game's HUD
+- `hudcolors`: the colors of the HUD and of the game's menus
 - `body`: reads the bones of the player's own body for the model, and hides what the game draws
 - `tracers`: follows bullets for tracers and hitmarkers, and works out which walls they get through
 - `throws`: works out where a throw will land, and follows what is thrown
@@ -91,6 +93,7 @@ Without the script: `cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release`, t
 - `search`: the search for features. Its list is kept by hand, so add a line for every new card and control
 - `account`: the name and picture from Ubisoft Connect
 - `crosshair`, `hitmarker`: your own crosshair and hitmarker
+- `tracermark`: the look of the hitmarker at the end of a tracer. `visuals` draws it
 - `hitsound`: reads and plays the hit sound
 - `drawing`: the field to draw them on
 - `preview`: the window with the preview, and its drag and drop

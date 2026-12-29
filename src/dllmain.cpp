@@ -26,6 +26,7 @@
 #include "cheats/penetration.h"
 #include "menu/crosshair.h"
 #include "menu/hitmarker.h"
+#include "menu/tracermark.h"
 #include "menu/input.h"
 #include "game/log.h"
 #include "game/textures.h"
@@ -386,13 +387,13 @@ struct PresentScope {
 
 HRESULT STDMETHODCALLTYPE HookedPresent(IDXGISwapChain* chain, UINT sync, UINT flags) {
     PresentScope scope;
-    if (scope.depth == 0 && !(flags & DXGI_PRESENT_TEST)) Render(chain);
+    if (scope.depth == 0 && !(flags & DXGI_PRESENT_TEST)) LogDrawn(), Render(chain);
     return g_present(chain, sync, flags);
 }
 
 HRESULT STDMETHODCALLTYPE HookedPresent1(IDXGISwapChain1* chain, UINT sync, UINT flags, const DXGI_PRESENT_PARAMETERS* params) {
     PresentScope scope;
-    if (scope.depth == 0 && !(flags & DXGI_PRESENT_TEST)) Render(chain);
+    if (scope.depth == 0 && !(flags & DXGI_PRESENT_TEST)) LogDrawn(), Render(chain);
     return g_present1(chain, sync, flags, params);
 }
 
@@ -691,6 +692,7 @@ DWORD WINAPI Main(LPVOID) {
     visuals::Load(g_self);
     crosshair::Load(g_self);
     hitmarker::Load(g_self);
+    tracermark::Load(g_self);
     custom::Load(g_self);
     hitsound::Load(g_self);
     textures::Load(g_self);
@@ -702,6 +704,8 @@ DWORD WINAPI Main(LPVOID) {
     configs::Load(g_self);
     if (!Install()) return 0;
     if (!input::Start()) Log("The input thread did not start");
+    // Of its own, because the loop below can be stuck as well.
+    if (HANDLE watch = CreateThread(nullptr, 0, [](LPVOID) -> DWORD { for (;; Sleep(500)) LogWhenStuck(); }, nullptr, 0, nullptr)) CloseHandle(watch);
     for (;;) {
         HookSet("game PSSetShader", g_gamePSSetShader, g_psTarget, g_psSet, kPSDetour);
         HookSet("game CSSetShader", g_gameCSSetShader, g_csTarget, g_csSet, kCSDetour);

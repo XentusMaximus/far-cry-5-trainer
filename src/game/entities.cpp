@@ -444,6 +444,11 @@ void Poll() {
         if (!installed) InstallReticle(), InstallHud();
         installed = true;
     }
+    if (g_colorHud && Status() == State::kRunning) {
+        static bool installed;
+        if (!installed) InstallHudColors();
+        installed = true;
+    }
     if (g_wingsOn && Status() == State::kRunning) {
         static bool installed;
         if (!installed) InstallWings();
@@ -493,7 +498,7 @@ void Poll() {
         if (!installed) InstallThrows(), InstallFlight();
         installed = true;
     }
-    if (!(g_wanted || cheats || view || tracers || throws || reticle || hits || others) || (Status() != State::kOff && Status() != State::kWaiting)) return;
+    if (!(g_wanted || cheats || view || tracers || throws || reticle || hits || others || g_colorHud) || (Status() != State::kOff && Status() != State::kWaiting)) return;
     uint8_t* base = reinterpret_cast<uint8_t*>(GetModuleHandleW(L"FC_m64.dll"));
     if (!base) { InterlockedExchange(&g_state, LONG(State::kWaiting)); return; }
     StartGuard();

@@ -29,6 +29,7 @@
 #include "../src/cheats/damage.cpp"
 #include "../src/cheats/body.cpp"
 #include "../src/cheats/hud.cpp"
+#include "../src/cheats/hudcolors.cpp"
 #include "fake_body.h"
 #include "../src/cheats/reticle.cpp"
 #include "../src/cheats/grip.cpp"
@@ -928,6 +929,136 @@ static void TestToughVehicle(uint8_t* base, Fake& player) {
     cars[0].pawn[kCanBreak] = 0; SetToughVehicle(true); run(); in = ~0ull; run(); CHECK(cars[0].pawn[kCanBreak] == 0);  // the game's own
     in = 50; Put(cars[0].pawn, 8, uint64_t(0x1234)); run(); CHECK(!ToughVehicleWorks());
     SetToughVehicle(false); InterlockedExchange(&g_toughWorks, 1); g_vehicleOf = nullptr;
+}
+
+static int g_colored, g_locks;
+static void TestHudColors(uint8_t* base) {
+    InstallHudColors();
+    CHECK(HudColorsWork() && g_elementUpdate == reinterpret_cast<UpdateFn>(base + kElementUpdate) && g_hudWeaponUpdate == reinterpret_cast<UpdateFn>(base + kHudWeaponUpdate.function));
+    for (const HudPlace& p : kHudElements) CHECK(At<void*>(base + p.table, kHudUpdateIndex * 8) == reinterpret_cast<void*>(&ElementUpdate));
+    g_elementUpdate = g_hudWeaponUpdate = [](uint8_t*, float, uint64_t, uint64_t) {};
+    // Clips with their color at +0x40, kept in steps like the game does.
+    using There = bool (*)(uint8_t*); using Colors = void (*)(uint8_t*, ColorTransform*);
+    There there, wasThere; Colors get, set, was;
+    CHECK(Swap(Method{kClipSetColor.table, 0}, kClipIsThere, there = [](uint8_t*) { return true; }, wasThere));
+    CHECK(Swap(kClipGetColor, kClipGetColorIndex, get = [](uint8_t* clip, ColorTransform* c) { memcpy(c, clip + 0x40, sizeof(*c)); }, was));
+    const Colors wasGet = was;
+    CHECK(Swap(kClipSetColor, kClipSetColorIndex, set = [](uint8_t* clip, ColorTransform* c) {
+        ColorTransform k = *c;
+        for (float& x : k.times) x = float(int(x * 256)) / 256;
+        for (float& x : k.add) x = float(int(x * 255)) / 255;
+        memcpy(clip + 0x40, &k, sizeof(k)); g_colored++;
+    }, was));
+    const ColorTransform plain = {{0, 0, 0, 0}, {1, 1, 1, 1}};
+    auto clip = [&](ColorTransform c) { uint8_t* o = New(0x100); Put(o, 0, base + kClipSetColor.table); Put(o, 0x40, c); return o; };
+    auto times = [](uint8_t* o, float r, float g, float b, float a) {
+        const auto c = At<ColorTransform>(o, 0x40);
+        return std::fabs(c.times[0] - r) < .01f && std::fabs(c.times[1] - g) < .01f && std::fabs(c.times[2] - b) < .01f && std::fabs(c.times[3] - a) < .01f;
+    };
+    uint8_t *compass = New(0x400), *ammo = New(0x800), *a = clip(plain), *b = clip({{0.2f, 0, 0, 0}, {1, 0.5f, 1, 0.25f}});
+    Put(compass, 0, base + 0x44e8e68); Put(compass, kElementState, 1); Put(compass, 0x98, a);
+    Put(ammo, 8, ammo); Put(ammo, 0x268, b);
+    float colors[kHudParts][3];
+    for (auto& c : colors) for (float& x : c) x = 1;
+    colors[kHudCompass][0] = 0.5f; colors[kHudAmmo][1] = 0.5f; colors[kHudAmmo][2] = 0;
+    auto frame = [&] { g_colored = 0; ElementUpdate(compass, 0.01f, 0, 0); HudWeaponUpdate(ammo, 0.01f, 0, 0); return g_colored; };
+    CHECK(frame() == 0);
+    SetHudColors(true, colors);
+    const LONG state = InterlockedExchange(&g_state, LONG(State::kRunning));
+    CHECK(frame() == 1 && times(a, 1, 1, 1, 1) && times(b, 1, .25f, 0, .25f));  // the compass is not ready yet
+    Put(compass, kElementState, 2);
+    CHECK(frame() == 1 && times(a, .5f, 1, 1, 1));
+    CHECK(frame() == 0);                                          // nothing to do
+    Put(b, 0x40 + 28, 0.75f); CHECK(frame() == 0 && times(b, 1, .25f, 0, .75f));      // the game fades it
+    Put(b, 0x40, ColorTransform{{0, 0, 0, 0}, {.5f, 1, 1, 1}}); CHECK(frame() == 1 && times(b, .5f, .5f, 0, 1));  // the game colors it
+    for (int i = 0; i < 200; i++) { colors[kHudCompass][0] = 0.5f + 0.002f * i; if (i == 100) colors[kHudCompass][1] = 0.7f; SetHudColors(true, colors); frame(); }  // like a rainbow
+    CHECK(times(a, .898f, .7f, 1, 1));
+    uint8_t* fresh = clip(plain); Put(compass, 0x98, fresh); CHECK(frame() == 1 && times(fresh, .898f, .7f, 1, 1));  // the game loaded it again
+    SetHudColors(false, colors);
+    CHECK(frame() == 2 && times(fresh, 1, 1, 1, 1) && times(b, .5f, 1, 1, 1) && frame() == 0 && g_tints.empty());
+    // The game may update its displays on several threads, with the colors going on and off.
+    {
+        struct Work { uint8_t* items[40]; } work[4];
+        for (Work& w : work) for (auto& e : w.items) { e = New(0x400); Put(e, 0, base + 0x44e8e68); Put(e, kElementState, 2); Put(e, 0x98, clip(plain)); }
+        static volatile LONG running; running = 4;
+        for (Work& w : work) CloseHandle(CreateThread(nullptr, 0, [](LPVOID p) -> DWORD {
+            for (const ULONGLONG end = GetTickCount64() + 1500; GetTickCount64() < end;) for (auto* e : static_cast<Work*>(p)->items) ElementUpdate(e, 0.01f, 0, 0);
+            InterlockedDecrement(&running); return 0;
+        }, &w, 0, nullptr));
+        for (int i = 0; running && i < 20000; i++) { SetHudColors(i & 1, colors); Sleep(1); }
+        CHECK(running == 0 && HudColorsWork());
+        SetHudColors(false, colors);
+        for (Work& w : work) for (auto* e : w.items) ElementUpdate(e, 0.01f, 0, 0);
+        bool plainAgain = true;
+        for (Work& w : work) for (auto* e : w.items) plainAgain = plainAgain && times(At<uint8_t*>(e, 0x98), 1, 1, 1, 1);
+        CHECK(plainAgain && g_tints.empty());
+    }
+    // Whole screens, with the game's own functions for their colors: the HUD, which holds the compass, and a menu.
+    g_lockMovie = [](uint8_t*) { g_locks++; }; g_unlockMovie = [](uint8_t*) { g_locks--; };
+    g_layoutRender = [](uint8_t*) {};
+    struct Screen { uint8_t *layout, *holder, *root; } screens[2];
+    auto plain_piece = [&](uint8_t* piece, uint8_t* core) {
+        for (int i = 0; i < 4; i++) Put(piece, 0x5C + size_t(i) * 4, int16_t(256));
+        Put(piece, 0xA0, core + kCoreCamera); Put(piece, kPiecePlace, kNowhere);
+    };
+    for (Screen& m : screens) {
+        m = {New(0x100), New(0x100), New(0x200)};
+        uint8_t *movie = New(64), *file = New(0x300), *plays = New(0x100), *player = New(64), *core = New(0x2000);
+        Put(m.layout, kLayoutState, kLayoutReady); Put(m.layout, kLayoutHolder, m.holder); Put(m.layout, kLayoutMovie, movie); Put(movie, 8, file);
+        Put(file, kFileLock, New(64)); Put(file, kFilePlays, plays); Put(file, kFileLoaded, uint8_t(1)); Put(plays, 8, player); Put(player, 8, core);
+        Put(core, kCoreLevel + kLevelRoot, m.root); Put(m.root, kClipLevel, core + kCoreLevel); Put(m.root, kClipAbove, core + kCoreStage);
+        Put(core, kCoreFrame + 4, 25600); Put(core, kCoreFrame + 12, 14400);  // 1280 x 720 in twentieths, drawn at 1920 x 1080
+        Put(core, kCoreCamera, 4915); Put(core, kCoreCamera + 12, 4915);
+        plain_piece(m.root, core);
+    }
+    auto piece_is = [&](uint8_t* piece, int r, int g, int b, int o) {
+        const int16_t* c = reinterpret_cast<const int16_t*>(piece + 0x5C);
+        return c[0] == o && c[2] == r && c[4] == g && c[6] == b && !c[1] && !c[3] && !c[5] && !c[7] && g_locks == 0;
+    };
+    auto movie = [&](int i, int r, int g, int b, int o) { return piece_is(screens[i].root, r, g, b, o); };
+    auto draw = [&] { for (Screen& m : screens) LayoutRender(m.layout); };
+    for (auto& c : colors) for (float& x : c) x = 1;
+    Put(compass, kElementMovie, screens[0].holder);
+    const float rest[3] = {.5f, 1, 0}, menus[3] = {.25f, .5f, 1}, needle[3] = {1, .5f, .5f};
+    memcpy(colors[kHudRest], rest, 12); memcpy(colors[kHudMenus], menus, 12); memcpy(colors[kHudCompass], needle, 12);
+    draw(); CHECK(movie(0, 256, 256, 256, 256) && movie(1, 256, 256, 256, 256));
+    SetHudColors(true, colors); frame(); draw(); frame();
+    CHECK(movie(0, 128, 256, 5, 256) && movie(1, 64, 128, 256, 256) && times(fresh, 2, .5f, 25.6f, 1));  // together it is the compass's own color
+    draw(); CHECK(movie(0, 128, 256, 5, 256));
+    for (auto& c : colors) memcpy(c, menus, 12);  // one color for all
+    SetHudColors(true, colors); frame(); draw(); frame();
+    CHECK(movie(0, 64, 128, 256, 256) && movie(1, 64, 128, 256, 256) && times(fresh, 1, 1, 1, 1));
+    CHECK(times(b, .5f * .25f, .5f, 1, 1));  // nothing colors the movie of the ammo as a whole, so the ammo gets all of the color
+    CHECK((At<uint8_t>(screens[0].root, kPieceFlags) & 1) == 1);
+    SetHudColors(false, colors); frame(); draw(); frame();
+    CHECK(movie(0, 256, 256, 256, 256) && movie(1, 256, 256, 256, 256) && g_movieTints.empty() && HudColorsWork());
+    // A menu with a picture that fills the screen: that one stays as it is, and what is beside it gets the color.
+    uint8_t* core = At<uint8_t*>(screens[1].root, kClipLevel) - kCoreLevel;
+    auto put_in = [&](uint8_t* above, int kind, int left, int right, int top, int bottom) {
+        uint8_t *piece = New(0x200), *what = New(0x100);
+        plain_piece(piece, core); Put(piece, kClipAbove, above); Put(piece, kPieceWhat, what); Put(what, kWhatKind, uint8_t(kind));
+        const int place[4] = {left, right, top, bottom}; memcpy(piece + kPiecePlace, place, sizeof(place));
+        Put(piece, kPieceNext, At<uint8_t*>(above, kPieceInside)); Put(above, kPieceInside, piece);
+        return piece;
+    };
+    uint8_t* map = put_in(screens[1].root, 6, kNowhere, kNowhere, kNowhere, kNowhere);
+    uint8_t* picture = put_in(map, kKindShape, -10, 1930, -10, 1090); uint8_t* icon = put_in(map, kKindShape, 100, 140, 100, 140);
+    uint8_t* card = put_in(screens[1].root, 6, kNowhere, kNowhere, kNowhere, kNowhere); uint8_t* title = put_in(card, kKindInput, 0, 1920, 0, 1080);
+    uint8_t* mask = put_in(card, kKindShape, 0, 1920, 0, 1080); Put(mask, kPieceMask, uint16_t(5));
+    SetHudColors(true, colors);
+    for (int i = 0; i < 3; i++) draw();
+    CHECK(movie(1, 256, 256, 256, 256) && piece_is(map, 256, 256, 256, 256) && piece_is(picture, 256, 256, 256, 256));
+    CHECK(piece_is(icon, 64, 128, 256, 256) && piece_is(card, 64, 128, 256, 256) && piece_is(title, 256, 256, 256, 256) && piece_is(mask, 256, 256, 256, 256));
+    CHECK(movie(0, 64, 128, 256, 256) && At<int>(icon, kPieceColor) == 1);
+    Put(icon, 0x60, int16_t(128)); Put(icon, 0x64, int16_t(256)); draw(); CHECK(piece_is(icon, 32, 128, 256, 256));  // the game changed it: half of its red
+    Put(picture, kPiecePlace + 4, 500); draw();  // the picture became small, so the whole menu can have the color again
+    CHECK(movie(1, 64, 128, 256, 256) && piece_is(icon, 128, 256, 256, 256) && piece_is(card, 256, 256, 256, 256));
+    Put(picture, kPiecePlace, kNowhere); draw(); CHECK(movie(1, 256, 256, 256, 256) && piece_is(icon, 32, 128, 256, 256) && piece_is(card, 64, 128, 256, 256));
+    Put(map, kPieceInside, picture); Put(picture, kPieceNext, uint64_t(0)); draw(); CHECK(piece_is(picture, 256, 256, 256, 256) && g_movieTints[core + kCoreLevel].pieces.size() == 1);  // the icon is gone
+    SetHudColors(false, colors); draw(); CHECK(piece_is(card, 256, 256, 256, 256) && movie(0, 256, 256, 256, 256) && g_movieTints.empty() && HudColorsWork());
+    colors[kHudCompass][0] = 1; SetHudColors(true, colors); Put(compass, 0x98, uint64_t(0x1234)); frame(); CHECK(!HudColorsWork());
+    SetHudColors(false, colors); InterlockedExchange(&g_state, state);
+    Swap(Method{kClipSetColor.table, 0}, kClipIsThere, wasThere, there); Swap(kClipGetColor, kClipGetColorIndex, wasGet, get); Swap(kClipSetColor, kClipSetColorIndex, was, set);
 }
 
 static int g_cleared, g_rendered;
@@ -3948,6 +4079,7 @@ int main(int argc, char** argv) {
     TestThrows(base, player, enemy);
     TestDamage(base, player, enemy);
     TestReticle(base);
+    TestHudColors(base);
     TestHud(base);
     TestBlur(base);
     TestClock(base);

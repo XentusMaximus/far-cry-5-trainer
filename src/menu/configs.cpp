@@ -1,6 +1,7 @@
 #include "configs.h"
 #include "crosshair.h"
 #include "hitmarker.h"
+#include "tracermark.h"
 #include "cheats/visuals.h"
 #include "game/fade.h"
 #include "game/log.h"
@@ -72,6 +73,7 @@ void Use(const std::string& text, bool world, bool rest) {
     visuals::Save();
     crosshair::Save();
     hitmarker::Save();
+    tracermark::Save();
     fade::Save();
 }
 

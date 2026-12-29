@@ -445,6 +445,26 @@ constexpr Function kShowMovie = {0x8edc10, {0xe9, 0x9b, 0x37, 0x05, 0x07, 0xcc, 
 constexpr Function kHideMovie = {0x8e76d0, {0xe9, 0x7b, 0xd0, 0x04, 0x07, 0xcc, 0xcc, 0xcc}};
 constexpr Method kLayoutRender = {0x41e5ea8, 0x8ebd20};
 constexpr int kLayoutRenderIndex = 8, kLayoutMovie = 0x30, kLayoutPicture = 0x38, kPictureClear = 29;
+// The colors of its parts. A clip has a color that its picture is multiplied with: four numbers to add, then four factors.
+constexpr Method kClipSetColor = {0x41e61a0, 0x8efc80}, kClipGetColor = {0x41e61a0, 0x8d9070};
+constexpr int kClipSetColorIndex = 52, kClipGetColorIndex = 53;
+constexpr uint32_t kElementUpdate = 0x23991e0;               // the same one for all classes of CFCXUIFireElement
+constexpr Method kHudWeaponUpdate = {0x44f7b70, 0x2497980}, kHudInteractionUpdate = {0x44f85d0, 0x2496d90};
+constexpr int kElementMovie = 0x28;                          // what holds the movie, the same as in its layout
+// The whole movie of a layout, down to its level 0 and the clip that has all others in it.
+constexpr Function kSetPieceColor = {0x343bec0, {0x83, 0x49, 0x6c, 0x02, 0x83, 0x79, 0x58, 0x00}};
+constexpr Function kTouchPiece = {0x343ba90, {0x48, 0x89, 0x5c, 0x24, 0x08, 0x57, 0x48, 0x83}};  // so that a kept picture of it is drawn again
+constexpr Function kLockMovie = {0x33d3470, {0x48, 0x8b, 0x09, 0x48, 0xff, 0x25, 0x9e, 0x60}};
+constexpr Function kUnlockMovie = {0x33d5a90, {0x48, 0x8b, 0x09, 0x48, 0xff, 0x25, 0x76, 0x3a}};
+constexpr int kLayoutState = 0xC, kLayoutReady = 4, kLayoutHolder = 0x48;
+constexpr int kFileLock = 0x50, kFilePlays = 0x90, kFileLoaded = 0x228, kFileProblem = 0x258;
+constexpr int kCoreLevel = 8, kCoreStage = 0x740, kLevelRoot = 0xB0, kClipAbove = 0xA8, kClipLevel = 0xC8;
+constexpr int kCoreFrame = 0x42C, kCoreCamera = 0x710;       // left, right, top and bottom of the movie, and what turns that into pixels
+// Everything in a movie is such a clip or a smaller piece. Its place on the screen is left, right, top and bottom in pixels.
+constexpr int kPieceColor = 0x58, kPiecePlace = 0x74, kPieceNext = 0xB0, kPieceInside = 0xB8, kPieceWhat = 0xC0, kPieceMask = 0x126, kPieceFlags = 0x12C;
+constexpr int kWhatKind = 0xD2, kKindShape = 0, kKindBitmap = 1, kKindText = 4, kKindMorph = 7, kKindInput = 9, kKindOther = 0x60;  // the last stands for another one, at +0
+constexpr int kNowhere = int(0x80000000);
+constexpr int kHudUpdateIndex = 4;                           // in all of them
 constexpr int kClipHandle = 0x18, kNodeFile = 0x30, kFilePlayer = 0x10;
 
 // ---------------------------------------------------------------- gravity, NoClip, travel, weather and screen effects

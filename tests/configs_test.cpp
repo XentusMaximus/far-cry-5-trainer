@@ -5,6 +5,7 @@
 #include "menu/configs.h"
 #include "menu/crosshair.h"
 #include "menu/hitmarker.h"
+#include "menu/tracermark.h"
 
 #include <cstdio>
 #include <cstring>
@@ -13,6 +14,7 @@ static int g_saves;
 namespace visuals { void Save() { g_saves++; } }
 namespace crosshair { void Save() { g_saves++; } }
 namespace hitmarker { void Save() { g_saves++; } }
+namespace tracermark { void Save() {} }
 
 static int g_failed;
 #define CHECK(x) do { if (!(x)) { printf("FAIL line %d: %s\n", __LINE__, #x); g_failed++; } } while (0)

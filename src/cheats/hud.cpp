@@ -52,7 +52,7 @@ void* PlayerOfClip(Object* clip) {
 
 // After each update of the game's crosshair.
 void FollowHud(Object* logic) {
-    if (!g_hudWorks || !g_layoutRender) return;
+    if (!g_hudWorks || !g_layoutRender || !g_hideMovie) return;
     const bool hide = HidesHud();
     if (!hide && !g_hudHidden) return;
     auto follow = [&] {
@@ -82,12 +82,19 @@ void LayoutRender(Object* layout) {
         static volatile LONG logged;
         if (hidden && !InterlockedExchange(&logged, 1)) Log("HUD: a layout is left out");
     }
-    if (!hidden) g_layoutRender(layout);
+    if (hidden) return;
+    TintLayout(layout);
+    g_layoutRender(layout);
+}
+
+// For this and for the colors of the HUD.
+bool HookLayouts() {
+    static const bool done = Is(kLayoutRender, kLayoutRenderIndex) && Swap(kLayoutRender, kLayoutRenderIndex, &LayoutRender, g_layoutRender);
+    return done;
 }
 
 void InstallHud() {
-    const bool ok = g_reticleUpdate && Resolve(kShowMovie, g_showMovie) && Resolve(kHideMovie, g_hideMovie) && Is(kLayoutRender, kLayoutRenderIndex) &&
-                    Swap(kLayoutRender, kLayoutRenderIndex, &LayoutRender, g_layoutRender);
+    const bool ok = g_reticleUpdate && Resolve(kShowMovie, g_showMovie) && Resolve(kHideMovie, g_hideMovie) && HookLayouts();
     InterlockedExchange(&g_hudWorks, ok);
     if (!ok) Log("HUD: it was not found, so it stays");
 }

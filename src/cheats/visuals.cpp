@@ -5,6 +5,7 @@
 #include "labels.h"
 #include "throws.h"
 #include "tracers.h"
+#include "menu/tracermark.h"
 #include "vehicle.h"
 #include "game/dxbc.h"
 #include "aura.h"
@@ -28,6 +29,7 @@
 namespace visuals {
 
 Settings settings;
+OldMark oldMark;
 
 namespace {
 
@@ -646,26 +648,38 @@ float4 LinePS(LineIn i) : SV_Target { return Bones[i.group]; }
 
 // ---- tracers
 
-StructuredBuffer<float4> Trails : register(t6);  // for each piece: its start, its end, a color with how strong it is, and how thick it is. w of the first is 2 for
-// a stroke of a hitmarker: its middle on the screen, then where it starts and ends, in pixels of 1080.
-// It is 3 for a piece of the circle for aiming: from where the player looks, as the tangent of the angle
+StructuredBuffer<float4> Trails : register(t6);  // for each piece: its start, its end, a color with how strong it is, and how thick it is. w of the first is 3
+// for a piece of the circle for aiming: from where the player looks, as the tangent of the angle.
+// It is 4 for a piece of a hitmarker, see tracermark.h: the place in the world, the piece in pixels, its color, and how far it shines, how it is turned, whether it is a ring
 struct TrailIn {
     float4 at : SV_Position;
     noperspective float across : ACROSS;  // pixels from the middle
     noperspective float depth : DEPTH;    // near / distance, like in Depth
     nointerpolation float4 color : COLOR;
     nointerpolation float width : WIDTH;
+    noperspective float2 inside : INSIDE;  // of a piece of a hitmarker: pixels from its middle, along its sides
+    nointerpolation float4 piece : PIECE;  // half of its size, whether it is a ring, how far it shines
 };
 static const float kGlow = 3.5;
-TrailIn MarkStroke(uint v, uint n) {
-    TrailIn o;
-    float4 p = Clip(Trails[n * 4].xyz), ends = Trails[n * 4 + 1] * Screen.y / 1080;
-    if (Trails[n * 4].w == 3) {
-        // Straight ahead is beside the middle of the screen, as the game moves the middle of its lens.
-        float3 ahead = normalize(ViewProjection[3].xyz), up = ViewProjection[1].xyz;
-        p = float4(dot(ViewProjection[0].xyz, ahead), dot(up, ahead), 0, length(ViewProjection[3].xyz));
-        ends = Trails[n * 4 + 1] * length(up - ahead * dot(up, ahead)) * 0.5 * Screen.y;
-    }
+TrailIn MarkPiece(uint v, uint n) {
+    TrailIn o = (TrailIn)0;
+    float4 p = Clip(Trails[n * 4].xyz), box = Trails[n * 4 + 1], look = Trails[n * 4 + 3];
+    o.color = Trails[n * 4 + 2];
+    o.piece = float4(box.zw, look.w, look.x);
+    o.width = 1;
+    o.depth = 1e9;  // never behind anything
+    float2 size = look.w > 0 ? box.zz + box.ww : box.zw;
+    o.inside = (Corner(v) * 2 - 1) * (size + look.x + 1);
+    // Its middle is between pixels, so that straight lines are sharp.
+    o.at = p.w < kNear ? kNowhere : Position(round(Pixel(p)) + box.xy + float2(o.inside.x * look.y - o.inside.y * look.z, o.inside.x * look.z + o.inside.y * look.y));
+    return o;
+}
+TrailIn CirclePiece(uint v, uint n) {
+    TrailIn o = (TrailIn)0;
+    // Straight ahead is beside the middle of the screen, as the game moves the middle of its lens.
+    float3 ahead = normalize(ViewProjection[3].xyz), up = ViewProjection[1].xyz;
+    float4 p = float4(dot(ViewProjection[0].xyz, ahead), dot(up, ahead), 0, length(ViewProjection[3].xyz));
+    float4 ends = Trails[n * 4 + 1] * length(up - ahead * dot(up, ahead)) * 0.5 * Screen.y;
     float2 along = normalize(ends.zw - ends.xy), corner = Corner(v);
     o.color = Trails[n * 4 + 2];
     o.width = Trails[n * 4 + 3].x * Screen.z;
@@ -675,8 +689,9 @@ TrailIn MarkStroke(uint v, uint n) {
     return o;
 }
 TrailIn TrailVS(uint v : SV_VertexID, uint n : SV_InstanceID) {
-    TrailIn o;
-    if (Trails[n * 4].w > 1.5) return MarkStroke(v, n);
+    TrailIn o = (TrailIn)0;
+    if (Trails[n * 4].w > 3.5) return MarkPiece(v, n);
+    if (Trails[n * 4].w > 1.5) return CirclePiece(v, n);
     float4 p = Clip(Trails[n * 4].xyz), q = Clip(Trails[n * 4 + 1].xyz);
     o.color = Trails[n * 4 + 2];
     o.width = Trails[n * 4 + 3].x * Screen.z;
@@ -693,6 +708,12 @@ TrailIn TrailVS(uint v : SV_VertexID, uint n : SV_InstanceID) {
     return o;
 }
 float4 TrailPS(TrailIn i) : SV_Target {
+    if (i.piece.y > 0) {
+        float2 off = abs(i.inside) - i.piece.xy;
+        float away = i.piece.z > 0 ? abs(length(i.inside) - i.piece.x) - i.piece.y : length(max(off, 0)) + min(max(off.x, off.y), 0);
+        float full = saturate(0.5 - away), shine = i.piece.w > 0 ? pow(saturate(1 - max(away, 0) / i.piece.w), 2) * 0.4 : 0;
+        return float4(lerp(i.color.rgb, 1, i.piece.w > 0 ? full * 0.35 : 0), max(full, shine) * i.color.a);
+    }
     float a = abs(i.across), radius = i.width * 0.5;
     float core = saturate(radius + 0.5 - a), glow = pow(saturate(1 - a / (i.width * kGlow)), 2) * 0.4;
     float strength = max(core, glow) * i.color.a;
@@ -1448,7 +1469,11 @@ void End(ID3D11DeviceContext* context) {
 // Four rows for each piece of each tracer, see Trails in the shader. The newest come last and stay.
 bool AimCircle() { return settings.circle.on && cheats::settings.Aims() && cheats::settings.aimDegrees <= 60; }
 bool AuraCircle() { return settings.ring.on && cheats::settings.aura; }
-std::vector<float> TrailRows() {
+float HeightOf(IDXGISwapChain* chain) {
+    DXGI_SWAP_CHAIN_DESC d;
+    return SUCCEEDED(chain->GetDesc(&d)) && d.BufferDesc.Height ? float(d.BufferDesc.Height) : 1080;
+}
+std::vector<float> TrailRows(float height) {
     static std::vector<entities::Shot> shots;
     const Tracers& t = settings.tracers;
     std::vector<float> rows;
@@ -1498,8 +1523,25 @@ std::vector<float> TrailRows() {
     }
     if (!t.Any()) return rows;
     entities::Shots(shots);
+    const tracermark::Settings& mark = tracermark::settings;
+    static std::vector<tracermark::Piece> pieces;
+    if (mark.on) pieces = tracermark::Pieces(height);
+    const float outline = tracermark::Outline(height), glow = tracermark::Glow(height);
+    auto addMark = [&](const entities::Shot& s, float strength) {
+        const float* m = fade::Now(mark.color);
+        for (int black = outline > 0 ? 1 : 0; black >= 0; black--) {
+            const float grown = black ? outline : 0;
+            for (const tracermark::Piece& p : pieces)
+                rows.insert(rows.end(), {s.mark[0], s.mark[1], s.mark[2], 4, p.x, p.y, p.ring ? p.wide : p.wide + grown, p.high + grown, black ? 0 : m[0], black ? 0 : m[1], black ? 0 : m[2],
+                                         strength * mark.opacity, black ? 0 : glow, p.cosine, p.sine, p.ring ? 1.0f : 0.0f});
+        }
+    };
     for (const entities::Shot& s : shots) {
         float strength = strengthOf(s);
+        if (mark.on && s.struck) {
+            const float own = mark.ownTime ? std::min(1 - (s.ended - mark.show) / std::max(mark.fade, 0.01f), 1.0f) : strength;
+            if (own > 0) addMark(s, own);
+        }
         if (strength <= 0 || (t.hitsOnly && !s.struck)) continue;
         const float* c = fade::Now(s.mine ? t.mineColor : t.othersColor);
         line(s.points[0].data(), s.count, c, strength, t.width);
@@ -1521,12 +1563,6 @@ std::vector<float> TrailRows() {
                 }
                 line(ends, 2, fade::Now(t.holeColor), strength, t.holeWidth);
             }
-        }
-        if (!t.marks || !s.struck) continue;
-        const float *m = fade::Now(t.markColor), end = t.markSize * 0.7071f, start = end * 0.4f;
-        for (int i = 0; i < 4; i++) {
-            float x = i & 1 ? 1.0f : -1.0f, y = i & 2 ? 1.0f : -1.0f;
-            rows.insert(rows.end(), {s.mark[0], s.mark[1], s.mark[2], 2, x * start, y * start, x * end, y * end, m[0], m[1], m[2], strength, t.markWidth, 0, 0, 0});
         }
     }
     constexpr size_t kMost = kMaxTrails * kTrail;
@@ -1774,7 +1810,13 @@ ID3D11ShaderResourceView* Preview() { return g_sample.view; }
 // ---------------------------------------------------------------- settings
 
 static const char* const kGroupKeys[kStyles] = {"hostile", "friendly", "neutral", "animal", "vehicle", "self", "arms", "weapon"};  // before the dot in the names of its settings
+static const char* const kHudKeys[entities::kHudParts] = {"hud.crosshair", "hud.compass", "hud.health", "hud.ammo", "hud.missions", "hud.pickups", "hud.prompts", "hud.companions", "hud.wheel", "hud.rest", "hud.menus"};
 static const char* const kSpotKeys[kElements] = {"bar", "number", "held", "distance"};  // the same, after the dot
+
+static int HudKey(const char* key) {
+    for (int i = 0; i < entities::kHudParts; i++) if (!strcmp(key, kHudKeys[i])) return i;
+    return -1;
+}
 
 void Load(HMODULE self) {
     StartCompiling();
@@ -1792,7 +1834,6 @@ void Load(HMODULE self) {
     }
     fade::Add("tracers.mine", settings.tracers.mineColor);
     fade::Add("tracers.others", settings.tracers.othersColor);
-    fade::Add("tracers.marks", settings.tracers.markColor);
     fade::Add("tracers.holes", settings.tracers.holeColor);
     fade::Add("throws.path", settings.throws.pathColor);
     fade::Add("throws.hit", settings.throws.hitColor);
@@ -1801,6 +1842,8 @@ void Load(HMODULE self) {
     fade::Add("aim.color", settings.circle.color);
     fade::Add("aim.found", settings.circle.found);
     fade::Add("aura.color", settings.ring.color);
+    fade::Add("hud.all", settings.hud.all);
+    for (int i = 0; i < entities::kHudParts; i++) fade::Add(kHudKeys[i], settings.hud.parts[i]);
     fade::Add("burning.color", settings.burning.color);
     wchar_t path[MAX_PATH];
     DWORD n = GetModuleFileNameW(self, path, MAX_PATH);
@@ -1831,17 +1874,18 @@ void Load(HMODULE self) {
             t.show = in(v[3], 0, 30);
             t.fade = in(v[4], 0, 30);
             t.width = in(v[5], 0.5f, 20);
-            if (!widths) t.markWidth = s.throws.width = s.throws.pathWidth = s.circle.width = s.ring.width = t.width;  // from before each had its own
+            if (!widths) oldMark.width = s.throws.width = s.throws.pathWidth = s.circle.width = s.ring.width = t.width;  // from before each had its own
         }
         else if (is("widths", 5)) {
-            float* const to[] = {&t.markWidth, &s.throws.width, &s.throws.pathWidth, &s.circle.width, &s.ring.width};
+            float* const to[] = {&oldMark.width, &s.throws.width, &s.throws.pathWidth, &s.circle.width, &s.ring.width};
             for (int i = 0; i < 5; i++) *to[i] = v[i] >= 0.5f ? std::min(v[i], 20.0f) : 0.5f;
             widths = true;
         }
         else if (is("tracers.marks", 5)) {
-            t.marks = v[0] != 0;
-            t.markSize = v[1] >= 2 ? std::min(v[1], 60.0f) : 2;
-            memcpy(t.markColor, v + 2, 12);
+            oldMark.known = true;
+            oldMark.on = v[0] != 0;
+            oldMark.size = v[1] >= 2 ? std::min(v[1], 60.0f) : 2;
+            memcpy(oldMark.color, v + 2, 12);
         }
         else if (is("tracers.hits", 1)) t.hitsOnly = v[0] != 0;
         else if (is("tracers.holes", 6)) {
@@ -1852,6 +1896,9 @@ void Load(HMODULE self) {
         }
         else if (is("aura.circle", 1)) s.ring.on = v[0] != 0;
         else if (is("aura.color", 3)) memcpy(s.ring.color, v, 12);
+        else if (int part = count == 3 ? HudKey(key) + 1 : 0) memcpy(s.hud.parts[part - 1], v, 12);
+        else if (is("hud", 2)) s.hud.on = v[0] != 0, s.hud.one = v[1] != 0;
+        else if (is("hud.all", 3)) memcpy(s.hud.all, v, 12);
         else if (is("burning", 3)) {
             s.burning.on = v[0] != 0;
             s.burning.steps = std::min(std::max(v[1], -10.0f), 10.0f);
@@ -1946,8 +1993,8 @@ void Save() {
     const Tracers& t = s.tracers;
     // the player's, the others', through walls, seconds shown, seconds fading, width
     fprintf(f, "tracers %d %d %d %f %f %f\n", t.mine, t.others, t.throughWalls, t.show, t.fade, t.width);
-    // the marks, thrown things, their prediction, the circle for aiming, the range of the kill-aura
-    fprintf(f, "widths %f %f %f %f %f\n", t.markWidth, s.throws.width, s.throws.pathWidth, s.circle.width, s.ring.width);
+    // the hitmarkers of older versions, thrown things, their prediction, the circle for aiming, the range of the kill-aura
+    fprintf(f, "widths %f %f %f %f %f\n", oldMark.width, s.throws.width, s.throws.pathWidth, s.circle.width, s.ring.width);
     fprintf(f, "tracers.mine %f %f %f\ntracers.others %f %f %f\n", t.mineColor[0], t.mineColor[1], t.mineColor[2], t.othersColor[0], t.othersColor[1], t.othersColor[2]);
     const Throws& w = s.throws;
     fprintf(f, "throws %d %d %d\n", w.predict, w.mine, w.others);
@@ -1962,8 +2009,9 @@ void Save() {
     fprintf(f, "burning %d %f %d\nburning.width %f\nburning.color %f %f %f\n", b.on, b.steps, b.recolor, b.width, b.color[0], b.color[1], b.color[2]);
     const Circle& o = s.circle;
     fprintf(f, "aim.circle %d\naim.color %f %f %f\naim.found %f %f %f\n", o.on, o.color[0], o.color[1], o.color[2], o.found[0], o.found[1], o.found[2]);
-    fprintf(f, "tracers.marks %d %f %f %f %f\n", t.marks, t.markSize, t.markColor[0], t.markColor[1], t.markColor[2]);
     fprintf(f, "tracers.hits %d\n", t.hitsOnly);
+    fprintf(f, "hud %d %d\nhud.all %f %f %f\n", s.hud.on, s.hud.one, s.hud.all[0], s.hud.all[1], s.hud.all[2]);
+    for (int i = 0; i < entities::kHudParts; i++) fprintf(f, "%s %f %f %f\n", kHudKeys[i], s.hud.parts[i][0], s.hud.parts[i][1], s.hud.parts[i][2]);
     fprintf(f, "tracers.holes %d %f %f %f %f %f\n", t.holes, t.holeSize, t.holeWidth, t.holeColor[0], t.holeColor[1], t.holeColor[2]);
     for (int g = 0; g < kStyles; g++) {
         const Style& c = s.groups[g];
@@ -2188,13 +2236,17 @@ void Frame(IDXGISwapChain* chain, ID3D11Device* device, ID3D11DeviceContext* con
     const Tracers& tracers = settings.tracers;
     InterlockedExchange(&g_active, active);
     entities::SetWanted(usable && settings.Any());
+    float hud[entities::kHudParts][3];
+    for (int i = 0; i < entities::kHudParts; i++) memcpy(hud[i], fade::Now(settings.hud.one ? settings.hud.all : settings.hud.parts[i]), sizeof(hud[i]));
+    entities::SetHudColors(!g_suspended && settings.hud.on, hud);
     entities::Burning burning = settings.burning;
     burning.on = burning.on && !g_suspended;
     memcpy(burning.color, fade::Now(settings.burning.color), sizeof(burning.color));
     entities::SetBurning(burning);
     auto holds = [](const Style& s) { return s.Model() && s.mode >= kDarkMatter; };
     entities::SetGrip(active && (holds(settings.groups[kArms]) || holds(settings.groups[kWeapon])));
-    entities::SetTracers(usable && tracers.mine, usable && tracers.others, tracers.show + tracers.fade);
+    const tracermark::Settings& mark = tracermark::settings;
+    entities::SetTracers(usable && tracers.mine, usable && tracers.others, std::max(tracers.show + tracers.fade, mark.on && mark.ownTime ? mark.show + mark.fade : 0));
     entities::SetThrows(usable && settings.throws.predict, usable && settings.throws.mine, usable && settings.throws.others, tracers.show + tracers.fade);
     g_stats = {};
     g_stats.parts = int(InterlockedExchange(&g_parts, 0));
@@ -2224,7 +2276,7 @@ void Frame(IDXGISwapChain* chain, ID3D11Device* device, ID3D11DeviceContext* con
     static std::vector<entities::Place> places;
     if (settings.Any()) entities::Snapshot(people);
     else people.clear();
-    std::vector<float> trails = TrailRows();
+    std::vector<float> trails = TrailRows(HeightOf(chain));
     for (const entities::Person& p : people) if (!p.self) (p.kind == entities::kHuman ? g_stats.people : p.kind == entities::kAnimal ? g_stats.animals : g_stats.vehicles)++;
     // Those to show come first. The others are only needed to tell people apart.
     auto end = std::partition(people.begin(), people.end(), Shown);

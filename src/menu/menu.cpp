@@ -1,6 +1,7 @@
 #include "configs.h"
 #include "crosshair.h"
 #include "hitmarker.h"
+#include "tracermark.h"
 #include "hitsound.h"
 #include "input.h"
 #include "menu.h"
@@ -34,6 +35,7 @@
 #include "cheats/throws.h"
 #include "cheats/tracers.h"
 #include "cheats/hud.h"
+#include "cheats/hudcolors.h"
 #include "cheats/reticle.h"
 #include "cheats/view.h"
 #include "cheats/weapons.h"
@@ -163,7 +165,7 @@ static void SaveWhenDone(bool& dirty, Save save) {
 
 static bool g_lightingDirty, g_visualsDirty, g_cheatsDirty;
 static bool g_customDirty;
-static bool g_crosshairDirty, g_hitmarkerDirty, g_hitsoundDirty, g_skyDirty, g_modelDirty;
+static bool g_crosshairDirty, g_hitmarkerDirty, g_tracermarkDirty, g_hitsoundDirty, g_skyDirty, g_modelDirty;
 
 static bool ShadersMissing() {
     shaders::Stats stats = shaders::LastFrame();
@@ -717,12 +719,18 @@ static void HitmarkerPage() {
 }
 
 // What can be changed about the theme ImGui, while it is on.
-static void CustomCards() {
+static void CustomColorsCard() {
     custom::Look& l = custom::look;
     bool changed = false;
     ui::BeginCard("THEME COLORS");
     for (int i = 0; i < custom::kParts; i++) changed |= ui::Color(custom::kPartNames[i], l.colors[i]);
     ui::EndCard();
+    if (changed) g_customDirty = true;
+}
+
+static void CustomShapeCard() {
+    custom::Look& l = custom::look;
+    bool changed = false;
     ui::BeginCard("THEME SHAPE");
     int font = std::min(std::max(int(l.font), 0), ui::kFonts - 1);
     if (ui::Choice("Font", &font, ui::kFontNames, ui::kFonts)) l.font = float(font), changed = true;
@@ -746,85 +754,120 @@ static void CustomCards() {
     if (changed) g_customDirty = true;
 }
 
+static void HudColorsCard() {
+    visuals::HudColors& h = visuals::settings.hud;
+    ui::BeginCard("HUD COLORS");
+    g_visualsDirty |= ui::Switch("Recolor##hud", &h.on);
+    if (h.on) {
+        g_visualsDirty |= ui::Switch("One color for all of it", &h.one);
+        if (h.one) g_visualsDirty |= ui::Color("Color##hud", h.all);
+    }
+    ui::Hint(entities::HudColorsWork() ? "Also for the game's menus, but not for pictures that fill the screen, like the map. What is white in the game gets your color, other colors are mixed with it." : "The game's HUD is not as expected, so it keeps its colors.");
+    ui::EndCard();
+}
+
+static void HudPartsCard() {
+    static const char* const kNames[entities::kHudParts] = {"Crosshair", "Compass", "Health", "Ammo and throwables", "Missions and messages", "Pickups and rewards", "Button prompts", "Companions", "Weapon wheel", "Rest of the HUD", "Menus"};
+    visuals::HudColors& h = visuals::settings.hud;
+    ui::BeginCard("HUD PARTS");
+    if (h.on && !h.one) for (int i = 0; i < entities::kHudParts; i++) g_visualsDirty |= ui::Color(kNames[i], h.parts[i]);
+    ui::Hint(!h.on ? "Turn on Recolor to color the HUD." : h.one ? "Turn off \"One color for all of it\" to give each part its own." : "White keeps the game's colors.");
+    ui::EndCard();
+}
+
+static int g_viewTab;  // see kTabs in ViewPage
+
 static void ViewPage() {
+    static const char* const kTabs[] = {"Camera", "HUD", "Menu"};
     cheats::Settings& s = cheats::settings;
     entities::GameView game = entities::GamesView();
     bool changed = false;
+    const bool marked[] = {s.fov || s.third || s.hands || s.noBlur, s.hideHud || visuals::settings.hud.on, false};
+    ui::Tabs(kTabs, marked, 3, &g_viewTab);
     ui::BeginCards();
-    ui::BeginCard("FIELD OF VIEW");
-    changed |= ui::Switch("Enabled", &s.fov);
-    if (s.degrees == 0) s.degrees = 90;
-    changed |= ui::Slider("Degrees", &s.degrees, 50, 170, "%.0f");
-    if (game.degrees > 0) ui::Hint("The game's own is %.0f", game.degrees);
-    ui::EndCard();
-    ui::BeginCard("THIRD PERSON");
-    changed |= ui::Switch("Enabled", &s.third);
-    changed |= ui::Slider("Distance", &s.thirdBack, 1, 8, "%.1f m");
-    changed |= ui::Slider("Left / right", &s.thirdRight, -1.5f, 1.5f, "%.2f m");
-    changed |= ui::Slider("Down / up", &s.thirdUp, -1, 1.5f, "%.2f m");
-    changed |= KeyRow(s, kThirdKey);
-    ui::Hint("The camera stops at walls.");
-    ui::EndCard();
-    if (s.fov || s.hands || s.third) {
-        ui::BeginCard("STATUS");
-        entities::State state = entities::Status();
-        if (state == entities::State::kWrongVersion)
-            ImGui::TextWrapped("This version of the game is different from the one IceWare knows, so these do nothing.");
-        else if (state == entities::State::kStopped || !entities::ViewWorks())
-            ImGui::TextWrapped("Something in the game was not as expected, so these are off until the next start. Details are in FarCry5Trainer.log.");
-        else if (s.third && !entities::ThirdWorks())
-            ImGui::TextWrapped("Third person did not work as expected, so it is off until the next start. Details are in FarCry5Trainer.log.");
-        else if (state != entities::State::kRunning || ((s.fov || s.hands) && game.degrees == 0))
-            ui::Hint("Waiting for the game's camera.");
-        else
-            ui::Hint("Ready");
+    if (g_viewTab == 0) {
+        ui::BeginCard("FIELD OF VIEW");
+        changed |= ui::Switch("Enabled", &s.fov);
+        if (s.degrees == 0) s.degrees = 90;
+        changed |= ui::Slider("Degrees", &s.degrees, 50, 170, "%.0f");
+        if (game.degrees > 0) ui::Hint("The game's own is %.0f", game.degrees);
+        ui::EndCard();
+        ui::BeginCard("THIRD PERSON");
+        changed |= ui::Switch("Enabled", &s.third);
+        changed |= ui::Slider("Distance", &s.thirdBack, 1, 8, "%.1f m");
+        changed |= ui::Slider("Left / right", &s.thirdRight, -1.5f, 1.5f, "%.2f m");
+        changed |= ui::Slider("Down / up", &s.thirdUp, -1, 1.5f, "%.2f m");
+        changed |= KeyRow(s, kThirdKey);
+        ui::Hint("The camera stops at walls.");
+        ui::EndCard();
+        ui::BeginCard("DEPTH OF FIELD");
+        changed |= ui::Switch("Turn off", &s.noBlur);
+        ui::Hint(entities::BlurWorks() ? "The game's blur of what is not in focus." : "The game's blur was not found, so it stays.");
+        ui::EndCard();
+        ui::NextColumn();
+        ui::BeginCard("VIEWMODEL");
+        changed |= ui::Switch("Enabled", &s.hands);
+        if (s.handsDegrees == 0) s.handsDegrees = 60;
+        changed |= ui::Slider("Field of view", &s.handsDegrees, 30, 130, "%.0f");
+        if (game.handsDegrees > 0) ui::Hint("The game's own is %.0f", game.handsDegrees);
+        changed |= ui::Slider("Left / right", &s.right, -30, 30, "%.1f cm");
+        changed |= ui::Slider("Back / forward", &s.forward, -30, 30, "%.1f cm");
+        changed |= ui::Slider("Down / up", &s.up, -30, 30, "%.1f cm");
+        changed |= ui::Switch("Show the back of the gun", &s.closer);
+        if (ui::Button("Back to the middle")) {
+            s.right = s.forward = s.up = 0;
+            changed = true;
+        }
+        ui::Hint("The position returns to normal while you aim.");
+        ui::EndCard();
+        if (s.fov || s.hands || s.third) {
+            ui::BeginCard("STATUS");
+            entities::State state = entities::Status();
+            if (state == entities::State::kWrongVersion)
+                ImGui::TextWrapped("This version of the game is different from the one IceWare knows, so these do nothing.");
+            else if (state == entities::State::kStopped || !entities::ViewWorks())
+                ImGui::TextWrapped("Something in the game was not as expected, so these are off until the next start. Details are in FarCry5Trainer.log.");
+            else if (s.third && !entities::ThirdWorks())
+                ImGui::TextWrapped("Third person did not work as expected, so it is off until the next start. Details are in FarCry5Trainer.log.");
+            else if (state != entities::State::kRunning || ((s.fov || s.hands) && game.degrees == 0))
+                ui::Hint("Waiting for the game's camera.");
+            else
+                ui::Hint("Ready");
+            ui::EndCard();
+        }
+    } else if (g_viewTab == 1) {
+        ui::BeginCard("GAME'S HUD");
+        changed |= ui::Switch("Hide", &s.hideHud);
+        changed |= KeyRow(s, kHudKey);
+        ui::Hint(entities::HudWorks() ? "For screenshots. The game's menus stay." : "The game's HUD was not found, so it stays.");
+        ui::EndCard();
+        HudColorsCard();
+        ui::NextColumn();
+        HudPartsCard();
+    } else {
+        ui::BeginCard("MENU");
+        int theme = int(s.theme);
+        if (ui::Choice("Theme", &theme, ui::kThemeNames, ui::kThemes)) {
+            s.theme = float(theme);
+            changed = true;
+        }
+        if (theme == ui::kOriginal) changed |= ui::Switch("Light mode", &s.bright);
+        if (theme == ui::kStandard) ui::Hint("Every part of it can be changed in the other cards.");
+        if (theme == ui::kClaudeWare) {
+            static const char* const kLights[] = {"The game's time", "Paper", "Ink"};
+            int light = std::min(std::max(int(s.light), 0), 2);
+            if (ui::Choice("Light", &light, kLights, 3)) s.light = float(light), changed = true;
+        }
+        changed |= KeyRow(s, kMenuKey);
+        ui::EndCard();
+        if (ui::Standard()) CustomShapeCard();
+        ui::NextColumn();
+        if (ui::Standard()) CustomColorsCard();
+        ui::BeginCard("WATERMARK");
+        changed |= ui::Switch("Enabled", &s.watermark);
+        ui::Hint("The name, frames per second and time at the top right. It stays when the menu is closed.");
         ui::EndCard();
     }
-    if (ui::Standard()) CustomCards();
-    ui::NextColumn();
-    ui::BeginCard("VIEWMODEL");
-    changed |= ui::Switch("Enabled", &s.hands);
-    if (s.handsDegrees == 0) s.handsDegrees = 60;
-    changed |= ui::Slider("Field of view", &s.handsDegrees, 30, 130, "%.0f");
-    if (game.handsDegrees > 0) ui::Hint("The game's own is %.0f", game.handsDegrees);
-    changed |= ui::Slider("Left / right", &s.right, -30, 30, "%.1f cm");
-    changed |= ui::Slider("Back / forward", &s.forward, -30, 30, "%.1f cm");
-    changed |= ui::Slider("Down / up", &s.up, -30, 30, "%.1f cm");
-    changed |= ui::Switch("Show the back of the gun", &s.closer);
-    if (ui::Button("Back to the middle")) {
-        s.right = s.forward = s.up = 0;
-        changed = true;
-    }
-    ui::Hint("The position returns to normal while you aim.");
-    ui::EndCard();
-    ui::BeginCard("DEPTH OF FIELD");
-    changed |= ui::Switch("Turn off", &s.noBlur);
-    ui::Hint(entities::BlurWorks() ? "The game's blur of what is not in focus." : "The game's blur was not found, so it stays.");
-    ui::EndCard();
-    ui::BeginCard("GAME'S HUD");
-    changed |= ui::Switch("Hide", &s.hideHud);
-    changed |= KeyRow(s, kHudKey);
-    ui::Hint(entities::HudWorks() ? "For screenshots. The game's menus stay." : "The game's HUD was not found, so it stays.");
-    ui::EndCard();
-    ui::BeginCard("WATERMARK");
-    changed |= ui::Switch("Enabled", &s.watermark);
-    ui::Hint("The name, frames per second and time at the top right. It stays when the menu is closed.");
-    ui::EndCard();
-    ui::BeginCard("MENU");
-    int theme = int(s.theme);
-    if (ui::Choice("Theme", &theme, ui::kThemeNames, ui::kThemes)) {
-        s.theme = float(theme);
-        changed = true;
-    }
-    if (theme == ui::kOriginal) changed |= ui::Switch("Light mode", &s.bright);
-    if (theme == ui::kStandard) ui::Hint("Every part of it can be changed in the cards at the left.");
-    if (theme == ui::kClaudeWare) {
-        static const char* const kLights[] = {"The game's time", "Paper", "Ink"};
-        int light = std::min(std::max(int(s.light), 0), 2);
-        if (ui::Choice("Light", &light, kLights, 3)) s.light = float(light), changed = true;
-    }
-    changed |= KeyRow(s, kMenuKey);
-    ui::EndCard();
     ui::EndCards();
     if (changed) {
         cheats::Apply();
@@ -1436,8 +1479,89 @@ static void EspPage() {
     ui::EndCards();
 }
 
+// The mark at the end of a tracer.
+static void TracerMarkCards() {
+    tracermark::Settings& s = tracermark::settings;
+    static const char* const kShapes[tracermark::kShapes] = {"X", "Cross", "T-shape", "Ring", "Dot", "Your drawing"};
+    const bool drawn = s.shape == tracermark::kDrawing;
+    bool changed = false;
+    ui::BeginCards();
+    ui::BeginCard("TRACER HITMARKER");
+    changed |= ui::Switch("Enabled", &s.on);
+    changed |= ui::Choice("Shape", &s.shape, kShapes, tracermark::kShapes);
+    changed |= ui::Color("Color", s.color);
+    changed |= ui::Slider("Opacity", &s.opacity, 0.1f, 1, "%.2f");
+    if (!drawn) changed |= ui::Switch("Glow", &s.glow);
+    ui::Hint(visuals::settings.tracers.Any() ? "Where a tracer hits a person, an animal or anything else with health." : "Turn on tracers first. It is where they hit a person, an animal or anything else with health.");
+    ui::EndCard();
+    ui::BeginCard("TRACER HITMARKER SIZE");
+    if (drawn) {
+        changed |= ui::Slider("Size of a square", &s.square, 1, 4, "%.0f px");
+    } else if (s.shape != tracermark::kDot) {
+        if (s.shape != tracermark::kRing) changed |= ui::Slider("Length", &s.length, 1, 40, "%.0f px");
+        changed |= ui::Slider("Gap", &s.gap, 0, 24, "%.0f px");
+        changed |= ui::Slider("Thickness", &s.thickness, 0.5f, 10, "%.1f px");
+        changed |= ui::Switch("Dot in the middle", &s.dot);
+    }
+    if (s.shape == tracermark::kDot || (!drawn && s.dot)) changed |= ui::Slider("Radius of the dot", &s.dotRadius, 1, 12, "%.0f px");
+    changed |= ui::Slider("Black outline", &s.outline, 0, 4, "%.0f px");
+    if (ui::Button("Reset look")) {
+        tracermark::Reset();
+        changed = true;
+    }
+    ui::EndCard();
+    if (s.shape != tracermark::kRing && s.shape != tracermark::kDot) {
+        ui::BeginCard("TRACER HITMARKER ROTATION");
+        changed |= ui::Switch("Enabled##turns", &s.turns);
+        if (s.turns) changed |= ui::Slider("Degrees per second", &s.speed, -360, 360, "%.0f");
+        ui::EndCard();
+    }
+    ui::BeginCard("TRACER HITMARKER TIME");
+    changed |= ui::Switch("Its own time", &s.ownTime);
+    if (s.ownTime) {
+        changed |= ui::Slider("Stay for", &s.show, 0, 10, "%.1f s");
+        changed |= ui::Slider("Fade out over", &s.fade, 0, 5, "%.1f s");
+    } else {
+        ui::Hint("Goes away together with the tracer.");
+    }
+    ui::EndCard();
+    ui::NextColumn();
+    ui::BeginCard("PREVIEW");
+    ImGui::Dummy(ImVec2(0, ui::Px(4)));
+    tracermark::Preview();
+    ui::EndCard();
+    if (drawn) {
+        ui::BeginCard("DRAW THE TRACER HITMARKER");
+        ui::Hint("Left button: draw. Right button: erase.");
+        changed |= tracermark::Canvas();
+        ImGui::Dummy(ImVec2(0, ui::Px(4)));
+        ImGui::BeginDisabled(!s.drawing.CanUndo());
+        if (ui::Button("Undo / redo")) s.drawing.Undo(), changed = true;
+        ImGui::EndDisabled();
+        ImGui::SameLine();
+        if (ui::Button("Clear")) s.drawing.Clear(), changed = true;
+        ImGui::SameLine();
+        if (ui::Button("From Hits")) s.drawing.Replace(hitmarker::settings.drawing.cells), changed = true;
+        ui::EndCard();
+    }
+    ui::EndCards();
+    if (changed) g_tracermarkDirty = true;
+}
+
+static int g_tracersTab;  // 1: the hitmarker
+
+// Two pages have tabs that hold different cards.
+static void OpenTab(const char* page, const char* card) {
+    if (!strcmp(page, "Tracers")) g_tracersTab = strstr(card, "TRACER HITMARKER") != nullptr;
+    if (!strcmp(page, "View")) g_viewTab = strstr(card, "HUD") ? 1 : !strcmp(card, "MENU") || !strcmp(card, "WATERMARK") || !strncmp(card, "THEME ", 6) ? 2 : 0;
+}
+
 static void TracersPage() {
     visuals::Tracers& t = visuals::settings.tracers;
+    static const char* const kTabs[] = {"Tracers", "Hitmarker"};
+    const bool marked[] = {t.Any() || visuals::settings.throws.Any(), tracermark::settings.on};
+    ui::Tabs(kTabs, marked, 2, &g_tracersTab);
+    if (g_tracersTab) return TracerMarkCards();
     ui::BeginCards();
     ui::BeginCard("YOUR SHOTS");
     g_visualsDirty |= ui::Switch("Enabled", &t.mine);
@@ -1446,13 +1570,6 @@ static void TracersPage() {
     ui::BeginCard("EVERYBODY ELSE'S SHOTS");
     g_visualsDirty |= ui::Switch("Enabled##others", &t.others);
     g_visualsDirty |= ui::Color("Color##others", t.othersColor);
-    ui::EndCard();
-    ui::BeginCard("HITMARKER");
-    g_visualsDirty |= ui::Switch("Enabled##marks", &t.marks);
-    g_visualsDirty |= ui::Color("Color##marks", t.markColor);
-    g_visualsDirty |= ui::Slider("Size", &t.markSize, 4, 30, "%.0f");
-    g_visualsDirty |= ui::Slider("Thickness##marks", &t.markWidth, 0.5f, 10, "%.1f");
-    ui::Hint("A cross where a tracer hits a person, an animal or anything else with health.");
     ui::EndCard();
     ui::BeginCard("PENETRATIONS");
     g_visualsDirty |= ui::Switch("Enabled##holes", &t.holes);
@@ -1981,6 +2098,7 @@ static const OnNow* OnNowRow(float room) {
         SWITCH("Third person", "View", "THIRD PERSON", nullptr, cheats::settings.third),
         SWITCH("Field of view", "View", "FIELD OF VIEW", nullptr, cheats::settings.fov),
         SWITCH("No HUD", "View", "GAME'S HUD", "Hide", cheats::settings.hideHud),
+        SWITCH("HUD colors", "View", "HUD COLORS", "Recolor", visuals::settings.hud.on),
         SWITCH("Own model", "Model", "PLAYER MODEL", "Use my model", avatar::settings.on),
         SWITCH("Own sky", "Skybox", "SKYBOX", "Use my picture", sky::settings.on),
         SWITCH("Crosshair", "Crosshair", "CROSSHAIR", nullptr, crosshair::settings.on),
@@ -2052,6 +2170,7 @@ void DrawMenu() {
             return ui::kSearch;
         });
         for (int i = 0; found && i < IM_ARRAYSIZE(kPages); i++) if (!strcmp(kPages[i].name, found->page)) current = i;
+        if (found) OpenTab(found->page, found->card);
     };
     ImVec2 menuAt, menuSize;
     g_previewGroup = -1;
@@ -2198,6 +2317,7 @@ void DrawMenu() {
             ImGui::SetCursorPos(ImVec2(left, y));
             if (const OnNow* o = OnNowRow(wide - noted - Px(24))) {
                 for (int i = 0; i < IM_ARRAYSIZE(kPages); i++) if (!strcmp(kPages[i].name, o->page)) current = i;
+                OpenTab(o->page, o->card);
                 ui::Point(o->card, o->row, nullptr);
             }
         } else {
@@ -2207,7 +2327,7 @@ void DrawMenu() {
             ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(Px(11), Px(14)));
             ImGui::BeginChild("sidebar", ImVec2(side, 0), ImGuiChildFlags_AlwaysUseWindowPadding, ImGuiWindowFlags_NoScrollbar);
             ui::Logo("IceWare");
-            ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(ImGui::GetStyle().ItemSpacing.x, Px(1)));
+            ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(ImGui::GetStyle().ItemSpacing.x, 0));
             for (int i = 0; i < IM_ARRAYSIZE(kPages); i++) {
                 if (kPages[i].section) ui::Heading(kPages[i].section);
                 if (ui::NavItem(kPages[i].name, kPages[i].icon, i == current)) current = i;
@@ -2261,6 +2381,7 @@ void DrawMenu() {
     SaveWhenDone(g_cheatsDirty, cheats::Save);
     SaveWhenDone(g_crosshairDirty, crosshair::Save);
     SaveWhenDone(g_hitmarkerDirty, hitmarker::Save);
+    SaveWhenDone(g_tracermarkDirty, tracermark::Save);
     SaveWhenDone(g_customDirty, custom::Save);
     SaveWhenDone(g_hitsoundDirty, hitsound::Save);
     SaveWhenDone(g_skyDirty, sky::Save);

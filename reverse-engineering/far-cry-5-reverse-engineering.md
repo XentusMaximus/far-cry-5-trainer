@@ -593,6 +593,30 @@ The UI is made with "Fire", Ubisoft's own player for Flash movies. What is on th
 - **Which layout is the HUD:** crosshair, compass, health and the like share one, and each menu has its own. The crosshair leads to it: its clip (`+0x98`), then `+0x18`, `+0`, `+0x30` and `+0x10` is the same object as `[layout +0x30] +8`. The trainer does not draw that layout and calls method 29 of its drawing part instead.
 - The script functions such as `SetHudVisible` do nothing in this build.
 
+### Colors of the HUD and of the menus
+
+Confirmed in the game on 2026-12-29.
+
+- **A clip of the UI** (table `0x41E61A0`) has a color that its picture is multiplied with: method 52 (`0x8EFC80`) sets it and method 53 (`0x8D9070`) reads it. It is eight floats: four to add, four factors, each as red, green, blue and opacity. Method 1 says if the clip is there.
+- **The parts of the HUD** are classes named `CFCXUIElement...`. They share one update, `0x23991E0` in slot 4 of their tables, and hold their main clip mostly at `+0x98`. `+0x28` is what holds their movie. Tables: Reticle `0x44F0A28`, Compass `0x44E8E68`, Health `0x44EA7E0`, HudObjective `0x44EBF30`, Looting `0x44EEB90`, Interaction `0x44ED178`, HudGunsForHire `0x44EB880`, WeaponWheel `0x44F3E90`, WeaponWheelPC `0x450DCC0`. The rest are in `hudcolors.cpp`.
+- **Ammo** is `CFCXHudWeapon` (table `0x44F7B70`, clips at `+0x210` and `+0x260` to `+0x280`), and `CFCXHudInteraction` (`0x44F85D0`) has more prompts.
+- **These updates run on more than one thread** (seen), so a list about them needs a lock.
+- **Whole menus.** The player below Fire is Adobe's Flash Lite. From a layout: `+0x30` movie, `+8` file, and in the file `+0x50` lock, `+0x90` then `+8` then `+8` the core of the player. The core has level 0 at `+8`, and `+0xB0` of a level is the root of everything in the movie. `0x33D3470` and `0x33D5A90` take and release the lock (at `+0x10` of what `+0x50` points to). The game draws under it.
+
+| In a piece of the movie | Meaning |
+|---|---|
+| `+0x40` | matrix, 16.16 fixed point: a, b, c, d, then x and y |
+| `+0x58` | color: a number (1 = has factors, 2 = adds something), then factor and addition for opacity, red, green and blue as 16 bit numbers, 256 = 1.0 |
+| `+0x74` | its place in pixels: left, right, top, bottom. `0x80000000` until it was drawn |
+| `+0xA8`, `+0xB0`, `+0xB8` | the piece above it, the next one beside it, the first one inside |
+| `+0xC0` | what it shows. The byte `+0xD2` of that is the kind: 0 shape, 1 bitmap, 2 button, 4 text, 6 clip, 7 morph shape, 9 text field, `0x60` stands for the one at `+0` |
+| `+0x126` | not 0 for a mask, which is not drawn itself |
+| `+0x12C` | bit 1: the movie's own animation does not move or color it any more. Only set it on the root |
+
+- `0x343BEC0(piece, color)` sets the color, and `0x343BA90(piece)` throws away a kept picture of it. The frame of the movie is at core `+0x42C` (left, right, top, bottom in twentieths), and the matrix that makes pixels of it at `+0x710`.
+- The menus have 17 to more than 3,500 pieces. The map and the background of the pause menu are pictures that fill the screen, so the trainer leaves every picture over 60% of the screen in both directions alone and colors the largest parts that have none inside.
+- **Open:** the movie with crosshair, compass and health was not seen in `0x8EBD20` while its color was set, so what is in it and in none of the classes keeps its color.
+
 ## 10e. The world: time of day, weather, map and travel
 
 Found on 2026-12-27. Unless a line says "seen", all of this is **from code** and has not been tried in the running game. The first bytes of the functions here were compared with the Ubisoft+ file: where they are reached by a jump, only the jump target differs.

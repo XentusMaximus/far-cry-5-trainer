@@ -65,6 +65,8 @@ GameView GamesView() { return {75, 55}; }
 void SetReticle(bool, bool) {}
 void SetHudHidden(bool) {}
 bool HudWorks() { return true; }
+void SetHudColors(bool, const float (*)[3]) {}
+bool HudColorsWork() { return true; }
 static float g_fakeHour = 14.25f;
 void SetClock(int mode, float hour, float) { if (mode == kClockHold) g_fakeHour = hour; }
 void JumpClock(float hour) { g_fakeHour = hour; }

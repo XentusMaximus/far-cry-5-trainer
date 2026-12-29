@@ -80,10 +80,14 @@ The **Tracers** page draws a line along the way of each bullet, from the muzzle 
 - **Show through walls** draws the parts behind something faintly. Without it they are left out.
 - **Hit only** shows only the bullets that hit a person, an animal or anything else with health.
 - **Penetrations** puts a small box on every surface that a bullet with a tracer went through. It has its own color, size and thickness.
-- **Hitmarker** puts a cross where a tracer hits a person, an animal or anything else with health. It fades with its line. The mark over the crosshair is on a page of its own, see below.
+- **Hitmarker**, the second tab of the page, puts a mark where a tracer hits a person, an animal or anything else with health:
+  - **Shape** is an X, a cross, a T, a ring, a dot or your own drawing. For a drawing, a field to draw on appears, and **From Hits** copies the one of the Hits page.
+  - Color, opacity, glow, length, gap, thickness, a dot in the middle and a black outline can be changed, and it can turn. The preview shows it.
+  - It goes away together with its line. **Its own time** gives it another time to stay and to fade.
+  - It is saved in `tracer-mark.ini`. The mark over the crosshair is on the Hits page, see below.
 - **Throw prediction** draws the way of dynamite, a grenade, a knife or a melee weapon such as a bat or a shovel while you aim to throw it, up to the first solid thing it hits, with a ring where it lands. Leaves do not stop it. The line changes its color when somebody is in the way. What happens after the first hit, such as bouncing or rolling, is not predicted. The line takes into account that the air slows things down.
 - **Throw tracers** draw the way that a thrown thing really took, with all its bounces, until it is gone or lies still. Yours and everybody else's have their own switch and color. The times and showing through walls are the same as for bullets.
-- **Thickness**: tracers, the hitmarker, throw tracers, the throw prediction, the circle for aiming and the range of the kill-aura each have their own slider. The box, the skeleton and the health bar have theirs on the ESP page, for each group.
+- **Thickness**: tracers, throw tracers, the throw prediction, the circle for aiming and the range of the kill-aura each have their own slider. The box, the skeleton and the health bar have theirs on the ESP page, for each group.
 - Arrows, rockets and other projectiles use the colors and switches of the bullets. They have no hitmarker. Flames have no tracers. The settings are saved in `visuals.ini`.
 
 ## Aim assistance
@@ -214,11 +218,11 @@ The model moves like the player, its feet stand on the ground, and its hands hol
 
 ## Field of view and viewmodel
 
-The **View** page changes your camera. The settings are saved in `cheats.ini`.
+The **View** page has three tabs. **Camera** is about your view and your weapon, **HUD** about what the game draws over the world, and **Menu** about IceWare itself. The settings are saved in `cheats.ini`, the colors of the HUD in `visuals.ini`.
 
-It also has the switch for the **watermark** at the top right: the name, your frames per second and your PC's time. In the Original theme it also shows how long a frame takes, and your name and picture from Ubisoft Connect. It stays while the menu is closed, and End hides it.
+The **Menu** tab has the switch for the **watermark** at the top right: the name, your frames per second and your PC's time. In the Original theme it also shows how long a frame takes, and your name and picture from Ubisoft Connect. It stays while the menu is closed, and End hides it.
 
-The **Menu** card at the end of the page has the **Theme** of the menu. It changes at once, is remembered, and leaves all other settings alone:
+The **Menu** card beside it has the **Theme** of the menu. It changes at once, is remembered, and leaves all other settings alone:
 
 - **Original**: dark blue after the CS2 menu Neverlose, with every page in the list on the left. At the top, **Save** writes your colors to the config that is chosen beside it, and the list loads another one.
   - **Light mode**, a switch below the theme, turns this theme and its watermark light.
@@ -231,7 +235,7 @@ The **Menu** card at the end of the page has the **Theme** of the menu. It chang
 
 ![The Original theme in light mode](light.png)
 
-While the ImGui theme is on, two more cards are at the left of this page:
+While the ImGui theme is on, two more cards are on this tab:
 
 - **Theme colors**: every color of the menu, from the title bar to the edges. Each one can use the rainbow fade.
 - **Theme shape**: the font, the size of the text and of everything, opacity, round corners, the edge of the window, the room between rows, and the size of the sliders and the menu. **Reset the theme** brings the usual look back, after a second click.
@@ -246,6 +250,10 @@ The same card sets the **hotkey** that shows and hides the menu. Click the butto
 - **Viewmodel** has its own field of view for your hands and weapon, and moves them left or right, back or forward, down or up. The position returns to normal while you aim, so the sights still line up. **Show the back of the gun** draws what is nearer than 10 cm to your eyes, which the game cuts off. It only acts while one of the two fields of view is on. Turn it off if shadows or other effects look odd.
 - **Depth of field** turns off the game's blur of what is not in focus, which the game's options can't do. It looks wrong with another field of view, because the game sets it up for its own.
 - **Game's HUD** hides everything that the game draws over the world, for screenshots. **F9** switches it, and the **Hotkey** button changes that key. The game's menus stay. What IceWare draws has its own switches, such as the watermark.
+- **HUD colors** gives the game's HUD other colors, either one for all of it or one for each part: crosshair, compass, health, ammo, missions, pickups, button prompts, companions and the weapon wheel. **Menus** is for the main menu, the pause menu, the map and the like. What is white in the game gets your color, other colors are mixed with it, and white keeps the game's own. In menus, pictures that fill most of the screen stay as they are, such as the map. Every color can use the rainbow fade.
+
+![The colors of the game's HUD](hud.png)
+
 - **Third person** puts the camera behind you, with a distance and a shift to the side and up. **F7** switches it. To set another **hotkey**, click its button and press the new key, or Backspace for none. The camera stops at walls. Shots still go where the game aims them, so at short range they can land a little beside the middle of the screen.
 
 It works in first person. Other cameras, such as in cutscenes, are left alone.
