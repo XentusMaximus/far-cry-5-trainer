@@ -61,7 +61,7 @@ bool Put(Style& style, int element, const ImRect& box, const ImRect* rooms, ImVe
 void Chip(ImDrawList* d, const ImRect& r, const char* name, bool on, bool hovered) {
     d->AddRectFilled(r.Min, r.Max, on ? ImGui::GetColorU32(ui::palette.lit, hovered ? 1.0f : 0.824f) : hovered ? ui::palette.fieldHovered : ui::palette.field, ui::Round(5));
     ImVec2 size = ImGui::CalcTextSize(name);
-    d->AddText(ImFloor(r.GetCenter() - size * 0.5f), on ? IM_COL32(232, 242, 250, 255) : ui::palette.muted, name);
+    d->AddText(ImFloor(r.GetCenter() - size * 0.5f), on ? (ui::ClaudeWare() ? ui::palette.text : IM_COL32(232, 242, 250, 255)) : ui::palette.muted, name);
 }
 
 // A window beside the menu. End it also when this returns false.
@@ -200,7 +200,7 @@ void DrawModel(ImVec2 menu, ImVec2 size) {
     ImDrawList* d = ImGui::GetWindowDrawList();
     ui::Title("Model preview");
     const ImVec2 room = ImGui::GetContentRegionAvail();
-    const float footer = Px(ui::CurrentTheme() == ui::kOriginal ? 92 : 78);
+    const float footer = Px(ui::Original() || ui::ClaudeWare() ? 92 : 78);
     const ImRect picture(ImGui::GetCursorScreenPos(), ImGui::GetCursorScreenPos() + ImVec2(std::floor(room.x), std::floor(room.y - footer)));
     ImGui::InvisibleButton("model", picture.GetSize(), ImGuiButtonFlags_MouseButtonLeft | ImGuiButtonFlags_MouseButtonRight);
     const ImGuiIO& io = ImGui::GetIO();

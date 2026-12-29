@@ -202,7 +202,8 @@ const Feature kFeatures[] = {
     {"View", "GAME'S HUD", nullptr, "interface screenshot ui", "Hide"},
     {"View", "GAME'S HUD", "Hotkey", "key bind hide", nullptr},
     {"View", "WATERMARK", nullptr, "fps clock name", nullptr},
-    {"View", "MENU", "Theme", "neverlose gamesense imgui original look style", nullptr},
+    {"View", "MENU", "Light", "claudeware paper ink day night dark mode", "Theme"},
+    {"View", "MENU", "Theme", "claudeware neverlose gamesense imgui original look style", nullptr},
     {"View", "MENU", "Hotkey", "key bind open menu", nullptr},
     // Aim
     {"Aim", "AIMBOT", nullptr, "aim assist silent snap lock", "Mode"},
@@ -420,15 +421,18 @@ bool Typed() { return g_open && Letters(g_text).size() > 1; }
 
 void Button() {
     if (ui::IconButton("##search", ui::kSearch)) g_open = g_focus = true;
-    if (ImGui::IsItemHovered()) ImGui::SetTooltip("Search for a feature");
+    ui::Tip("Search for a feature");
 }
 
 void Field() {
     const ImVec2 at = ImGui::GetWindowPos(), size = ImGui::GetWindowSize();
     const bool large = ui::Original();
+    const bool page = ui::ClaudeWare();
+    if (page) ImGui::PushFont(ui::Serif(), 25);
     const float pad = ui::Px(large ? 20 : 4), icon = ui::Px(24), high = ImGui::GetFontSize();
     ImDrawList* d = ImGui::GetWindowDrawList();
-    if (!large) d->AddRectFilled(at, at + size, ui::palette.field, ui::Round(5));
+    if (page) d->AddRectFilled(ImVec2(at.x, at.y + size.y - 1), at + size, ui::palette.line);
+    else if (!large) d->AddRectFilled(at, at + size, ui::palette.field, ui::Round(5));
     else d->AddRectFilled(at + ImVec2(1, 1), at + ImVec2(size.x - 1, size.y), ui::palette.field, ui::Px(9), ImDrawFlags_RoundCornersTopRight);
     d->AddRectFilled(ImVec2(at.x + 1, at.y + size.y - ui::Px(large ? 2 : 1)), at + size, ui::palette.accent);
     ui::DrawIcon(d, ui::kSearch, ImFloor(ImVec2(at.x + pad + icon / 2, at.y + size.y / 2)), ui::palette.accent);
@@ -445,6 +449,7 @@ void Field() {
     if (before != g_text) g_chosen = 0;
     ImGui::PopStyleColor(3);
     ImGui::PopStyleVar(2);
+    if (page) ImGui::PopFont();
     ImGui::SetCursorScreenPos(ImFloor(ImVec2(at.x + size.x - pad - icon, at.y + (size.y - icon) / 2)));
     if (ui::IconButton("##close", ui::kClose) || ImGui::IsKeyPressed(ImGuiKey_Escape, false)) Close();
 }

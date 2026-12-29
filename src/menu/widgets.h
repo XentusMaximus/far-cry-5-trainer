@@ -11,13 +11,14 @@ void Setup(float scale);  // after ImGui::CreateContext
 float Px(float size);     // a size in pixels, scaled for the screen
 
 // Themes. Every control draws itself in both, so the pages don't have to know which one is on.
-enum Theme { kOriginal, kGamesense, kStandard, kThemes };  // the last one looks like most ImGui windows
+enum Theme { kOriginal, kGamesense, kStandard, kClaudeWare, kThemes };  // Standard looks like most ImGui windows
 extern const char* const kThemeNames[kThemes];
 void UseTheme(int theme);  // before ImGui::NewFrame
 int CurrentTheme();
 bool Original();
 bool Gamesense();
 bool Standard();
+bool ClaudeWare();
 struct Palette {
     ImU32 accent, text, muted, track, line;
     ImU32 field, fieldHovered, lit;  // a button, and one that is switched on
@@ -28,6 +29,7 @@ struct Palette {
 extern Palette palette;
 float Round(float size);  // like Px, for corners: 0 in a theme with square ones
 ImFont* Bold();
+ImFont* Serif();  // for the titles of ClaudeWare
 
 enum Icon { kSun, kDrop, kTarget, kPerson, kBox, kShield, kEye, kHand, kBullet, kCross, kSpin, kBag, kPlus, kStrokes, kFile, kPicture, kDome, kClock, kSearch, kClose };
 
@@ -68,6 +70,20 @@ void Sentence(const char* title, char* out, size_t size);  // "SPEED AND DROP" a
 void Point(const char* card, const char* row, const char* under);  // scrolls to a row and lights it up. Without that row to the one it is under, or to its card
 void PointDone();  // once per frame, after the page
 
+// The window of ClaudeWare, see claudeware.cpp. It is light or dark.
+enum Light { kGameLight, kAlwaysPaper, kAlwaysInk };
+void FollowLight(int choice, float hour);  // once per frame. The hour of the game, or below 0
+bool IsPaper();
+void ClaudeWareStyle();
+void DrawSun(ImDrawList* d, ImVec2 middle, float round, float rays, ImU32 color);
+void DrawSky(ImDrawList* d, ImVec2 middle, float round, ImU32 back);
+bool Wordmark(const char* name, const char* below);
+void PageHead(const char* name, const char* about);
+void TextGroup(const char* name);
+bool TextItem(const char* name, bool selected);
+bool LinkText(const char* name);
+void ClaudeWareWatermark(ImDrawList* d, const char* name, const char* const* parts, int count);
+
 void BeginCards();  // two columns of cards
 void NextColumn();
 void EndCards();
@@ -86,6 +102,7 @@ bool BeginList(const char* id, const char* shown);  // a dropdown with ListItems
 bool ListItem(const char* name, bool selected);     // true when it was clicked and is not the selected one
 void EndList();
 bool Button(const char* name, bool primary = false, float width = 0);
+void Tip(const char* text);  // at the mouse, when the last control is hovered
 void Hint(const char* format, ...) IM_FMTARGS(1);
 
 }  // namespace ui

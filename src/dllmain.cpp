@@ -11,6 +11,7 @@
 #include "cheats/aim.h"
 #include "cheats/camo.h"
 #include "cheats/cheats.h"
+#include "cheats/clock.h"
 #include "cheats/moves.h"
 #include "cheats/map.h"
 #include "cheats/noclip.h"
@@ -355,6 +356,7 @@ void Render(IDXGISwapChain* chain) {
     ImGui_ImplWin32_NewFrame();
     if (g_open && input::Working()) input::Feed();
     ui::UseTheme(int(cheats::settings.theme));
+    ui::FollowLight(int(cheats::settings.light), entities::GameHour());
     ImGui::NewFrame();
     crosshair::Draw();
     hitmarker::Draw();

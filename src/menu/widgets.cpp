@@ -2,6 +2,8 @@
 #include "widgets.h"
 #include "imgui_internal.h"
 #include "game/fade.h"
+#include "../../third_party/instrument-sans/instrument_sans.h"
+#include "../../third_party/newsreader/newsreader.h"
 #include "../../third_party/outfit/outfit.h"
 
 #include <windows.h>
@@ -26,12 +28,14 @@ constexpr Palette kPalettes[kThemes] = {
      IM_COL32(16, 16, 16, 255), IM_COL32(74, 74, 74, 255), IM_COL32(48, 48, 48, 255), IM_COL32(20, 20, 20, 240), IM_COL32(140, 140, 140, 40), IM_COL32(24, 24, 24, 255)},
     {IM_COL32(0, 99, 200, 255), IM_COL32(232, 232, 232, 255), IM_COL32(150, 150, 150, 255), IM_COL32(23, 23, 23, 255), IM_COL32(26, 26, 26, 255),
      IM_COL32(24, 24, 24, 255), IM_COL32(36, 36, 36, 255), IM_COL32(0, 80, 162, 255),
-     IM_COL32(10, 10, 10, 255), IM_COL32(74, 74, 74, 255), IM_COL32(45, 45, 45, 255), IM_COL32(15, 15, 15, 240), IM_COL32(140, 140, 140, 40), IM_COL32(24, 24, 24, 255)}};
+     IM_COL32(10, 10, 10, 255), IM_COL32(74, 74, 74, 255), IM_COL32(45, 45, 45, 255), IM_COL32(15, 15, 15, 240), IM_COL32(140, 140, 140, 40), IM_COL32(24, 24, 24, 255)},
+    {}};  // ClaudeWare has two, in claudeware.cpp
 
 float g_scale = 1;
 int g_theme = -1;
 ImFont *g_regular, *g_bold;
 ImFont *g_fonts[kThemes], *g_bolds[kThemes];
+ImFont* g_serif;
 ImFont* g_heavy;  // for the name of the menu
 bool g_button;    // the last thing in the card was a button, which needs room below it
 bool g_card;      // between BeginCard and EndCard, in Original
@@ -75,9 +79,9 @@ void Show(ImRect box, bool whole) {
     if (age < 0.3f || g_point.frames < 6) ImGui::ScrollToRect(ImGui::GetCurrentWindow(), box, ImGuiScrollFlags_KeepVisibleCenterY);
     const float light = ImSaturate((2.2f - age) / 0.8f) * (0.75f + 0.25f * std::cos(age * 9));
     ImDrawList* d = ImGui::GetWindowDrawList();
-    if (!whole) box.Expand(ImVec2(Px(4), -1));
+    if (!whole && !ClaudeWare()) box.Expand(ImVec2(Px(4), -1));
     if (!whole) d->AddRectFilled(box.Min, box.Max, ImGui::GetColorU32(palette.accent, 0.22f * light), Round(5));
-    d->AddRect(box.Min, box.Max, ImGui::GetColorU32(palette.accent, 0.9f * light), Round(whole ? 8 : 5), 0, Px(1.5f));
+    if (whole || !ClaudeWare()) d->AddRect(box.Min, box.Max, ImGui::GetColorU32(palette.accent, 0.9f * light), Round(whole ? 8 : 5), 0, Px(1.5f));
 }
 
 void PointAt(const char* name, const ImRect& box) {
@@ -90,8 +94,12 @@ void PointAt(const char* name, const ImRect& box) {
 
 void PointCard(const char* title) { g_point.inCard = ImGui::GetTime() - g_point.start < 2.2 && Same(title, g_point.card); }
 
+bool Inline() { return Original() || ClaudeWare(); }  // names and values are in one line
+float RowHigh() { return ClaudeWare() ? 34.0f : 38.0f; }
 constexpr ImU32 kQuiet = IM_COL32(160, 174, 192, 255);  // the names of what is not switched on, in Original
-constexpr float kRow = 38;                               // and how high its rows are
+
+
+ImU32 Quiet() { return ClaudeWare() ? Mix(palette.muted, palette.text, 0.6f) : kQuiet; }
 
 // Room for one line of a card, with the name already drawn. The value goes to the right of it.
 struct Row {
@@ -106,12 +114,12 @@ struct Row {
         middle = at.y + Px(line);
         PointAt(name, box);
         box.Min.x += indent;
-        if (Original()) {
-            if (g_lined) w->DrawList->AddLine(at, ImVec2(box.Max.x, at.y), palette.line);
+        if (Inline()) {
+            if (g_lined && Original()) w->DrawList->AddLine(at, ImVec2(box.Max.x, at.y), palette.line);
             g_lined = true;
             g_button = false;
         }
-        Text(name, label && Standard() ? palette.muted : Original() ? kQuiet : palette.text);
+        Text(name, label && Standard() ? palette.muted : Inline() ? Quiet() : palette.text);
     }
     void Text(const char* name, ImU32 color) const {
         const char* end = ImGui::FindRenderedTextEnd(name);
@@ -171,6 +179,7 @@ void Sentence(const char* title, char* out, size_t size) {
     memcpy(out, title, n);
     out[n] = 0;
     for (size_t i = 1; i < n; i++) out[i] = char(ImToUpper(out[i]) == out[i] ? tolower(out[i]) : out[i]);
+    if (!strcmp(out, "Noclip")) out[2] = 'C';
     for (const char* word : kept)
         for (size_t i = 0, k = strlen(word); i + k <= n; i++)
             if (!strncmp(title + i, word, k) && (!i || title[i - 1] == ' ') && (i + k == n || title[i + k] == ' ')) memcpy(out + i, word, k);
@@ -307,15 +316,17 @@ void DrawIcon(ImDrawList* d, Icon icon, ImVec2 c, ImU32 color) {
     }
 }
 
-const char* const kThemeNames[kThemes] = {"Original", "Gamesense", "ImGui"};
+const char* const kThemeNames[kThemes] = {"Original", "Gamesense", "ImGui", "ClaudeWare"};
 Palette palette = kPalettes[kOriginal];
 
 int CurrentTheme() { return g_theme; }
 bool Original() { return g_theme == kOriginal; }
 bool Gamesense() { return g_theme == kGamesense; }
 bool Standard() { return g_theme == kStandard; }
+bool ClaudeWare() { return g_theme == kClaudeWare; }
 float Round(float size) { return Gamesense() ? 0 : Px(size); }
 ImFont* Bold() { return g_bold; }
+ImFont* Serif() { return g_serif; }
 
 float Px(float size) { return std::floor(size * g_scale + 0.5f); }
 
@@ -339,6 +350,14 @@ void Setup(float scale) {
     ImFont* round = ImGui::GetIO().Fonts->AddFontFromMemoryTTF(const_cast<unsigned char*>(kOutfit), sizeof(kOutfit), 0, &config);
     LoadFont(L"segoeui.ttf", 0, true);
     g_fonts[kStandard] = g_bolds[kStandard] = round ? round : regular;
+    ImFont** const built[] = {&g_fonts[kClaudeWare], &g_bolds[kClaudeWare], &g_serif};
+    const unsigned char* const data[] = {kInstrument, kInstrumentBold, kNewsreader};
+    const int sizes[] = {sizeof(kInstrument), sizeof(kInstrumentBold), sizeof(kNewsreader)};
+    for (int i = 0; i < 3; i++) {
+        ImFont* font = ImGui::GetIO().Fonts->AddFontFromMemoryTTF(const_cast<unsigned char*>(data[i]), sizes[i], 0, &config);
+        LoadFont(i == 1 ? L"segoeuib.ttf" : L"segoeui.ttf", 0, true);
+        *built[i] = font ? font : regular;
+    }
     UseTheme(kOriginal);
 }
 
@@ -353,6 +372,7 @@ void UseTheme(int theme) {
     ImGui::GetStyle() = ImGuiStyle();  // as sizes are multiplied by the scale below
     if (theme == kGamesense) GamesenseStyle();
     else if (theme == kStandard) StandardStyle();
+    else if (theme == kClaudeWare) ClaudeWareStyle();
     else OriginalStyle();
 }
 
@@ -575,6 +595,7 @@ void Watermark(const char* name, const char* const* parts, int count, ID3D11Shad
     ImDrawList* d = ImGui::GetBackgroundDrawList();
     if (Gamesense()) return GamesenseWatermark(d, name, parts, count);
     if (Standard()) return StandardWatermark(d, name, parts, count);
+    if (ClaudeWare()) return ClaudeWareWatermark(d, name, parts, count);
     // Letters of the name, then each part with a small picture before it, and a round badge at the end.
     const float size = Px(15), logo = Px(19), gap = Px(14), pad = Px(10), icon = Px(15), after = Px(6), height = Px(32), badge = Px(11);
     const float first = g_heavy->CalcTextSizeA(logo, FLT_MAX, 0, name).x;
@@ -606,6 +627,13 @@ void WindowBack(const char* title) {
 
 void Title(const char* text) {
     if (Standard()) return;  // it is in the bar at the top
+    if (ClaudeWare()) {
+        ImGui::PushFont(g_serif, 20);
+        ImGui::TextUnformatted(text);
+        ImGui::PopFont();
+        ImGui::Dummy(ImVec2(0, Px(2)));
+        return;
+    }
     if (Original()) {
         ImGui::PushFont(g_bold, 16);
         ImGui::TextUnformatted(text);
@@ -650,10 +678,10 @@ bool IconButton(const char* id, Icon icon) {
 }
 
 bool ResultRow(const char* name, const char* place, Icon icon, bool selected) {
-    const ImVec2 at = ImGui::GetCursorScreenPos(), size(ImGui::GetContentRegionAvail().x, Px(Original() ? 36 : 28));
+    const ImVec2 at = ImGui::GetCursorScreenPos(), size(ImGui::GetContentRegionAvail().x, Px(Inline() ? 36 : 28));
     const bool clicked = ImGui::InvisibleButton("row", size);
     ImDrawList* d = ImGui::GetWindowDrawList();
-    d->AddRectFilled(at, at + size, selected ? (Original() ? IM_COL32(4, 52, 92, 255) : palette.fieldHovered) : palette.field, Round(6));
+    d->AddRectFilled(at, at + size, selected ? (Original() ? IM_COL32(4, 52, 92, 255) : palette.fieldHovered) : ClaudeWare() ? 0 : palette.field, Round(6));
     if (selected && !Original()) d->AddRectFilled(at, at + ImVec2(Px(2), size.y), palette.accent);
     DrawIcon(d, icon, ImFloor(at + ImVec2(Px(20), size.y / 2)), palette.accent);
     const float y = std::floor(at.y + (size.y - ImGui::GetFontSize()) / 2);
@@ -718,7 +746,8 @@ static void StartColumn() {
 }
 
 void BeginCards() {
-    g_columnWidth = std::floor((ImGui::GetContentRegionAvail().x - Px(14)) / 2);
+    if (ClaudeWare() && ImGui::GetCursorPosY() > 0) ImGui::Dummy(ImVec2(0, Px(4)));  // below tabs
+    g_columnWidth = std::floor((ImGui::GetContentRegionAvail().x - Px(ClaudeWare() ? 36 : 14)) / 2);
     if (Gamesense()) {
         g_columnWidth = std::floor((ImGui::GetContentRegionAvail().x - Px(20)) / 2);
         g_room = ImGui::GetContentRegionAvail().y;
@@ -730,7 +759,7 @@ void BeginCards() {
 
 void NextColumn() {
     ImGui::EndGroup();
-    ImGui::SameLine(0, Px(Gamesense() ? 20 : 14));
+    ImGui::SameLine(0, Px(Gamesense() ? 20 : ClaudeWare() ? 36 : 14));
     if (Gamesense()) StartColumn();
     ImGui::BeginGroup();
 }
@@ -819,6 +848,22 @@ void BeginCard(const char* title) {
         ImGui::Dummy(ImVec2(0, size.y + Px(2)));
         return;
     }
+    if (ClaudeWare()) {  // no box, only a title and a line below it
+        char text[64];
+        Sentence(title, text, sizeof(text));
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, 0));
+        ImGui::BeginChild(title, ImVec2(g_columnWidth, 0), ImGuiChildFlags_AutoResizeY, ImGuiWindowFlags_NoScrollbar);
+        ImGui::PopStyleVar();
+        const ImVec2 at = ImGui::GetCursorScreenPos();
+        const float room = ImGui::GetContentRegionAvail().x;
+        ImGui::GetWindowDrawList()->AddText(g_serif, Px(21), at, palette.text, text);
+        ImGui::GetWindowDrawList()->AddRectFilled(ImVec2(at.x, at.y + Px(27)), ImVec2(at.x + room, at.y + Px(27) + 1), palette.line);
+        ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(Px(8), 0));
+        ImGui::Dummy(ImVec2(0, Px(32)));
+        g_lined = g_button = false;
+        g_card = true;
+        return;
+    }
     // The title is above the card.
     const char* end = ImGui::FindRenderedTextEnd(title);
     ImGui::PushFont(g_bold, 13);
@@ -840,10 +885,10 @@ void EndCard() {
     if (g_point.inCard && !g_point.found) Show(ImGui::GetCurrentWindow()->Rect(), true);
     g_point.inCard = false;
     if (Gamesense()) return EndBox();
-    if (Original() && g_button) ImGui::Dummy(ImVec2(0, Px(5)));
+    if (Inline() && g_button) ImGui::Dummy(ImVec2(0, Px(5)));
     ImGui::PopStyleVar();
     ImGui::EndChild();
-    ImGui::Dummy(ImVec2(0, Px(Original() ? 6 : 4)));
+    ImGui::Dummy(ImVec2(0, Px(ClaudeWare() ? 12 : Original() ? 6 : 4)));
     g_lined = g_button = g_card = false;
 }
 
@@ -876,12 +921,19 @@ bool Switch(const char* name, bool* on) {
         else Shaded(ImGui::GetWindowDrawList(), low, high, hovered ? IM_COL32(92, 92, 92, 255) : IM_COL32(76, 76, 76, 255), hovered ? IM_COL32(70, 70, 70, 255) : IM_COL32(52, 52, 52, 255));
         return clicked;
     }
-    Row row(name, kRow, kRow / 2);
+    Row row(name, RowHigh(), RowHigh() / 2);
     bool clicked = ImGui::InvisibleButton(name, row.box.GetSize());
     if (clicked) *on = !*on;
     float t = Ease(row.id, *on ? 1.0f : 0.0f);
     ImDrawList* d = ImGui::GetWindowDrawList();
-    row.Text(name, Mix(kQuiet, palette.text, t));
+    row.Text(name, Mix(Quiet(), palette.text, t));
+    if (ClaudeWare()) {  // an empty ring, and the sun when it is on
+        const ImVec2 c(row.box.Max.x - Px(10), row.middle);
+        const bool hovered = ImGui::IsItemHovered();
+        if (t < 1) d->AddCircle(c, Px(6.5f), Mix(hovered ? palette.text : palette.muted, palette.field, t), 24, Px(1.4f));
+        if (t > 0) DrawSun(d, c, Px(10) * (0.4f + 0.6f * t), t, ImGui::GetColorU32(palette.accent, t));
+        return clicked;
+    }
     const float w = Px(34), h = Px(18), r = Px(8);
     const ImVec2 at(row.box.Max.x - w, row.middle - h / 2), knob = at + ImVec2(h / 2 + (w - h) * t, h / 2);
     d->AddRectFilled(at, at + ImVec2(w, h), Mix(palette.track, IM_COL32(3, 28, 50, 255), t), h / 2);
@@ -895,7 +947,7 @@ bool Slider(const char* name, float* value, float low, float high, const char* f
     // Original has all of it in one line, unless the name is too long for that.
     const float all = ImGui::GetContentRegionAvail().x, from = std::floor(ImMax(all * 0.46f, ImGui::CalcTextSize(name, nullptr, true).x + Px(14))), to = all - Px(66);
     const bool two = to - from < Px(76);
-    Row row(name, standard ? (named ? 38 : 21) : !plain ? (two ? 48 : kRow) : named ? 32 : 18, plain || standard ? 8 : two ? 16 : kRow / 2, Gutter(), true);
+    Row row(name, standard ? (named ? 38 : 21) : !plain ? (two ? 48 : RowHigh()) : named ? 32 : 18, plain || standard ? 8 : two ? 16 : RowHigh() / 2, Gutter(), true);
     ImGui::ItemSize(row.box);
     if (!ImGui::ItemAdd(row.box, row.id)) return false;
     ImGuiContext& g = *ImGui::GetCurrentContext();
@@ -954,14 +1006,15 @@ bool Slider(const char* name, float* value, float low, float high, const char* f
         return changed;
     }
     ImVec2 size = ImGui::CalcTextSize(text);
-    d->AddText(ImVec2(row.box.Max.x - size.x, row.middle - size.y / 2), kQuiet, text);
+    d->AddText(ImVec2(row.box.Max.x - size.x, row.middle - size.y / 2), Quiet(), text);
     // The knob moves from one end to the other, although the grab of ImGui stops earlier.
     float room = touch.GetWidth() - grab.GetWidth();
     float t = room > 0 ? ImSaturate((grab.Min.x - touch.Min.x) / room) : 0, r = Px(6);
     float y = two ? touch.Min.y + Px(9) : row.middle, left = touch.Min.x + r, right = touch.Max.x - r, x = ImLerp(left, right, t);
-    d->AddRectFilled(ImVec2(touch.Min.x, y - Px(2)), ImVec2(touch.Max.x, y + Px(2)), IM_COL32(8, 26, 46, 255), Px(2));
-    d->AddRectFilled(ImVec2(touch.Min.x, y - Px(2)), ImVec2(x, y + Px(2)), IM_COL32(0, 116, 184, 255), Px(2));
-    d->AddCircleFilled(ImVec2(x, y), hovered || g.ActiveId == row.id ? r + Px(1) : r, IM_COL32(38, 138, 255, 255));
+    d->AddRectFilled(ImVec2(touch.Min.x, y - Px(2)), ImVec2(touch.Max.x, y + Px(2)), ClaudeWare() ? palette.track : IM_COL32(8, 26, 46, 255), Px(2));
+    d->AddRectFilled(ImVec2(touch.Min.x, y - Px(2)), ImVec2(x, y + Px(2)), ClaudeWare() ? palette.accent : IM_COL32(0, 116, 184, 255), Px(2));
+    if (ClaudeWare()) d->AddCircleFilled(ImVec2(x, y), r + Px(2), ImGui::GetColorU32(ImGuiCol_WindowBg));
+    d->AddCircleFilled(ImVec2(x, y), hovered || g.ActiveId == row.id ? r + Px(1) : r, ClaudeWare() ? palette.accent : IM_COL32(38, 138, 255, 255));
     return changed;
 }
 
@@ -976,7 +1029,7 @@ static ImU32 Shown(const float* rgb) {
 bool Color(const char* name, float* rgb) {
     fade::Fade* fades = fade::Of(rgb);
     const bool plain = Gamesense(), standard = Standard(), inCard = g_inCard;
-    Row row(name, plain || standard ? 19 : kRow, plain ? 9 : standard ? 10 : kRow / 2, standard ? Px(23) : Gutter());
+    Row row(name, plain || standard ? 19 : RowHigh(), plain ? 9 : standard ? 10 : RowHigh() / 2, standard ? Px(23) : Gutter());
     if (standard) row.box.Min.x -= Px(23);
     ImGui::PushID(name);
     float w = Px(plain ? 18 : standard ? 16 : 32), h = Px(plain ? 9 : standard ? 16 : 18);
@@ -1013,7 +1066,7 @@ bool Color(const char* name, float* rgb) {
     ImDrawList* d = ImGui::GetWindowDrawList();
     if (plain) Shaded(d, at, at + ImVec2(w, h), Shown(rgb), Mix(Shown(rgb), IM_COL32_BLACK, 0.3f));
     else d->AddRectFilled(at, at + ImVec2(w, h), Shown(rgb), Px(5));
-    if (!plain || ImGui::IsItemHovered()) d->AddRect(at, at + ImVec2(w, h), ImGui::IsItemHovered() ? palette.accent : IM_COL32(255, 255, 255, 40), Round(5));
+    if (!plain || ImGui::IsItemHovered()) d->AddRect(at, at + ImVec2(w, h), ImGui::IsItemHovered() ? palette.accent : ClaudeWare() ? ImGui::GetColorU32(palette.text, 0.25f) : IM_COL32(255, 255, 255, 40), Round(5));
     if (target) d->AddRect(at - ImVec2(Px(3), Px(3)), at + ImVec2(w + Px(3), h + Px(3)), palette.text, Round(7), 0, Px(1.5f));
     if (clicked) ImGui::OpenPopup("picker");
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(Px(10), Px(10)));
@@ -1079,12 +1132,12 @@ bool BeginList(const char* id, const char* shown) {
     ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(Px(8), Px(8)));
     if (Standard()) ImGui::PushStyleColor(ImGuiCol_Header, palette.accent);
     const ImVec2 corner = ImGui::GetCursorScreenPos() + ImVec2(ImMin(ImGui::CalcItemWidth(), ImGui::GetContentRegionAvail().x), std::floor(ImGui::GetFrameHeight() / 2));
-    if (Original()) ImGui::SetNextItemWidth(corner.x - ImGui::GetCursorScreenPos().x);
+    if (Inline()) ImGui::SetNextItemWidth(corner.x - ImGui::GetCursorScreenPos().x);
     ImDrawList* d = ImGui::GetWindowDrawList();
-    const bool open = ImGui::BeginCombo(id, shown, ImGuiComboFlags_HeightLarge | (Original() ? ImGuiComboFlags_NoArrowButton : 0));
-    if (Original()) {
+    const bool open = ImGui::BeginCombo(id, shown, ImGuiComboFlags_HeightLarge | (Inline() ? ImGuiComboFlags_NoArrowButton : 0));
+    if (Inline()) {
         for (ImVec2 p : {ImVec2(-19, -2), ImVec2(-15, 2), ImVec2(-11, -2)}) d->PathLineTo(corner + p * (Px(100) / 100));
-        d->PathStroke(kQuiet, 0, Px(1.5f));
+        d->PathStroke(Quiet(), 0, Px(1.5f));
     }
     if (Standard()) ImGui::PopStyleColor();
     if (!open) ImGui::PopStyleVar(2);
@@ -1110,7 +1163,7 @@ void EndList() {
 bool Choice(const char* name, int* value, const char* const* names, int count) {
     const bool plain = Gamesense() || Standard();
     const float above = plain && HasName(name) ? (Standard() ? 16 : 18) : 1;
-    Row row(name, plain ? above + (Standard() ? 23 : 26) : kRow, plain ? 8 : kRow / 2, 0, true);
+    Row row(name, plain ? above + (Standard() ? 23 : 26) : RowHigh(), plain ? 8 : RowHigh() / 2, 0, true);
     ImGui::PushID(name);
     float w = plain ? FieldWidth(row.box) : std::floor(row.box.GetWidth() * 0.52f);
     ImVec2 next = ImGui::GetCursorScreenPos();
@@ -1134,9 +1187,10 @@ bool Choice(const char* name, int* value, const char* const* names, int count) {
 }
 
 bool Tabs(const char* const* names, const bool* marked, int count, int* value) {
-    ImVec2 at = ImGui::GetCursorScreenPos(), size(ImGui::GetContentRegionAvail().x, Px(Gamesense() ? 24 : Standard() ? 21 : 32));
+    ImVec2 at = ImGui::GetCursorScreenPos(), size(ImGui::GetContentRegionAvail().x, Px(Gamesense() ? 24 : Standard() ? 21 : ClaudeWare() ? 30 : 32));
     ImDrawList* d = ImGui::GetWindowDrawList();
     if (Gamesense()) Shaded(d, at + ImVec2(1, 1), at + size - ImVec2(1, 1), IM_COL32(31, 31, 31, 255), IM_COL32(36, 36, 36, 255));
+    else if (ClaudeWare()) d->AddRectFilled(at + ImVec2(0, size.y - 1), at + size, palette.line);
     else d->AddRectFilled(at, at + size, ImGui::GetColorU32(ImGuiCol_FrameBg), Px(6));
     bool changed = false;
     for (int i = 0; i < count; i++) {
@@ -1150,14 +1204,16 @@ bool Tabs(const char* const* names, const bool* marked, int count, int* value) {
         if (selected && Gamesense()) {
             Shaded(d, low + ImVec2(1, 1), high - ImVec2(1, 1), IM_COL32(48, 48, 48, 255), IM_COL32(42, 42, 42, 255));
             d->AddRectFilled(ImVec2(low.x + 1, high.y - 1 - Px(1)), high - ImVec2(1, 1), palette.accent);
+        } else if (selected && ClaudeWare()) {
+            d->AddRectFilled(ImVec2(low.x, high.y - Px(2)), high, palette.accent);
         } else if (selected) d->AddRectFilled(low, high, Standard() ? palette.accent : IM_COL32(4, 72, 124, 255), Px(6));
         ImVec2 text = ImGui::CalcTextSize(names[i]);
         float dot = marked[i] ? Px(11) : 0, x = std::floor((low.x + high.x - text.x - dot) / 2);
-        if (marked[i]) d->AddCircleFilled(ImVec2(x + Px(3), (low.y + high.y) / 2), Px(2.5f), selected && !Gamesense() ? IM_COL32_WHITE : ImGui::GetColorU32(palette.accent));
-        d->AddText(ImVec2(x + dot, std::floor((low.y + high.y - text.y) / 2)), selected ? IM_COL32_WHITE : ImGui::GetColorU32(ImGui::IsItemHovered() ? palette.text : palette.muted), names[i]);
+        if (marked[i]) d->AddCircleFilled(ImVec2(x + Px(3), (low.y + high.y) / 2), Px(2.5f), selected && !Gamesense() && !ClaudeWare() ? IM_COL32_WHITE : ImGui::GetColorU32(palette.accent));
+        d->AddText(ImVec2(x + dot, std::floor((low.y + high.y - text.y) / 2)), selected ? (ClaudeWare() ? palette.text : IM_COL32_WHITE) : ImGui::GetColorU32(ImGui::IsItemHovered() ? palette.text : palette.muted), names[i]);
     }
     ImGui::SetCursorScreenPos(at);
-    ImGui::Dummy(size);
+    ImGui::Dummy(size + ImVec2(0, ClaudeWare() ? Px(6) : 0));
     return changed;
 }
 
@@ -1182,7 +1238,7 @@ bool KeyButton(const char* name, const char* key, bool waits) {
                                             waits ? palette.accent : ImGui::GetColorU32(ImGui::IsItemHovered() ? palette.text : palette.muted), label);
         return clicked;
     }
-    Row row(name, kRow, kRow / 2);
+    Row row(name, RowHigh(), RowHigh() / 2);
     ImGui::PushID(name);
     float w = std::floor(row.box.GetWidth() * 0.52f);
     ImVec2 next = ImGui::GetCursorScreenPos();
@@ -1218,13 +1274,19 @@ static bool PlainButton(const char* name, bool primary, float width) {
         ImGui::PushStyleColor(ImGuiCol_ButtonHovered, standard ? IM_COL32(20, 115, 215, 255) : IM_COL32(4, 98, 166, 255));
         ImGui::PushStyleColor(ImGuiCol_ButtonActive, standard ? IM_COL32(0, 84, 172, 255) : IM_COL32(3, 66, 114, 255));
     }
+    if (primary && ClaudeWare()) {
+        ImGui::PopStyleColor(3);
+        const ImU32 clay[] = {IM_COL32(190, 84, 48, 255), IM_COL32(204, 98, 60, 255), IM_COL32(168, 72, 40, 255)};
+        for (int i = 0; i < 3; i++) ImGui::PushStyleColor(ImGuiCol_Button + i, clay[i]);
+        ImGui::PushStyleColor(ImGuiCol_Text, IM_COL32(255, 250, 242, 255));
+    }
     const bool room = g_card;  // rows have no gaps, so the buttons bring theirs
     if (room) ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(Px(8), Px(5)));
     if (room && !g_lined) FirstOfCard();
     bool clicked = ImGui::Button(name, ImVec2(width, 0));
     if (room) ImGui::PopStyleVar();
     g_button = true;
-    if (primary) ImGui::PopStyleColor(3);
+    if (primary) ImGui::PopStyleColor(ClaudeWare() ? 4 : 3);
     return clicked;
 }
 
@@ -1234,16 +1296,23 @@ bool Button(const char* name, bool primary, float width) {
     return clicked;
 }
 
+void Tip(const char* text) {
+    if (!ImGui::IsItemHovered()) return;
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(Px(10), Px(7)));
+    ImGui::SetTooltip("%s", text);
+    ImGui::PopStyleVar();
+}
+
 void Hint(const char* format, ...) {
     va_list args;
     va_start(args, format);
-    if (Original()) ImGui::Dummy(ImVec2(0, Px(3))), g_lined = true, g_button = false;
+    if (Inline()) ImGui::Dummy(ImVec2(0, Px(3))), g_lined = true, g_button = false;
     ImGui::PushStyleColor(ImGuiCol_Text, palette.muted);
     ImGui::PushFont(nullptr, Gamesense() ? 12.0f : Standard() ? 13.5f : 14.0f);
     ImGui::PushTextWrapPos(0);
     ImGui::TextV(format, args);
     ImGui::PopTextWrapPos();
-    if (Original()) ImGui::Dummy(ImVec2(0, Px(7)));
+    if (Inline()) ImGui::Dummy(ImVec2(0, Px(7)));
     ImGui::PopFont();
     ImGui::PopStyleColor();
     va_end(args);

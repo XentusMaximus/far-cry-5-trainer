@@ -781,6 +781,11 @@ static void ViewPage() {
         s.theme = float(theme);
         changed = true;
     }
+    if (theme == ui::kClaudeWare) {
+        static const char* const kLights[] = {"The game's time", "Paper", "Ink"};
+        int light = std::min(std::max(int(s.light), 0), 2);
+        if (ui::Choice("Light", &light, kLights, 3)) s.light = float(light), changed = true;
+    }
     changed |= KeyRow(s, kMenuKey);
     ui::EndCard();
     ui::EndCards();
@@ -1806,30 +1811,95 @@ static bool ConfigBar() {
     return open;
 }
 
+// What is on, for the lower end of the window of ClaudeWare. A click goes to its switch.
+struct OnNow { const char *name, *page, *card, *row; bool (*on)(); };
+static const OnNow* OnNowRow(float room) {
+#define SWITCH(name, page, card, row, setting) {name, page, card, row, [] { return bool(setting); }}
+    static const OnNow kAll[] = {
+        SWITCH("Aimbot", "Aim", "AIMBOT", "Mode", cheats::settings.aimMode),
+        SWITCH("Autoshoot", "Aim", "AUTOSHOOT", nullptr, cheats::settings.aimShoot),
+        SWITCH("Magic bullet", "Aim", "MAGIC BULLET", nullptr, cheats::settings.aimMagic),
+        SWITCH("Kill-aura", "Aim", "KILL-AURA", nullptr, cheats::settings.aura),
+        SWITCH("Autowall", "Aim", "AUTOWALL", nullptr, cheats::settings.aimWall),
+        SWITCH("Spinbot", "Spinbot", "SPINBOT YAW", "Mode", cheats::settings.Spins()),
+        SWITCH("NoClip", "Travel", "NOCLIP", nullptr, cheats::settings.noclip),
+        SWITCH("God mode", "Player", "BODY", "God mode", cheats::settings.god),
+        SWITCH("Ammo", "Player", "WEAPONS", "Infinite ammo", cheats::settings.ammo),
+        SWITCH("Stealth", "Player", "ENEMIES", "Stealth mode", cheats::settings.stealth),
+        SWITCH("One hit kill", "Player", "ENEMIES", "One hit kill", cheats::settings.oneHit),
+        SWITCH("Super speed", "Player", "BODY", "Super speed", cheats::settings.fast),
+        SWITCH("Jump height", "Player", "BODY", "Jump height", cheats::settings.jump),
+        SWITCH("Bunnyhop", "Player", "BODY", "Auto bunnyhop", cheats::settings.hop),
+        SWITCH("Rapid fire", "Player", "WEAPONS", "Rapid fire", cheats::settings.rapid),
+        SWITCH("No spread", "Player", "WEAPONS", "No spread", cheats::settings.noSpread),
+        SWITCH("No recoil", "Player", "WEAPONS", "No recoil", cheats::settings.noRecoil),
+        SWITCH("Hitscan", "Player", "WEAPONS", "Hitscan bullets", cheats::settings.hitscan),
+        SWITCH("Projectiles", "Projectiles", "PROJECTILES", nullptr, cheats::settings.flight),
+        SWITCH("Gravity", "Physics", "GRAVITY", nullptr, cheats::settings.gravity),
+        SWITCH("Wingsuit", "Physics", "WINGSUIT", "Infinite wingsuit", cheats::settings.wings),
+        SWITCH("Slow motion", "Items", "TIME", "Slow motion", cheats::settings.slow),
+        SWITCH("Clock", "Time", "CLOCK", "Time", cheats::settings.clock),
+        SWITCH("Weather", "Time", "WEATHER", "Weather", cheats::settings.weather),
+        SWITCH("Third person", "View", "THIRD PERSON", nullptr, cheats::settings.third),
+        SWITCH("Field of view", "View", "FIELD OF VIEW", nullptr, cheats::settings.fov),
+        SWITCH("No HUD", "View", "GAME'S HUD", "Hide", cheats::settings.hideHud),
+        SWITCH("Own model", "Model", "PLAYER MODEL", "Use my model", avatar::settings.on),
+        SWITCH("Own sky", "Skybox", "SKYBOX", "Use my picture", sky::settings.on),
+        SWITCH("Crosshair", "Crosshair", "CROSSHAIR", nullptr, crosshair::settings.on),
+        SWITCH("Hitmarker", "Hits", "HITMARKER", nullptr, hitmarker::settings.on),
+        SWITCH("Tracers", "Tracers", "YOUR SHOTS", nullptr, visuals::settings.tracers.Any()),
+    };
+#undef SWITCH
+    const float gap = ui::Px(16), more = ui::Px(70), y = ImGui::GetCursorPosY();
+    int count = 0;
+    for (const OnNow& o : kAll) count += o.on();
+    ImGui::PushStyleColor(ImGuiCol_Text, ui::palette.muted);
+    ImGui::TextUnformatted(count ? "On now" : "Nothing is on");
+    ImGui::PopStyleColor();
+    float left = room - ImGui::GetItemRectSize().x;
+    const OnNow* chosen = nullptr;
+    for (const OnNow& o : kAll) {
+        if (!o.on()) continue;
+        const float wide = ImGui::CalcTextSize(o.name).x + gap;
+        ImGui::SameLine(0, gap);
+        ImGui::SetCursorPosY(y);
+        if (left - wide < (count > 1 ? more : 0)) {
+            ImGui::PushStyleColor(ImGuiCol_Text, ui::palette.muted);
+            ImGui::Text("and %d more", count);
+            ImGui::PopStyleColor();
+            break;
+        }
+        if (ui::LinkText(o.name)) chosen = &o;
+        left -= wide;
+        count--;
+    }
+    return chosen;
+}
+
 void DrawMenu() {
-    static const struct Page { const char *section, *name; ui::Icon icon; void (*draw)(); ui::Group group; } kPages[] = {
-        {"World", "Lighting", ui::kSun, LightPage, ui::kWorldGroup},
-        {nullptr, "Time", ui::kClock, TimePage, ui::kWorldGroup},
-        {nullptr, "Things", ui::kDrop, ThingsPage, ui::kWorldGroup},
-        {nullptr, "Picker", ui::kTarget, PickerPage, ui::kWorldGroup},
-        {nullptr, "Textures", ui::kPicture, TexturesPage, ui::kWorldGroup},
-        {nullptr, "Skybox", ui::kDome, SkyPage, ui::kWorldGroup},
-        {"Visuals", "Chams", ui::kPerson, ChamsPage, ui::kVisualsGroup},
-        {nullptr, "ESP", ui::kBox, EspPage, ui::kVisualsGroup},
-        {nullptr, "Local", ui::kHand, LocalPage, ui::kVisualsGroup},
-        {nullptr, "Model", ui::kPerson, ModelPage, ui::kModelGroup},
-        {nullptr, "Tracers", ui::kBullet, TracersPage, ui::kVisualsGroup},
-        {nullptr, "Crosshair", ui::kPlus, CrosshairPage, ui::kVisualsGroup},
-        {nullptr, "Hits", ui::kStrokes, HitmarkerPage, ui::kVisualsGroup},
-        {nullptr, "View", ui::kEye, ViewPage, ui::kVisualsGroup},
-        {"Cheats", "Aim", ui::kCross, AimPage, ui::kAimGroup},
-        {nullptr, "Projectiles", ui::kBullet, ProjectilesPage, ui::kAimGroup},
-        {nullptr, "Player", ui::kShield, PlayerPage, ui::kPlayerGroup},
-        {nullptr, "Travel", ui::kTarget, TravelPage, ui::kPlayerGroup},
-        {nullptr, "Physics", ui::kDrop, PhysicsPage, ui::kPlayerGroup},
-        {nullptr, "Items", ui::kBag, ItemsPage, ui::kPlayerGroup},
-        {nullptr, "Spinbot", ui::kSpin, FunPage, ui::kModelGroup},
-        {"Settings", "Configs", ui::kFile, ConfigsPage, ui::kConfigsGroup},
+    static const struct Page { const char *section, *name; ui::Icon icon; void (*draw)(); ui::Group group; const char* about; } kPages[] = {
+        {"World", "Lighting", ui::kSun, LightPage, ui::kWorldGroup, "The sun, the moon and every lamp in Hope County."},
+        {nullptr, "Time", ui::kClock, TimePage, ui::kWorldGroup, "The hour of the day, and the weather."},
+        {nullptr, "Things", ui::kDrop, ThingsPage, ui::kWorldGroup, "Leaves, grass, smoke and fire in other colors."},
+        {nullptr, "Picker", ui::kTarget, PickerPage, ui::kWorldGroup, "Click anything in the world and give it a color."},
+        {nullptr, "Textures", ui::kPicture, TexturesPage, ui::kWorldGroup, "Your own pictures on the surfaces of the game."},
+        {nullptr, "Skybox", ui::kDome, SkyPage, ui::kWorldGroup, "Another sky, from a picture of yours."},
+        {"Visuals", "Chams", ui::kPerson, ChamsPage, ui::kVisualsGroup, "People, animals and vehicles in clear colors."},
+        {nullptr, "ESP", ui::kBox, EspPage, ui::kVisualsGroup, "Boxes, bones and health, wherever they are."},
+        {nullptr, "Local", ui::kHand, LocalPage, ui::kVisualsGroup, "Your own arms, weapon and body."},
+        {nullptr, "Model", ui::kPerson, ModelPage, ui::kModelGroup, "Play as any character you have a file of."},
+        {nullptr, "Tracers", ui::kBullet, TracersPage, ui::kVisualsGroup, "The way of each bullet, and of what you throw."},
+        {nullptr, "Crosshair", ui::kPlus, CrosshairPage, ui::kVisualsGroup, "Your own, in the middle of the screen."},
+        {nullptr, "Hits", ui::kStrokes, HitmarkerPage, ui::kVisualsGroup, "What you see and hear when a bullet lands."},
+        {nullptr, "View", ui::kEye, ViewPage, ui::kVisualsGroup, "The camera, the weapon and this menu."},
+        {"Cheats", "Aim", ui::kCross, AimPage, ui::kAimGroup, "Who gets hit, and how much help you want."},
+        {nullptr, "Projectiles", ui::kBullet, ProjectilesPage, ui::kAimGroup, "How bullets, arrows and rockets fly."},
+        {nullptr, "Player", ui::kShield, PlayerPage, ui::kPlayerGroup, "What you can survive, and how fast you are."},
+        {nullptr, "Travel", ui::kTarget, TravelPage, ui::kPlayerGroup, "Get anywhere without the walk."},
+        {nullptr, "Physics", ui::kDrop, PhysicsPage, ui::kPlayerGroup, "How strongly the ground pulls."},
+        {nullptr, "Items", ui::kBag, ItemsPage, ui::kPlayerGroup, "Money, perks and what is in your bag."},
+        {nullptr, "Spinbot", ui::kSpin, FunPage, ui::kModelGroup, "Only for looks, best in third person."},
+        {"Settings", "Configs", ui::kFile, ConfigsPage, ui::kConfigsGroup, "Keep your colors, and share them."},
     };
     static int current = 0;
     using ui::Px;
@@ -1849,7 +1919,7 @@ void DrawMenu() {
     g_previewModel = false;
 
     ImVec2 screen = ImGui::GetIO().DisplaySize;
-    ImVec2 window(std::min(Px(ui::CurrentTheme() != ui::kOriginal ? 780 : 940), screen.x), std::min(Px(ui::CurrentTheme() != ui::kOriginal ? 780 : 904), screen.y));
+    ImVec2 window(std::min(Px(ui::ClaudeWare() ? 980 : ui::Original() ? 940 : 780), screen.x), std::min(Px(ui::ClaudeWare() ? 880 : ui::Original() ? 904 : 780), screen.y));
     ImGui::SetNextWindowPos(ImVec2(std::min(Px(60), (screen.x - window.x) / 2), std::min(Px(60), (screen.y - window.y) / 2)), ImGuiCond_FirstUseEver);
     ImGui::SetNextWindowSize(window);
     if (ImGui::Begin("IceWare", nullptr, ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse)) {
@@ -1939,6 +2009,56 @@ void DrawMenu() {
             draw();
             ImGui::EndChild();
             ImGui::PopID();
+        } else if (ui::ClaudeWare()) {
+            // A list of the pages at the left, the title of the page above it, and at the lower end what is on.
+            const float side = Px(196), top = Px(96), foot = Px(46), left = side + Px(22), wide = size.x - left - Px(28);
+            ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(Px(16), Px(22)));
+            ImGui::BeginChild("sidebar", ImVec2(side, 0), ImGuiChildFlags_AlwaysUseWindowPadding, ImGuiWindowFlags_NoScrollbar);
+            ImGui::PopStyleVar();
+            if (ui::Wordmark("IceWare", "ClaudeWare edition")) {
+                cheats::settings.light = float(ui::IsPaper() ? ui::kAlwaysInk : ui::kAlwaysPaper);
+                g_cheatsDirty = true;
+            }
+            ui::Tip(ui::IsPaper() ? "Turn to ink" : "Turn to paper");
+            ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(0, 0));
+            for (int i = 0; i < IM_ARRAYSIZE(kPages); i++) {
+                if (kPages[i].section) ui::TextGroup(kPages[i].section);
+                if (ui::TextItem(kPages[i].name, i == current)) current = i;
+            }
+            ImGui::PopStyleVar();
+            ImGui::EndChild();
+
+            ImGui::SetCursorPos(ImVec2(left, Px(18)));
+            ImGui::BeginChild("bar", ImVec2(wide, Px(62)), 0, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
+            if (search::Open()) search::Field();
+            else {
+                ImGui::SetCursorPos(ImVec2(0, Px(4)));
+                ui::PageHead(kPages[current].name, kPages[current].about);
+                ImGui::SetCursorPos(ImVec2(wide - Px(28), Px(8)));
+                search::Button();
+            }
+            ImGui::EndChild();
+
+            ImGui::SetCursorPos(ImVec2(left, top));
+            results = search::Typed();
+            ImGui::PushID(results ? -1 : current);
+            ImGui::BeginChild("page", ImVec2(wide + Px(16), size.y - top - foot));
+            ui::KeepWidth(Px(16));  // the scrollbar is beside the text
+            draw();
+            ImGui::EndChild();
+            ImGui::PopID();
+
+            ImGui::GetWindowDrawList()->AddRectFilled(ImVec2(at.x + left, at.y + size.y - foot), ImVec2(at.x + left + wide, at.y + size.y - foot + 1), ui::palette.line);
+            char note[48];
+            snprintf(note, sizeof(note), "%s hides this", key);
+            const float noted = ImGui::CalcTextSize(note).x;
+            const float y = std::floor(size.y - (foot + ImGui::GetFontSize()) / 2);
+            ImGui::GetWindowDrawList()->AddText(ImVec2(std::floor(at.x + left + wide - noted), at.y + y), ui::palette.muted, note);
+            ImGui::SetCursorPos(ImVec2(left, y));
+            if (const OnNow* o = OnNowRow(wide - noted - Px(24))) {
+                for (int i = 0; i < IM_ARRAYSIZE(kPages); i++) if (!strcmp(kPages[i].name, o->page)) current = i;
+                ui::Point(o->card, o->row, nullptr);
+            }
         } else {
             const float side = Px(200), top = Px(62);
             ui::OriginalBack(side, top);

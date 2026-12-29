@@ -49,7 +49,7 @@ static const struct { const char* key; float Settings::*value; } kNumbers[] = {
     {"rapidfire.speed", &Settings::rapidSpeed}, {"speed.times", &Settings::fastSpeed}, {"jump.times", &Settings::jumpTimes}, {"slowmotion.times", &Settings::slowSpeed},
     {"fov.degrees", &Settings::degrees}, {"viewmodel.degrees", &Settings::handsDegrees},
     {"viewmodel.right", &Settings::right}, {"viewmodel.forward", &Settings::forward}, {"viewmodel.up", &Settings::up},
-    {"third.back", &Settings::thirdBack}, {"third.right", &Settings::thirdRight}, {"third.up", &Settings::thirdUp}, {"third.key", &Settings::thirdKey}, {"menu.key", &Settings::menuKey}, {"menu.theme", &Settings::theme}, {"crosshair.key", &Settings::crosshairKey}, {"hidehud.key", &Settings::hudKey},
+    {"third.back", &Settings::thirdBack}, {"third.right", &Settings::thirdRight}, {"third.up", &Settings::thirdUp}, {"third.key", &Settings::thirdKey}, {"menu.key", &Settings::menuKey}, {"menu.theme", &Settings::theme}, {"menu.light", &Settings::light}, {"crosshair.key", &Settings::crosshairKey}, {"hidehud.key", &Settings::hudKey},
     {"aim.mode", &Settings::aimMode}, {"aim.part", &Settings::aimPart}, {"aim.degrees", &Settings::aimDegrees}, {"aim.distance", &Settings::aimDistance},
     {"aim.smooth", &Settings::aimSmooth}, {"aim.key", &Settings::aimKey}, {"aim.wall.left", &Settings::aimLeft},
     {"flight.speed", &Settings::flightSpeed}, {"flight.gravity", &Settings::flightGravity}, {"flight.falls", &Settings::flightFalls}, {"flight.straight", &Settings::flightStraight},

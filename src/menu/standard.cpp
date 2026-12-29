@@ -56,13 +56,12 @@ void StandardWatermark(ImDrawList* d, const char* name, const char* const* parts
     float width = first + pad;
     for (int i = 0; i < count; i++) width += std::ceil(font->CalcTextSizeA(size, FLT_MAX, 0, parts[i]).x) + pad;
     const ImVec2 at(std::floor(ImGui::GetIO().DisplaySize.x - width - Px(16)), Px(16)), end = at + ImVec2(width, height);
-    d->AddRectFilled(at, end, IM_COL32(15, 15, 15, 240), Px(6));
-    d->AddRectFilled(at, ImVec2(at.x + first, end.y), palette.accent, Px(6), ImDrawFlags_RoundCornersLeft);
+    d->AddRectFilled(at, end, palette.accent, Px(6));  // like the bar with the title
     const float y = std::floor(at.y + (height - size) / 2);
     d->AddText(font, size, ImVec2(at.x + pad, y), IM_COL32_WHITE, name);
     float x = at.x + first + pad;
     for (int i = 0; i < count; i++) {
-        d->AddText(font, size, ImVec2(x, y), palette.text, parts[i]);
+        d->AddText(font, size, ImVec2(x, y), IM_COL32_WHITE, parts[i]);
         x += std::ceil(font->CalcTextSizeA(size, FLT_MAX, 0, parts[i]).x) + pad;
     }
 }
