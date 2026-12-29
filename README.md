@@ -73,6 +73,8 @@ The [user guide](docs/guide.md) explains every page, and the [player model guide
 | **F7** | Third person. You can set another key on the View page |
 | **F9** | Hide or show the game's HUD. You can set another key on the View page |
 
+The magnifying glass in the menu finds any feature by its name.
+
 **To play without the trainer**, rename `winmm.dll` in the game's folder to `winmm.dll.off`. Always do this before co-op or Arcade.
 
 ## How it works

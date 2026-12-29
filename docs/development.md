@@ -85,6 +85,7 @@ Without the script: `cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release`, t
 `src/menu`: the window
 
 - `menu`: the pages
+- `search`: the search for features. Its list is kept by hand, so add a line for every new card and control
 - `account`: the name and picture from Ubisoft Connect
 - `crosshair`, `hitmarker`: your own crosshair and hitmarker
 - `hitsound`: reads and plays the hit sound
@@ -106,6 +107,7 @@ Without the script: `cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release`, t
 - `tests/model_test.cpp`: checks the names of bones, and tells what was understood of the models it is given
 - `tests/pose_test.cpp`: moves these models like a made-up body (`fake_body.h`) and compares the limbs
 - `tests/configs_test.cpp`: saves, loads and undoes sets of colors
+- `tests/search_check.py`: names every card and control that is missing in the list of the search (`python tests/search_check.py`)
 - `tests/dxbc_test.cpp`: checks the recoloring on compiled shaders
 - `tests/patch_test.cpp`: patches the shaders saved in `bin\shaders` and checks the result
 - `third_party`: Dear ImGui 1.92.5, MinHook 1.3.4, and for EXR pictures the C library of OpenEXR 3.3.5 with libdeflate 1.22 (three small config headers in `openexr/core` are written by hand). Outfit is the font of the ImGui theme. ufbx and cgltf read the files of models

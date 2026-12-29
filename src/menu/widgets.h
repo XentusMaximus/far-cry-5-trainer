@@ -29,14 +29,14 @@ extern Palette palette;
 float Round(float size);  // like Px, for corners: 0 in a theme with square ones
 ImFont* Bold();
 
-enum Icon { kSun, kDrop, kTarget, kPerson, kBox, kShield, kEye, kHand, kBullet, kCross, kSpin, kBag, kPlus, kStrokes, kFile, kPicture, kDome, kClock };
+enum Icon { kSun, kDrop, kTarget, kPerson, kBox, kShield, kEye, kHand, kBullet, kCross, kSpin, kBag, kPlus, kStrokes, kFile, kPicture, kDome, kClock, kSearch, kClose };
 
 // The window of Original: a sidebar at the left and a bar at the top.
 void Logo(const char* name);
 void OriginalBack(float side, float top);
 void SidebarFoot(const char* name, const char* label, const char* value, ID3D11ShaderResourceView* picture);  // a round picture and two lines, at its lower end
 bool BarButton(const char* name, bool disk);
-void BarNote(const char* text);  // at the right end of the bar
+void BarNote(const char* text, float right = 0);  // at the right end of the bar, or that far before it
 void Watermark(const char* name, const char* const* parts, int count, ID3D11ShaderResourceView* picture = nullptr);  // at the top right of the screen, behind the menu
 void Title(const char* text);    // of a page
 void Heading(const char* text);  // a small grey title in the sidebar
@@ -55,10 +55,18 @@ void KeepWidth(float right);  // of the contents of the current window, with or 
 void SidebarNote(const char* text);  // small, at its lower end
 bool PageTab(const char* name, bool selected);  // above a page, one after the other
 bool GroupTab(Group group, bool selected);
-void TabsNote(const char* text);  // small, at the end of the tabs
+void TabsNote(const char* text, float before = 0);  // small, at the end of the tabs
 bool PageButton(const char* name, bool selected, float width);
 void StandardWatermark(ImDrawList* d, const char* name, const char* const* parts, int count);
 void Outlined(ImDrawList* d, ImFont* font, float size, ImVec2 at, ImU32 color, const char* text);  // text with a black edge
+
+// The search, see search.h.
+void DrawIcon(ImDrawList* d, Icon icon, ImVec2 middle, ImU32 color);
+bool IconButton(const char* id, Icon icon);  // a square of 24
+bool ResultRow(const char* name, const char* place, Icon icon, bool selected);
+void Sentence(const char* title, char* out, size_t size);  // "SPEED AND DROP" as "Speed and drop"
+void Point(const char* card, const char* row, const char* under);  // scrolls to a row and lights it up. Without that row to the one it is under, or to its card
+void PointDone();  // once per frame, after the page
 
 void BeginCards();  // two columns of cards
 void NextColumn();

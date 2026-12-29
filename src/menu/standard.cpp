@@ -30,13 +30,13 @@ bool GroupTab(Group group, bool selected) {
     return clicked;
 }
 
-void TabsNote(const char* text) {
+void TabsNote(const char* text, float before) {
     ImDrawList* d = ImGui::GetWindowDrawList();
     const ImVec2 at = ImGui::GetWindowPos();
     const float right = at.x + ImGui::GetWindowWidth();
     d->AddRectFilled(ImVec2(at.x, at.y + Px(20)), ImVec2(right, at.y + Px(20) + 1), ImGui::GetColorU32(ImGuiCol_Border));
     ImGui::PushFont(nullptr, 13);
-    d->AddText(ImFloor(ImVec2(right - ImGui::CalcTextSize(text).x, at.y + Px(3))), palette.muted, text);
+    d->AddText(ImFloor(ImVec2(right - before - ImGui::CalcTextSize(text).x, at.y + Px(3))), palette.muted, text);
     ImGui::PopFont();
 }
 

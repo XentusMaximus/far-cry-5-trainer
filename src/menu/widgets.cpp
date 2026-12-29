@@ -55,6 +55,41 @@ void Glow(ImDrawList* d, ImVec2 at, float r, float strength) {
     for (int i = 6; strength > 0 && i > 0; i--) d->AddCircleFilled(at, r + Px(1.2f) * float(i), ImGui::GetColorU32(IM_COL32(0, 150, 255, 255), 0.045f * strength));
 }
 
+// The row that a search found.
+struct {
+    char card[64], row[64], under[64];
+    double start = -10;
+    int frames;
+    bool inCard, seen, seenBefore;  // this frame, and in the one before
+    bool found;
+} g_point;
+
+bool Same(const char* name, const char* wanted) {
+    const size_t n = size_t(ImGui::FindRenderedTextEnd(name) - name);
+    return n && n == strlen(wanted) && !strncmp(name, wanted, n);
+}
+
+// Lights it up for a moment, and scrolls to it at first.
+void Show(ImRect box, bool whole) {
+    const float age = float(ImGui::GetTime() - g_point.start);
+    if (age < 0.3f || g_point.frames < 6) ImGui::ScrollToRect(ImGui::GetCurrentWindow(), box, ImGuiScrollFlags_KeepVisibleCenterY);
+    const float light = ImSaturate((2.2f - age) / 0.8f) * (0.75f + 0.25f * std::cos(age * 9));
+    ImDrawList* d = ImGui::GetWindowDrawList();
+    if (!whole) box.Expand(ImVec2(Px(4), -1));
+    if (!whole) d->AddRectFilled(box.Min, box.Max, ImGui::GetColorU32(palette.accent, 0.22f * light), Round(5));
+    d->AddRect(box.Min, box.Max, ImGui::GetColorU32(palette.accent, 0.9f * light), Round(whole ? 8 : 5), 0, Px(1.5f));
+}
+
+void PointAt(const char* name, const ImRect& box) {
+    if (!g_point.inCard || g_point.seen) return;
+    if (Same(name, g_point.row)) g_point.seen = true;
+    else if (g_point.seenBefore || !Same(name, g_point.under)) return;
+    g_point.found = true;
+    Show(box, false);
+}
+
+void PointCard(const char* title) { g_point.inCard = ImGui::GetTime() - g_point.start < 2.2 && Same(title, g_point.card); }
+
 constexpr ImU32 kQuiet = IM_COL32(160, 174, 192, 255);  // the names of what is not switched on, in Original
 constexpr float kRow = 38;                               // and how high its rows are
 
@@ -69,6 +104,7 @@ struct Row {
         ImVec2 at = w->DC.CursorPos;
         box = ImRect(at, at + ImVec2(ImGui::GetContentRegionAvail().x, Px(height)));
         middle = at.y + Px(line);
+        PointAt(name, box);
         box.Min.x += indent;
         if (Original()) {
             if (g_lined) w->DrawList->AddLine(at, ImVec2(box.Max.x, at.y), palette.line);
@@ -97,6 +133,36 @@ float FieldWidth(const ImRect& box) { return Standard() ? ImMin(box.GetWidth(), 
 
 bool HasName(const char* name) { return ImGui::FindRenderedTextEnd(name) != name; }
 
+// While a color is dragged, resting on a page or a tab for a moment opens it, so that a color can get
+// from one page to another.
+constexpr ImGuiButtonFlags kOpensOnDrag = ImGuiButtonFlags_PressedOnClickRelease | ImGuiButtonFlags_PressedOnDragDropHold;
+
+ImFont* LoadFont(const wchar_t* file, float spacing = 0, bool merge = false) {
+    wchar_t dir[MAX_PATH];
+    UINT n = GetWindowsDirectoryW(dir, MAX_PATH);
+    if (!n || n > MAX_PATH - 40) return nullptr;
+    wcscat(dir, L"\\Fonts\\");
+    wcscat(dir, file);
+    if (GetFileAttributesW(dir) == INVALID_FILE_ATTRIBUTES) return nullptr;
+    char path[MAX_PATH * 3];
+    if (!WideCharToMultiByte(CP_UTF8, 0, dir, -1, path, sizeof(path), nullptr, nullptr)) return nullptr;
+    ImFontConfig config;
+    config.GlyphExtraAdvanceX = spacing;
+    config.MergeMode = merge;  // into the font before it
+    config.PixelSnapH = spacing != 0;
+    return ImGui::GetIO().Fonts->AddFontFromFileTTF(path, 0, &config);
+}
+
+void SetColors(std::initializer_list<ImGuiCol> which, ImU32 color) {
+    for (ImGuiCol c : which) ImGui::GetStyle().Colors[c] = ImGui::ColorConvertU32ToFloat4(color);
+}
+
+void OriginalStyle();
+void GamesenseStyle();
+void StandardStyle();
+
+}  // namespace
+
 // "SPEED AND DROP" as "Speed and drop".
 void Sentence(const char* title, char* out, size_t size) {
     static const char* const kept[] = {"ESP", "HUD", "FPS"};
@@ -109,10 +175,6 @@ void Sentence(const char* title, char* out, size_t size) {
         for (size_t i = 0, k = strlen(word); i + k <= n; i++)
             if (!strncmp(title + i, word, k) && (!i || title[i - 1] == ' ') && (i + k == n || title[i + k] == ' ')) memcpy(out + i, word, k);
 }
-
-// While a color is dragged, resting on a page or a tab for a moment opens it, so that a color can get
-// from one page to another.
-constexpr ImGuiButtonFlags kOpensOnDrag = ImGuiButtonFlags_PressedOnClickRelease | ImGuiButtonFlags_PressedOnDragDropHold;
 
 void DrawIcon(ImDrawList* d, Icon icon, ImVec2 c, ImU32 color) {
     float u = Px(1), line = Px(1.5f);
@@ -130,6 +192,13 @@ void DrawIcon(ImDrawList* d, Icon icon, ImVec2 c, ImU32 color) {
         d->PathLineTo(c);
         d->PathLineTo(c + ImVec2(3 * u, 1.5f * u));
         d->PathStroke(color, 0, line);
+        break;
+    case kSearch:
+        d->AddCircle(c - ImVec2(1.5f * u, 1.5f * u), 5 * u, color, 0, 1.2f * line);
+        d->AddLine(c + ImVec2(2.2f * u, 2.2f * u), c + ImVec2(7 * u, 7 * u), color, 1.2f * line);
+        break;
+    case kClose:
+        for (float k : {-1.0f, 1.0f}) d->AddLine(c + ImVec2(-5 * u, -5 * k * u), c + ImVec2(5 * u, 5 * k * u), color, line);
         break;
     case kDrop:
         d->PathArcTo(c + ImVec2(0, 2 * u), 4.5f * u, -0.45f, IM_PI + 0.45f);
@@ -237,32 +306,6 @@ void DrawIcon(ImDrawList* d, Icon icon, ImVec2 c, ImU32 color) {
         break;
     }
 }
-
-ImFont* LoadFont(const wchar_t* file, float spacing = 0, bool merge = false) {
-    wchar_t dir[MAX_PATH];
-    UINT n = GetWindowsDirectoryW(dir, MAX_PATH);
-    if (!n || n > MAX_PATH - 40) return nullptr;
-    wcscat(dir, L"\\Fonts\\");
-    wcscat(dir, file);
-    if (GetFileAttributesW(dir) == INVALID_FILE_ATTRIBUTES) return nullptr;
-    char path[MAX_PATH * 3];
-    if (!WideCharToMultiByte(CP_UTF8, 0, dir, -1, path, sizeof(path), nullptr, nullptr)) return nullptr;
-    ImFontConfig config;
-    config.GlyphExtraAdvanceX = spacing;
-    config.MergeMode = merge;  // into the font before it
-    config.PixelSnapH = spacing != 0;
-    return ImGui::GetIO().Fonts->AddFontFromFileTTF(path, 0, &config);
-}
-
-void SetColors(std::initializer_list<ImGuiCol> which, ImU32 color) {
-    for (ImGuiCol c : which) ImGui::GetStyle().Colors[c] = ImGui::ColorConvertU32ToFloat4(color);
-}
-
-void OriginalStyle();
-void GamesenseStyle();
-void StandardStyle();
-
-}  // namespace
 
 const char* const kThemeNames[kThemes] = {"Original", "Gamesense", "ImGui"};
 Palette palette = kPalettes[kOriginal];
@@ -499,9 +542,9 @@ bool BarButton(const char* name, bool disk) {
     return clicked;
 }
 
-void BarNote(const char* text) {
+void BarNote(const char* text, float right) {
     const ImVec2 at = ImGui::GetCursorScreenPos(), size = ImGui::CalcTextSize(text);
-    ImGui::GetWindowDrawList()->AddText(ImFloor(at + ImVec2(ImGui::GetContentRegionAvail().x - size.x, (Px(34) - size.y) / 2)), palette.muted, text);
+    ImGui::GetWindowDrawList()->AddText(ImFloor(at + ImVec2(ImGui::GetContentRegionAvail().x - size.x - right, (Px(34) - size.y) / 2)), palette.muted, text);
     ImGui::Dummy(ImVec2(0, 0));
 }
 
@@ -595,6 +638,43 @@ bool NavItem(const char* name, Icon icon, bool selected) {
     DrawIcon(d, icon, at + ImVec2(Px(20), size.y / 2), palette.accent);
     d->AddText(at + ImVec2(Px(40), (size.y - ImGui::GetFontSize()) / 2), Mix(kQuiet, IM_COL32_WHITE, selected ? 1.0f : 0.55f + on), name);
     return clicked;
+}
+
+// ---------------------------------------------------------------- search
+
+bool IconButton(const char* id, Icon icon) {
+    const ImVec2 at = ImGui::GetCursorScreenPos(), size(Px(24), Px(24));
+    const bool clicked = ImGui::InvisibleButton(id, size);
+    DrawIcon(ImGui::GetWindowDrawList(), icon, at + size * 0.5f, ImGui::IsItemHovered() ? palette.accent : palette.text);
+    return clicked;
+}
+
+bool ResultRow(const char* name, const char* place, Icon icon, bool selected) {
+    const ImVec2 at = ImGui::GetCursorScreenPos(), size(ImGui::GetContentRegionAvail().x, Px(Original() ? 36 : 28));
+    const bool clicked = ImGui::InvisibleButton("row", size);
+    ImDrawList* d = ImGui::GetWindowDrawList();
+    d->AddRectFilled(at, at + size, selected ? (Original() ? IM_COL32(4, 52, 92, 255) : palette.fieldHovered) : palette.field, Round(6));
+    if (selected && !Original()) d->AddRectFilled(at, at + ImVec2(Px(2), size.y), palette.accent);
+    DrawIcon(d, icon, ImFloor(at + ImVec2(Px(20), size.y / 2)), palette.accent);
+    const float y = std::floor(at.y + (size.y - ImGui::GetFontSize()) / 2);
+    d->AddText(ImVec2(at.x + Px(40), y), palette.text, name);
+    d->AddText(ImVec2(std::floor(at.x + size.x - Px(12) - ImGui::CalcTextSize(place).x), y), palette.muted, place);
+    return clicked;
+}
+
+void Point(const char* card, const char* row, const char* under) {
+    snprintf(g_point.card, sizeof(g_point.card), "%s", card);
+    snprintf(g_point.row, sizeof(g_point.row), "%s", row ? row : under ? under : "Enabled");
+    snprintf(g_point.under, sizeof(g_point.under), "%s", under ? under : "");
+    g_point.start = ImGui::GetTime();
+    g_point.frames = 0;
+    g_point.inCard = g_point.seen = g_point.seenBefore = g_point.found = false;
+}
+
+void PointDone() {
+    g_point.frames++;
+    g_point.seenBefore = g_point.seen;
+    g_point.inCard = g_point.seen = g_point.found = false;
 }
 
 // ---------------------------------------------------------------- cards
@@ -722,6 +802,7 @@ static void EndBox() {
 }
 
 void BeginCard(const char* title) {
+    PointCard(title);
     if (Gamesense()) return BeginBox(title);
     if (Standard()) {  // a line with the title in its middle
         char text[64];
@@ -756,6 +837,8 @@ void BeginCard(const char* title) {
 }
 
 void EndCard() {
+    if (g_point.inCard && !g_point.found) Show(ImGui::GetCurrentWindow()->Rect(), true);
+    g_point.inCard = false;
     if (Gamesense()) return EndBox();
     if (Original() && g_button) ImGui::Dummy(ImVec2(0, Px(5)));
     ImGui::PopStyleVar();
@@ -1083,6 +1166,7 @@ bool KeyButton(const char* name, const char* key, bool waits) {
         char label[64];
         snprintf(label, sizeof(label), "%s###%s", waits ? "Press a key..." : key, name);
         const bool clicked = Button(label, waits, Px(110));
+        PointAt(name, ImRect(ImGui::GetItemRectMin(), ImGui::GetItemRectMax()));
         ImGui::SameLine(0, Px(7));
         ImGui::AlignTextToFramePadding();
         ImGui::TextUnformatted(name, ImGui::FindRenderedTextEnd(name));
@@ -1112,7 +1196,7 @@ bool KeyButton(const char* name, const char* key, bool waits) {
     return clicked;
 }
 
-bool Button(const char* name, bool primary, float width) {
+static bool PlainButton(const char* name, bool primary, float width) {
     if (Gamesense()) {
         ImGui::PushFont(g_bold, 13);
         const ImVec2 text = ImGui::CalcTextSize(name, nullptr, true), at = ImGui::GetCursorScreenPos();
@@ -1141,6 +1225,12 @@ bool Button(const char* name, bool primary, float width) {
     if (room) ImGui::PopStyleVar();
     g_button = true;
     if (primary) ImGui::PopStyleColor(3);
+    return clicked;
+}
+
+bool Button(const char* name, bool primary, float width) {
+    const bool clicked = PlainButton(name, primary, width);
+    PointAt(name, ImRect(ImGui::GetItemRectMin(), ImGui::GetItemRectMax()));
     return clicked;
 }
 

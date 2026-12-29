@@ -43,6 +43,7 @@
 #include "game/sky.h"
 #include "cheats/visuals.h"
 #include "preview.h"
+#include "search.h"
 #include "widgets.h"
 
 #include <algorithm>
@@ -1832,6 +1833,17 @@ void DrawMenu() {
     };
     static int current = 0;
     using ui::Px;
+    const int before = current;
+    bool results = false;  // instead of the page
+    // The page, or what the search found.
+    auto draw = [&] {
+        if (!results) return kPages[current].draw();
+        const search::Feature* found = search::Results([](const char* page) {
+            for (const Page& p : kPages) if (!strcmp(p.name, page)) return p.icon;
+            return ui::kSearch;
+        });
+        for (int i = 0; found && i < IM_ARRAYSIZE(kPages); i++) if (!strcmp(kPages[i].name, found->page)) current = i;
+    };
     ImVec2 menuAt, menuSize;
     g_previewGroup = -1;
     g_previewModel = false;
@@ -1871,17 +1883,23 @@ void DrawMenu() {
             const ImVec2 room(size.x - edge * 2 - side - Px(26), size.y - edge * 2 - Px(28));
             ImGui::SetCursorPos(ImVec2(edge + side + Px(20), edge + Px(12)));
             ImGui::BeginChild("tabs", ImVec2(room.x, Px(24)), 0, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
-            for (int i = 0; i < IM_ARRAYSIZE(kPages); i++)
-                if (kPages[i].group == kPages[current].group && ui::PageTab(kPages[i].name, i == current)) current = i;
+            if (search::Open()) search::Field();
+            else {
+                for (int i = 0; i < IM_ARRAYSIZE(kPages); i++)
+                    if (kPages[i].group == kPages[current].group && ui::PageTab(kPages[i].name, i == current)) current = i;
+                ImGui::SetCursorPos(ImVec2(room.x - Px(24), 0));
+                search::Button();
+            }
             ImGui::EndChild();
             ImGui::PopStyleVar();
             ImGui::SetCursorPos(ImVec2(edge + side + Px(20), edge + Px(12) + Px(34)));
-            ImGui::PushID(current);
+            results = search::Typed();
+            ImGui::PushID(results ? -1 : current);
             ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, 0));
             ImGui::BeginChild("page", ImVec2(room.x + Px(6), room.y - Px(20)));  // the scrollbar is beside the cards
             ImGui::PopStyleVar();
             ui::KeepWidth(Px(6));
-            kPages[current].draw();
+            draw();
             ImGui::EndChild();
             ImGui::PopID();
         } else if (ui::Standard()) {
@@ -1890,11 +1908,16 @@ void DrawMenu() {
             const float edge = Px(8);
             ImGui::SetCursorPos(ImVec2(edge, ui::TitleHeight() + Px(5)));
             ImGui::BeginChild("tabs", ImVec2(size.x - edge * 2, Px(24)), 0, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
-            for (int g = 0; g < ui::kGroupCount; g++)
-                if (ui::GroupTab(ui::Group(g), g == group) && g != group) open(g);
-            char note[64];
-            snprintf(note, sizeof(note), "%.0f FPS   %s: show or hide", ImGui::GetIO().Framerate, key);
-            ui::TabsNote(note);
+            if (search::Open()) search::Field();
+            else {
+                for (int g = 0; g < ui::kGroupCount; g++)
+                    if (ui::GroupTab(ui::Group(g), g == group) && g != group) open(g);
+                char note[64];
+                snprintf(note, sizeof(note), "%.0f FPS   %s: show or hide", ImGui::GetIO().Framerate, key);
+                ui::TabsNote(note, Px(28));
+                ImGui::SetCursorPos(ImVec2(size.x - edge * 2 - Px(24), -Px(2)));
+                search::Button();
+            }
             ImGui::EndChild();
             ImGui::SetCursorPosX(edge);
             int count = 0;
@@ -1908,11 +1931,12 @@ void DrawMenu() {
             }
             ImGui::NewLine();
             ImGui::SetCursorPos(ImVec2(edge, ImGui::GetCursorPosY() + Px(2)));
-            ImGui::PushID(current);
+            results = search::Typed();
+            ImGui::PushID(results ? -1 : current);
             const ImVec2 room = ImGui::GetContentRegionAvail();
             ImGui::BeginChild("page", ImVec2(room.x, room.y - Px(8)));
             ui::KeepWidth(Px(9));  // the scrollbar is beside the cards
-            kPages[current].draw();
+            draw();
             ImGui::EndChild();
             ImGui::PopID();
         } else {
@@ -1939,26 +1963,34 @@ void DrawMenu() {
             ImGui::BeginGroup();
             ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(Px(20), Px(14)));
             ImGui::BeginChild("bar", ImVec2(0, top), ImGuiChildFlags_AlwaysUseWindowPadding, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
-            if (ConfigBar()) {
-                for (int i = 0; i < IM_ARRAYSIZE(kPages); i++) if (kPages[i].draw == ConfigsPage) current = i;
+            if (search::Open()) search::Field();
+            else {
+                if (ConfigBar()) {
+                    for (int i = 0; i < IM_ARRAYSIZE(kPages); i++) if (kPages[i].draw == ConfigsPage) current = i;
+                }
+                char note[48];
+                snprintf(note, sizeof(note), "%.0f FPS   End: switch off", ImGui::GetIO().Framerate);
+                ui::BarNote(note, Px(40));
+                ImGui::SetCursorPos(ImVec2(ImGui::GetWindowWidth() - Px(44), (top - Px(24)) / 2));
+                search::Button();
             }
-            char note[48];
-            snprintf(note, sizeof(note), "%.0f FPS   End: switch off", ImGui::GetIO().Framerate);
-            ui::BarNote(note);
             ImGui::EndChild();
             ImGui::PopStyleVar();
             ImGui::SetCursorPos(ImVec2(side, top + 1));
             ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(Px(20), Px(12)));
-            ImGui::PushID(current);  // each page keeps its own scroll position
+            results = search::Typed();
+            ImGui::PushID(results ? -1 : current);  // each page keeps its own scroll position
             ImGui::BeginChild("page", ImVec2(0, 0), ImGuiChildFlags_AlwaysUseWindowPadding);
             ImGui::PopStyleVar();
             ImGui::PopStyleColor();
-            kPages[current].draw();
+            draw();
             ImGui::EndChild();
             ImGui::PopID();
             ImGui::EndGroup();
         }
         ui::DraggedColor();
+        ui::PointDone();
+        if (current != before) search::Close();  // another page was opened
     }
     ImGui::End();
     if (g_previewModel) preview::DrawModel(menuAt, menuSize);

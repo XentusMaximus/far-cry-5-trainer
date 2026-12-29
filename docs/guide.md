@@ -2,6 +2,12 @@
 
 Press **Insert** to show or hide the menu. You can set another key on the View page. While it is open, the mouse and keyboard only control the menu. All settings are saved in the `FarCry5Trainer` folder in the game's `bin` folder (`bin_plus` with Ubisoft+).
 
+## Search for a feature
+
+Click the **magnifying glass** at the top right of the menu and type what you look for. Other words for a feature find it too, such as fov, bhop or wallhack. Click a result, or choose one with the arrow keys and Enter: its page opens and it lights up for a moment. When a feature only appears once something else is on, that switch lights up instead. Escape or the cross closes the search.
+
+![The search in the Original theme](search.png)
+
 ## Recolor the light
 
 Switch on **Recolor** in a card on the **Lighting** page and set its color, strength and brightness. These work without picking anything:
