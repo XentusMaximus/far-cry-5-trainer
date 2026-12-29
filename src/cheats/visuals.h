@@ -44,7 +44,7 @@ struct Style {
 
 // Lines along the way of each bullet.
 struct Tracers {
-    bool mine = false, others = false;
+    bool mine = false, others = false, hitsOnly = false;  // hitsOnly: those that hit something with health
     float mineColor[3] = {0.25f, 0.85f, 1.0f}, othersColor[3] = {1.0f, 0.35f, 0.15f};
     float show = 1.0f, fade = 1.0f;  // seconds after the hit: at full strength, and then until it is gone
     float width = 2;                 // at a height of 1080 pixels
@@ -52,6 +52,8 @@ struct Tracers {
     bool marks = true;               // a cross where a bullet has hit somebody
     float markColor[3] = {1, 1, 1}, markSize = 10;  // pixels from its middle to an end, at a height of 1080
     float markWidth = 2;
+    bool holes = true;               // a box where a bullet went through a surface
+    float holeColor[3] = {1.0f, 0.8f, 0.2f}, holeSize = 12, holeWidth = 1.5f;  // centimeters, and pixels
     bool Any() const { return mine || others; }
 };
 

@@ -15,6 +15,7 @@
 #include "cheats/moves.h"
 #include "cheats/map.h"
 #include "cheats/noclip.h"
+#include "cheats/spawner.h"
 #include "cheats/travel.h"
 #include "game/entities.h"
 #include "backends/imgui_impl_dx11.h"
@@ -205,7 +206,7 @@ void PollInput() {
     static const struct { float cheats::Settings::*key; void (*pressed)(); } kHotkeys[] = {
         {&cheats::Settings::thirdKey, cheats::ToggleThird}, {&cheats::Settings::hudKey, cheats::ToggleHud}, {&cheats::Settings::crosshairKey, crosshair::Toggle},
         {&cheats::Settings::noclipKey, cheats::ToggleNoclip},
-        {&cheats::Settings::markerKey, [] { entities::TravelTo(entities::kToMarker); }}, {&cheats::Settings::lookKey, [] { entities::TravelTo(entities::kToCrosshair); }}};
+        {&cheats::Settings::markerKey, [] { entities::TravelTo(entities::kToMarker); }}, {&cheats::Settings::lookKey, [] { entities::TravelTo(entities::kToCrosshair); }}, {&cheats::Settings::spawnKey, entities::SpawnNext}};
     static bool hotkeyWas[sizeof(kHotkeys) / sizeof(kHotkeys[0])];
     for (size_t i = 0; i < sizeof(kHotkeys) / sizeof(kHotkeys[0]); i++) {
         const int vk = int(cheats::settings.*kHotkeys[i].key);

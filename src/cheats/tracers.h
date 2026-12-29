@@ -14,6 +14,7 @@ struct Shot {
     float ended;  // seconds since it hit something or was gone, 0 while it flies
     bool struck;  // it hit something with health, first at mark. Never the player
     float mark[3];
+    std::vector<std::array<float, 6>> holes;  // where it went through a surface: the place, and the direction the surface faces
 };
 void SetTracers(bool mine, bool others, float keep);  // keep: seconds after its end that a shot is remembered
 void Shots(std::vector<Shot>& out);

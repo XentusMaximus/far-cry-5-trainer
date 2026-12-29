@@ -25,6 +25,8 @@ Without the script: `cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release`, t
 
 - `entities`: reads people, animals and vehicles, their bones, health and hostility, and starts the parts that are switched on
 - `names.cpp`: the names of weapons, in the game's language
+- `archive`: reads single files out of the game's archives
+- `objects`: the list of what can be spawned, with names and kinds
 - `hidden.cpp`: keeps people behind walls drawn
 - `addresses.h`: every address and offset in the game
 - `memory`: reads the game's memory safely, finds its functions and swaps its methods
@@ -68,13 +70,14 @@ Without the script: `cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release`, t
 - `weather`: storms and clear weather, and hiding the effects on the screen
 - `noclip`: flying through everything
 - `travel`: teleports, the lists of outposts and objectives, and fast travel
+- `spawner`: makes things of that list, and removes them
 - `mappick`: travelling to any place that is picked on the game's map
 - `map`: uncovers the map
 - `gravity`: gravity of the player, of people and of things
 - `wingsuit`: the wingsuit without an end
 - `spin`: the spinbot
 - `body`: reads the bones of the player's own body for the model, and hides what the game draws
-- `tracers`: follows bullets for tracers and hitmarkers
+- `tracers`: follows bullets for tracers and hitmarkers, and works out which walls they get through
 - `throws`: works out where a throw will land, and follows what is thrown
 - `melee`: how a bat, shovel or pipe would fly when it is thrown now
 - `visuals`: draws chams, boxes, skeletons, health bars, tracers and the preview
@@ -107,6 +110,7 @@ Without the script: `cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release`, t
 - `tests/rigger_test.cpp`: takes the bones of models away, makes new ones and tells how far they are from the old
 - `tests/model_test.cpp`: checks the names of bones, and tells what was understood of the models it is given
 - `tests/pose_test.cpp`: moves these models like a made-up body (`fake_body.h`) and compares the limbs
+- `tests/objects_test.cpp`: reads made-up archives and a made-up list of objects, or prints the game's own when it is given that file
 - `tests/configs_test.cpp`: saves, loads and undoes sets of colors
 - `tests/search_check.py`: names every card and control that is missing in the list of the search (`python tests/search_check.py`)
 - `tests/dxbc_test.cpp`: checks the recoloring on compiled shaders

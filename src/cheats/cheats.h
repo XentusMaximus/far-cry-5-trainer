@@ -24,6 +24,7 @@ struct Settings {
     // Moving, see entities::Wings. The keys are Windows key codes, or 0.
     bool noclip = false, gravity = false, wings = false, wingsClimb = true;
     float noclipSpeed = 20, noclipKey = 0, markerKey = 0, lookKey = 0;
+    float spawnFar = 30, spawnHeight = 0, spawnTurn = 0, spawnKey = 0;
     float gravityOwn = 1, gravityPeople = 1, gravityThings = 1;  // times the usual
     float wingsCruise = 20, wingsMost = 60, wingsSink = 0, wingsDive = 1, wingsSteep = 60, wingsTurn = 1;
     bool fastTravel = false, map = false, noEffects = false;

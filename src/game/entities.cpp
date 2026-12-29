@@ -320,6 +320,7 @@ void Update(Object* self, float seconds, uint64_t phase, uint64_t unused) {
         FollowAura();
         FollowBurning();
         FollowDummy(self);
+        FollowSpawner(self);
         FollowStorm();
         FollowMap();
         FollowGravity(self, true);
@@ -430,7 +431,7 @@ void Poll() {
         installed = true;
     }
     PollClassics();
-    bool hits = g_oneHit || g_watchHits || g_dummyOn, others = g_dummyOn || g_clockMode || g_auraOn || g_tough || g_burnOn ||
+    bool hits = g_oneHit || g_watchHits || g_dummyOn, others = g_dummyOn || g_spawnerOn || g_clockMode || g_auraOn || g_tough || g_burnOn ||
         g_noclip || g_pullOn || g_wingsOn || g_travelOn || g_mapOn || g_storm || g_noEffects;
     if (hits && Status() == State::kRunning) {
         static bool installed;
@@ -465,7 +466,7 @@ void Poll() {
         if (!installed) InstallTracers();
         installed = true;
     }
-    bool view = v.fov || v.hands || v.third || g_watchSights || g_traceMine || g_gripOn || AimRuns() || g_wallsWatched || g_dummyOn || g_noclip || g_travelOn || g_noBob || g_noHeat || g_fireSpeed != 100 || g_blurOff;
+    bool view = v.fov || v.hands || v.third || g_watchSights || g_traceMine || g_gripOn || AimRuns() || g_wallsWatched || g_dummyOn || g_spawnerOn || g_noclip || g_travelOn || g_noBob || g_noHeat || g_fireSpeed != 100 || g_blurOff;
     if (view && Status() == State::kRunning) {
         static bool installed;
         if (!installed) InstallView();
@@ -476,7 +477,7 @@ void Poll() {
         if (!installed) InstallBob();
         installed = true;
     }
-    if ((AimRuns() || g_wallsWatched || g_dummyOn || g_noclip || g_travelOn) && Status() == State::kRunning) {
+    if ((AimRuns() || g_wallsWatched || g_dummyOn || g_spawnerOn || g_noclip || g_travelOn) && Status() == State::kRunning) {
         static bool installed;
         if (!installed) InstallAim();
         installed = true;

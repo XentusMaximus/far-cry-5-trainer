@@ -20,6 +20,7 @@
 #include "../src/cheats/gravity.cpp"
 #include "../src/cheats/wingsuit.cpp"
 #include "../src/cheats/travel.cpp"
+#include "../src/cheats/spawner.cpp"
 #include "../src/cheats/mappick.cpp"
 #include "../src/cheats/map.cpp"
 #include "../src/cheats/weather.cpp"
@@ -819,6 +820,44 @@ static void TestDummy(uint8_t* base, Fake& player) {
     Put(base, kPhysicsWorld, world); g_player = playerWas; g_damage = damage; g_people = was; g_sight = sightWas; g_oneHitFailed = failed;
 }
 
+static std::vector<uint64_t> g_taken;
+static void TestSpawner(uint8_t* base, Fake& player) {
+    Object* world = At<Object*>(base, kPhysicsWorld); Put(base, kPhysicsWorld, uint64_t(0));
+    auto sightWas = g_sight;
+    auto run = [&](ULONGLONG waited, bool sees = true) {
+        if (g_spawnAsked) g_spawnAsked = GetTickCount64() - waited;
+        g_sight = {{100, 200, 50}, {0, 1, 0}, sees ? player.pawn : nullptr, GetTickCount64()};
+        FollowSpawner(player.pawn);
+        return std::string(SpawnNote());
+    };
+    CHECK(run(0).empty() && !g_spawnerOn);
+    SpawnNext(); CHECK(g_spawnerOn && run(100).empty() && run(400) == "Choose something first.");
+    CHECK(reinterpret_cast<uint8_t*>(g_makeEntity) == base + kSpawnKind.at && reinterpret_cast<uint8_t*>(g_takeEntity) == base + kRemoveEntity.at && reinterpret_cast<uint8_t*>(g_holdEntity) == base + kKeepLoaded.at);
+    static uint64_t s_next = 900, s_held;
+    g_makeEntity = [](uint64_t* id, uint64_t kind, float x, float y, float z, float a, float b, float c) {
+        g_spawnedKind = kind; float all[] = {x, y, z, a, b, c}; memcpy(g_spawned, all, sizeof(all)); *id = s_next++; return id;
+    };
+    g_takeEntity = [](const uint64_t* id) { g_taken.push_back(*id); }; g_holdEntity = [](const uint64_t* id) { s_held = *id; };
+    SetPlace({20, 3, 90}); SetNextSpawn(77, "Truck", false);
+    SpawnNext(); CHECK(run(400) == "Done." && g_spawnedKind == 77 && s_held == 900 && SpawnedNames() == std::vector<std::string>{"Truck"} && !g_spawnAsked);
+    CHECK(std::fabs(g_spawned[0] - 100) < 0.01f && std::fabs(g_spawned[1] - 220) < 0.01f && std::fabs(g_spawned[2] - 53.02f) < 0.1f && std::fabs(std::fabs(g_spawned[5]) - 270) < 0.01f);
+    CHECK(run(400) == "Done." && SpawnedNames().size() == 1);  // only once
+    SetNextSpawn(78, "Bear", true); SpawnNext(); run(400); SetNextSpawn(79, "Barrel", false); SpawnNext(); run(400);
+    CHECK((SpawnedNames() == std::vector<std::string>{"Truck", "Bear", "Barrel"}));
+    SpawnNext(); CHECK(run(2000, false).empty() && run(5100, false) == "Where you look is not known right now." && SpawnedNames().size() == 3);
+    TakeSpawned(kTakeLast); CHECK(run(0) == "Removed." && g_taken == std::vector<uint64_t>{902} && SpawnedNames().size() == 2 && !g_spawnAsked);
+    TakeSpawned(kTakeLooked); CHECK(run(100).empty() && run(400) == "Removed." && g_taken.size() == 2 && g_taken[1] == 900 && SpawnedNames().size() == 1);
+    g_spawnedNow[0].at = {100, 100, 50};  // behind the player
+    TakeSpawned(kTakeLooked); CHECK(run(400) == "That is none of yours." && g_taken.size() == 2);
+    TakeSpawned(kTakeAll); CHECK(run(0) == "Removed." && g_taken.size() == 3 && SpawnedNames().empty());
+    g_spawnedNow.resize(kMostSpawned); SpawnNext(); CHECK(run(400)[0] == '1' && SpawnedNames().size() == kMostSpawned); g_spawnedNow.clear();
+    g_makeEntity = [](uint64_t* id, uint64_t, float, float, float, float, float, float) { *id = ~0ull; return id; };
+    SpawnNext(); CHECK(run(400) == "The game did not make it. Try another one." && SpawnedNames().empty());
+    g_makeEntity = [](uint64_t* id, uint64_t, float, float, float, float, float, float) { *reinterpret_cast<volatile int*>(8) = 1; return id; };
+    SpawnNext(); CHECK(run(400)[0] == 'T' && !g_spawnerWorks); SpawnNext(); CHECK(!g_spawnAsked);
+    InterlockedExchange(&g_spawnerWorks, 1); g_spawnerOn = 0; g_sight = sightWas; Put(base, kPhysicsWorld, world);
+}
+
 static std::vector<uint64_t> g_killed;
 static uint64_t g_killer;
 static void TestAura(uint8_t* base, Fake& player, Fake&) {
@@ -1459,6 +1498,30 @@ static void TestTracers(uint8_t* base, Fake& player, Fake& enemy) {
     CHECK(!shoot({{0, 6}}, true, false) && !shoot({{2, 6}}, true, false) && !shoot({{3, 6}}, true, false) && !shoot({}, false, false));
     CHECK(shoot({{1, 6}}, false, false) && shots[0].ended == 0 && std::fabs(shots[0].mark[1] - 27) < 1);  // went through
     CHECK(g_strikesWork);
+    // Walls, with what they cost. The bullet has 250, and each number of a material takes ten times as much.
+    static uint8_t* materials[8];
+    for (int i = 0; i < 8; i++) { materials[i] = New(0x100); Put(materials[i], kResistance, i * 10); }
+    auto materialWas = g_materialOf; g_materialOf = [](uint8_t n) { return materials[n & 7]; };
+    static void* kinds[4]; kinds[kBodyKindIndex] = reinterpret_cast<void*>(+[](Object*) { return 1; });
+    for (int i = 1; i < 4; i++) Put(bodies[i], 0, kinds);
+    Put(strategy, kEnergyCost, 1.0f);
+    auto walls = [&](std::vector<int> costs, std::vector<std::pair<int, float>> hits, bool stops, float energy = 25) {
+        for (size_t i = 0; i < hits.size(); i++) { Put(found, i * 0x30 + kHitMaterial, uint8_t(costs[i])); Put(found, i * 0x30 + kHitNormal, Vector{0, -1, 0}); }
+        Put(g_list, kBulletEnergy, energy); Put(g_list, kBulletLastBody, -1);
+        return shoot(hits, stops, false);
+    };
+    CHECK(!walls({1, 1, 3}, {{10, 2}, {11, 4}, {12, 7}}, true) && last(0).y == 28 && shots[0].holes.size() == 2 && shots[0].ended > 0);  // the third one stops it
+    CHECK(std::fabs(shots[0].holes[0][1] - 23) < 0.01f && std::fabs(shots[0].holes[1][1] - 25) < 0.01f && shots[0].holes[0][4] == -1);
+    CHECK(!walls({1, 1, 3}, {{12, 7}, {11, 4}, {10, 2}}, true) && last(0).y == 23);  // as the nearest one costs the most
+    CHECK(!walls({2, 2, 2}, {{10, 2}, {10, 4}, {11, 7}}, true) && last(0).y == 28 && shots[0].holes.size() == 2);  // its back is free
+    CHECK(walls({1, 1, 3}, {{10, 2}, {1, 5}, {11, 8}}, true) && std::fabs(shots[0].mark[1] - 26) < 1 && last(0).y == 29);  // through somebody, up to the wall behind them
+    CHECK(!walls({1, 1}, {{10, 2}, {11, 4}}, false) && shots[0].holes.size() == 2 && shots[0].ended == 0);
+    CHECK(!walls({1, 1}, {{10, 2}, {11, 4}}, true) && own(0).y == 31 && shots[0].holes.size() == 2);  // its time was over
+    CHECK(!walls({1}, {{10, 2}}, true, 0) && last(0).y == 23 && shots[0].holes.empty());  // nothing is known: the first one
+    CHECK(g_costsWork);
+    g_materialOf = [](uint8_t) { return reinterpret_cast<uint8_t*>(0x1234); };  // built differently: they end at the first one again
+    CHECK(!walls({1, 1}, {{10, 2}, {11, 4}}, true) && last(0).y == 23 && !g_costsWork && g_tracersWork); g_costsWork = 1;
+    Put(strategy, kEnergyCost, 0.0f); Put(g_list, kBulletEnergy, 0.0f); g_materialOf = materialWas;
     Put(bodies[1], 8, uint64_t(0x1234));  // a body that is built differently only ends the hitmarkers
     CHECK(!shoot({{1, 6}}, true, false) && !g_strikesWork && g_tracersWork && shots.size() == 1);
     g_bullets[0] = &TestBullets;
@@ -2256,6 +2319,7 @@ static void TestAim(uint8_t* base, Fake& player, Fake& enemy) {
         auto realResult = g_rayResult;
         auto realBody = g_bodyOf;
         g_rayResult = [](uint8_t*, int id) -> uint8_t* { return id == 3 ? hits : nullptr; };
+        auto realMaterial = g_materialOf; g_materialOf = [](uint8_t) -> Object* { return nullptr; };
         g_bodyOf = [](uint8_t*, int) -> uint8_t* { return nullptr; };
         g_bullets[0] = [](uint8_t* strategy, float seconds, uint64_t phase, uint64_t) {
             if (!(At<uint32_t>(strategy, kFlying + 0xC) & 0x7fffffff)) return;
@@ -2380,7 +2444,7 @@ static void TestAim(uint8_t* base, Fake& player, Fake& enemy) {
         // Something that is not a list only ends this.
         b.bounces = 2; s_wall = true; Put(hits, 0, uint64_t(0x1234)); fly(b, 1); CHECK(!g_tracersWork && !BallisticsWork() && At<float>(strategy, kEnergyCost) == 1 && g_state == LONG(State::kRunning)); g_bendWorks = 1; g_tracersWork = 1; g_aimWorks = 1;
         SetBallistics({}); Put(values, kFliesSlowly, uint8_t(0)); Put(strategy, kEnergyCost, 0.0f);
-        g_bullets[0] = plain; g_rayResult = realResult; g_bodyOf = realBody;
+        g_bullets[0] = plain; g_rayResult = realResult; g_bodyOf = realBody; g_materialOf = realMaterial;
     }
 
     // Arrows and rockets. The game's own code for angles, and a made-up body.
@@ -3890,6 +3954,7 @@ int main(int argc, char** argv) {
     TestBurning(base);
     TestAura(base, player, enemy);
     TestDummy(base, player);
+    TestSpawner(base, player);
     TestToughVehicle(base, player);
     TestClassics(base, player, enemy);
     TestMoves(base, player, enemy.pawn);

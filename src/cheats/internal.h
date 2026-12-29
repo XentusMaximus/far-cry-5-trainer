@@ -107,6 +107,12 @@ bool IsDummy(uint64_t id);
 bool IsDummysHandle(Object* handle);
 float HurtDummy(float change, bool byPlayer);
 void ShowDummyHealth(Person& p);
+float GroundBelow(Object* pawn, const Vector& at);  // the height of what is below a place
+
+// ---------------------------------------------------------------- spawner.cpp
+
+extern volatile LONG g_spawnerOn;        // something was asked for
+void FollowSpawner(Object* pawn);        // in the update of the player
 
 // ---------------------------------------------------------------- throws.cpp
 
@@ -155,6 +161,9 @@ struct Bullet {  // the parts of the game's own that are used
     Vector place;
     Object* health;         // where the game keeps its health, and how much that was
     float healthy;
+    float energy;           // what is left of its damage
+    int last;               // the body it hit before
+    bool known, stops;      // whether it is known what it gets through, and whether it ends at end
 };
 
 constexpr int kMostBullets = 64;       // of one weapon that are followed at the same time
@@ -214,6 +223,10 @@ bool IsWanted(const Person& p, const Aim& aim);
 bool PartOf(const Person& p, int part, const Vector& from, const Vector& forward, Vector& out);
 
 // How the player looked in the last frame, with the pawn that this was for, or nullptr when that is long ago.
+// What a bullet loses at a thing, see the constants in addresses.h.
+using MaterialOfFn = Object* (*)(uint8_t number);
+extern MaterialOfFn g_materialOf;
+extern ClassFn g_vehicleClass;
 struct Sight { Vector from, forward; Object* pawn; ULONGLONG time; };
 
 // A bullet's way through things: the damage left at the end, and behind the last thing that it gets

@@ -29,8 +29,6 @@ Shoots g_shoots[8];
 Object* g_inHands;
 ULONGLONG g_handsTime;
 
-using MaterialOfFn = Object* (*)(uint8_t number);
-
 MaterialOfFn g_materialOf;
 ClassFn g_vehicleClass;
 volatile LONG g_wallsWork = 1;

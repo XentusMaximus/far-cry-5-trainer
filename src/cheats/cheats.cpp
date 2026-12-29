@@ -14,6 +14,7 @@
 #include "noclip.h"
 #include "projectiles.h"
 #include "spin.h"
+#include "spawner.h"
 #include "travel.h"
 #include "vehicle.h"
 #include "view.h"
@@ -60,6 +61,7 @@ static const struct { const char* key; float Settings::*value; } kNumbers[] = {
     {"look.mode", &Settings::lookMode}, {"look.angle", &Settings::lookAngle}, {"look.speed", &Settings::lookSpeed}, {"look.width", &Settings::lookWidth},
     {"clock", &Settings::clock}, {"clock.hour", &Settings::clockHour}, {"clock.speed", &Settings::clockSpeed}, {"aura.range", &Settings::auraRange}, {"dummy.distance", &Settings::dummyAway},
     {"noclip.speed", &Settings::noclipSpeed}, {"noclip.key", &Settings::noclipKey}, {"marker.key", &Settings::markerKey}, {"look.key", &Settings::lookKey},
+    {"spawn.far", &Settings::spawnFar}, {"spawn.height", &Settings::spawnHeight}, {"spawn.turn", &Settings::spawnTurn}, {"spawn.key", &Settings::spawnKey},
     {"gravity.own", &Settings::gravityOwn}, {"gravity.people", &Settings::gravityPeople}, {"gravity.things", &Settings::gravityThings},
     {"wingsuit.cruise", &Settings::wingsCruise}, {"wingsuit.most", &Settings::wingsMost}, {"wingsuit.sink", &Settings::wingsSink}, {"wingsuit.dive", &Settings::wingsDive},
     {"wingsuit.steep", &Settings::wingsSteep}, {"wingsuit.turn", &Settings::wingsTurn}, {"weather", &Settings::weather}, {"weather.storm", &Settings::storm}};
@@ -114,6 +116,7 @@ void Apply() {
     entities::SetClock(g_suspended ? 0 : int(between(s.clock, 0, 3)), between(s.clockHour, 0, 24), between(s.clockSpeed, 0, 1000));
     entities::SetAura(!g_suspended && s.aura, between(s.auraRange, 1, 500));
     entities::SetNoclip(!g_suspended && s.noclip, between(s.noclipSpeed, 1, 500));
+    entities::SetPlace({between(s.spawnFar, 2, 300), between(s.spawnHeight, -5, 100), between(s.spawnTurn, -180, 180)});
     const bool pulls = !g_suspended && s.gravity;
     entities::SetGravity(pulls ? between(s.gravityOwn, 0.02f, 5) : 1, pulls ? between(s.gravityPeople, -1, 5) : 1, pulls ? between(s.gravityThings, -1, 5) : 1);
     entities::Wings w;

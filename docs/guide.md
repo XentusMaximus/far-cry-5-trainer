@@ -74,10 +74,12 @@ The **Local** page has chams for yourself. **Arms**, **Weapon** and **Body** eac
 
 ## Bullet tracers
 
-The **Tracers** page draws a line along the way of each bullet, from the muzzle to what it hit, curved when the bullet drops. Your shots and everybody else's have their own switch and color.
+The **Tracers** page draws a line along the way of each bullet, from the muzzle to where it ended, curved when the bullet drops. When the bullet gets through a wall, so does the line. Your shots and everybody else's have their own switch and color.
 
 - **Stay for** is how long a line stays after the hit, and **Fade out over** is how long it then takes to disappear.
 - **Show through walls** draws the parts behind something faintly. Without it they are left out.
+- **Hit only** shows only the bullets that hit a person, an animal or anything else with health.
+- **Penetrations** puts a small box on every surface that a bullet with a tracer went through. It has its own color, size and thickness.
 - **Hitmarker** puts a cross where a tracer hits a person, an animal or anything else with health. It fades with its line. The mark over the crosshair is on a page of its own, see below.
 - **Throw prediction** draws the way of dynamite, a grenade, a knife or a melee weapon such as a bat or a shovel while you aim to throw it, up to the first solid thing it hits, with a ring where it lands. Leaves do not stop it. The line changes its color when somebody is in the way. What happens after the first hit, such as bouncing or rolling, is not predicted. The line takes into account that the air slows things down.
 - **Throw tracers** draw the way that a thrown thing really took, with all its bounces, until it is gone or lies still. Yours and everybody else's have their own switch and color. The times and showing through walls are the same as for bullets.
@@ -292,6 +294,18 @@ The **Travel** page:
 - **NoClip**: you fly where you look, through walls and ground. Jump goes up, Ctrl down, Shift is four times as fast. It only works on foot, and the first landing afterwards does not hurt. Close the menu to fly.
 - **Fast travel anywhere**: on the game's map, pick any empty spot the way you pick a settlement and answer the question. It also works where the game forbids fast travel, such as during missions. Travelling in the middle of a mission can confuse the mission.
 - **Reveal the map**: uncovers everything. The game may save this, so the old map is kept in `map-before.bin` beside the DLL and comes back when you switch it off. If you play with several save games, switch it off before you load another one.
+
+## Spawn things
+
+The **Spawner** page puts vehicles, people, animals, weapons, items, props, plants and lights into the world.
+
+![The Spawner page](spawner.png)
+
+- **Objects** is the game's own list, read from your game's files when you open the page. Type a few words to search it, or choose a **Kind**. The names are the game's own, a little tidied up. Point at one to see its full name.
+- **Spawn where I look**, a double click in the list or the **Spawn hotkey** makes the chosen one. When nothing is in the way, it appears on the ground at the distance **Farthest**. **Height** lifts it, **Turned** turns it, and at 0 it faces you.
+- **Spawned** removes the last one, the one you look at, or all of them. 100 at a time are the most.
+- The game can stop for a moment when it loads something for the first time.
+- Things sold for real money, quest items, collectibles and characters of missions are not in the list. What you pick up can stay in your save, so make a copy of it first if that matters to you.
 
 ## Gravity and wingsuit
 

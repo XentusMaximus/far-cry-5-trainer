@@ -61,6 +61,8 @@ uint64_t SomebodyToCopy() {
 
 // The first thing below the place that nobody is made of. It is looked for from a little above the player, so a floor behind
 // a wall is found too, or from above the terrain where that is higher.
+}  // namespace
+
 float GroundBelow(Object* pawn, const Vector& at) {
     static const bool known = Resolve(kTerrainHeight, g_groundAt);
     const float terrain = known && At<Object*>(g_game.base, kTerrain) ? g_groundAt(nullptr, at.x, at.y) : -1;
@@ -92,6 +94,8 @@ float GroundBelow(Object* pawn, const Vector& at) {
     g_dropFilter(filter);
     return best > -1e8f ? best : ground;
 }
+
+namespace {
 
 void TakeAway() {
     const uint64_t id = g_dummy.exchange(kNobody);

@@ -10,6 +10,7 @@
 #include "cheats/gravity.h"
 #include "cheats/map.h"
 #include "cheats/noclip.h"
+#include "cheats/spawner.h"
 #include "cheats/travel.h"
 #include "cheats/weather.h"
 #include "cheats/wingsuit.h"
@@ -168,7 +169,7 @@ void Shots(std::vector<Shot>& out) {
     // Every 4 seconds: one of the player's to the side of the wall, a falling one, one behind the wall towards the camera.
     float age = float(GetTickCount64() % 4000) / 1000;
     if (age > g_keep) return;
-    if (g_mine) out.push_back({{{1000.15f, 2000.6f, 51.4f}, {1002, 2012, 51.8f}}, 2, true, age, true, {1002, 2012, 51.8f}});
+    if (g_mine) out.push_back({{{1000.15f, 2000.6f, 51.4f}, {1002, 2012, 51.8f}}, 2, true, age, true, {1002, 2012, 51.8f}, {{1000.8f, 2004.6f, 51.54f, 0, -1, 0}, {1001.2f, 2007.2f, 51.63f, 0.6f, -0.8f, 0}}});
     if (g_mine) out.push_back({{{1000.15f, 2000.6f, 51.4f}, {999, 2008, 52.6f}, {998, 2016, 52.4f}, {997, 2024, 51}}, 4, true, age, false, {}});
     if (g_others) out.push_back({{{1001.5f, 2020, 51.5f}, {998, 1998, 51}}, 2, false, age, false, {}});
 }
@@ -266,4 +267,16 @@ void Snapshot(std::vector<Person>& out) {
     out.push_back(v);
 }
 
+}  // namespace entities
+
+// The spawner only remembers names here.
+namespace entities {
+static std::vector<std::string> g_fakeSpawned;
+static std::string g_fakeNext;
+void SetPlace(const SpawnPlace&) {}
+void SetNextSpawn(uint64_t, const char* name, bool) { g_fakeNext = name; }
+void SpawnNext() { if (!g_fakeNext.empty()) g_fakeSpawned.push_back(g_fakeNext); }
+void TakeSpawned(Take which) { if (which == kTakeAll) g_fakeSpawned.clear(); else if (!g_fakeSpawned.empty()) g_fakeSpawned.pop_back(); }
+std::vector<std::string> SpawnedNames() { return g_fakeSpawned; }
+const char* SpawnNote() { return g_fakeSpawned.empty() ? "" : "Done."; }
 }  // namespace entities

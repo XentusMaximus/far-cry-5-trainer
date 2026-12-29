@@ -253,7 +253,7 @@ constexpr int kWeaponStrategy = 0x1E0, kEntityShown = 0xE8;  // of the weapon, a
 constexpr float kOnTarget = 0.12f;                           // meters beside the target that still count as on it
 constexpr int kStrategyValues = 0xC0, kGravity = 0x518, kFallsFrom = 0x51C, kWeaponGravity = 0x7E0, kWeaponFallsFrom = 0x7E4;
 constexpr int kBulletStep = 0x1C, kBulletVelocity = 0x34, kBulletAge = 0x4C, kBulletLife = 0x50, kBulletFlown = 0x54;
-constexpr int kBulletEnergy = 0x64;
+constexpr int kBulletEnergy = 0x64, kBulletLastBody = 0x68;  // the body it hit last
 // Of the strategy: what a bullet loses for each hit is this times a number of the thing, which is the second one for what stops everything.
 constexpr int kEnergyCost = 0x710;
 constexpr float kMostCost = 999999;

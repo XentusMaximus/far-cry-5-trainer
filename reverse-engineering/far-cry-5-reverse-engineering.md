@@ -420,6 +420,7 @@ What is in a layer, from what the ways of three throws met in the running game. 
 - **Each hit costs damage** (`0x1DD3320`, in the order of the hits): `iPiercingResistance` of the material x the piercing multiplier. The bullet stops when nothing is left.
 - **The material:** `0xD01A90(byte at +0x23 of the hit)`. Its values are registered in `0x88E4452`: `+0x50` `iPiercingResistance` (whole number), `+0x54` `fTransparency`, `+0x58` `fArrowPiercingAmount`, `+0x5C` `bLaserPierceable`, `+0x5E` `bCanBurn`. Without a material the cost is 100.
 - **Special cases:** a body whose method 2 returns 5 costs 999999 and stops everything. The body that was hit just before (bullet `+0x68`) is free, except for another part (`+0x22` of the hit) of a vehicle.
+- **One update can be the whole way of a bullet**, with every wall in it. To know where a bullet ended, the sum has to be done over all hits of its ray in the order of their distance, starting with the energy at `+0x64` and the last body at `+0x68` before the update. The first hit alone is not the end. The tracers do this (seen in the running game).
 - **The same thing twice:** `0x1DD3320` keeps the last body in the bullet at `+0x68`. Another hit on that body costs nothing, unless it is a vehicle and another part (`0x1DD39C0` to `0x1DD3A19`). So several walls of a building in one piece cost only once, and each separate one costs again.
 - After a fast travel the weapon that was in the hands can be freed while the camera already runs. Pointers from the player's last update must not be used then.
 - The trainer's Autowall follows the same sum along the line to the target, with the synchronous ray and all hits. It works in the running game (seen). The log lines "Autowall: material ..." show it.
@@ -467,7 +468,17 @@ Used by the trainer for one hit kill and the hitmarker. The addresses are from t
 
 - **Spawn:** `0x2FC2A80(&out, archetype, x, y, z, angle x, y, z)`, the scripts' `SpawnEntityFromArchetype_Legacy`. The archetype is a 64 bit number, the angles are in degrees, and out is the entity's number or -1. It loads the archetype (`0xCCB120`) and makes the entity (`0xCEE0E0`) at once.
 - **Archetype of somebody:** `0x2F9E530(&id)`. **Remove:** `0x2FB3140(&id)`. **Keep loaded:** `0x2FA6FD0(&id)`, the scripts' `IgnoreEntityLimiter`.
+- **Anything can be spawned** this way, also what is not loaded: the function loads the archetype itself (`0xCEDCE0`, then method 4 of the loader at `[0x4FAC1A0]`, `0xCCA5B0`, `0x2C9530`), with a short stop. Seen with an animal and a person from the list below.
+- **The list of archetypes:** `generated\worlds\fc5_main\entitylibrary.fcb` in `worlds\farcry5.dat`, 11,009 of them. `worlds\installpkg.dat` has a smaller one.
 - **Test dummy:** a copy of an enemy whose `CPawnAi` update is left out after 1.5 s. In every frame the health and the three part counters get 1,000,000 as the most and twice that as the value.
+
+### The game's archives and binary objects (read with the player's own files)
+
+- **Archives** are pairs in `data_final\pc`: a `.fat` with the list and a `.dat` with the contents. The `.fat` starts with `2TAF`, version 10, and has the number of files at `+0x14`. From `+0x18` there are 20 bytes for each file: upper and lower half of the hash of its name, `size << 2 | packing` (0 none, 2 one LZ4 block), `place >> 3`, and `(place & 7) << 29 | packed size`.
+- **Hash of a name:** CRC64, reflected, with the polynomial `0xD800000000000000`, starting at 0 and without a last step. The name is the lower case path with backslashes.
+- **`.fcb` files:** `nbCF`, version and flags (16 bits each), two counts, and from `+0x10` one object. An object is: number of children, hash of its type, number of fields, the fields (hash of the name, size, value), then its children.
+- **Numbers of children, fields and bytes** take one byte. `0xFF` means that 32 bits follow. `0xFE` means that 32 bits follow which tell how many bytes earlier, counted from this byte, the same thing stands already.
+- **An archetype** (type `0x63243E40`) has the fields `0x1BA57278` (its number, 64 bits), `0x15193718` (class), `0x6EA390DB` (name with its path) and `0xB435B769` (file).
 
 ### Killing somebody, and vehicles
 

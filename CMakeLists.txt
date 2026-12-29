@@ -36,7 +36,7 @@ endif()
 
 set(TRAINER
   src/dllmain.cpp
-  src/game/capture.cpp src/game/avatar.cpp src/game/dxbc.cpp src/game/fade.cpp src/game/log.cpp src/game/model.cpp src/game/picture.cpp src/game/pose.cpp src/game/rigger.cpp src/game/shaders.cpp src/game/sky.cpp src/game/textures.cpp
+  src/game/capture.cpp src/game/avatar.cpp src/game/dxbc.cpp src/game/fade.cpp src/game/log.cpp src/game/archive.cpp src/game/objects.cpp src/game/model.cpp src/game/picture.cpp src/game/pose.cpp src/game/rigger.cpp src/game/shaders.cpp src/game/sky.cpp src/game/textures.cpp
   src/menu/account.cpp src/menu/claudeware.cpp src/menu/configs.cpp src/menu/crosshair.cpp src/menu/custom.cpp src/menu/drawing.cpp src/menu/gamesense.cpp src/menu/hitmarker.cpp src/menu/hitsound.cpp src/menu/input.cpp src/menu/menu.cpp src/menu/preview.cpp src/menu/search.cpp src/menu/standard.cpp src/menu/widgets.cpp
   src/cheats/camo.cpp src/cheats/cheats.cpp src/cheats/labels.cpp src/cheats/visuals.cpp
   ${IMGUI}/imgui.cpp ${IMGUI}/imgui_draw.cpp ${IMGUI}/imgui_tables.cpp ${IMGUI}/imgui_widgets.cpp
@@ -45,7 +45,7 @@ set(TRAINER
 # What reads and changes the game itself
 set(INGAME
   src/game/entities.cpp src/game/hidden.cpp src/game/memory.cpp src/game/names.cpp
-  src/cheats/aim.cpp src/cheats/aura.cpp src/cheats/blur.cpp src/cheats/bob.cpp src/cheats/body.cpp src/cheats/burning.cpp src/cheats/classics.cpp src/cheats/clock.cpp src/cheats/damage.cpp src/cheats/dummy.cpp src/cheats/flight.cpp src/cheats/gravity.cpp src/cheats/grip.cpp src/cheats/hud.cpp src/cheats/map.cpp src/cheats/melee.cpp src/cheats/moves.cpp src/cheats/noclip.cpp src/cheats/penetration.cpp src/cheats/projectiles.cpp src/cheats/reticle.cpp src/cheats/spin.cpp src/cheats/throws.cpp src/cheats/tracers.cpp src/cheats/travel.cpp src/cheats/mappick.cpp src/cheats/vehicle.cpp src/cheats/view.cpp src/cheats/weapons.cpp src/cheats/weather.cpp src/cheats/wingsuit.cpp)
+  src/cheats/aim.cpp src/cheats/aura.cpp src/cheats/blur.cpp src/cheats/bob.cpp src/cheats/body.cpp src/cheats/burning.cpp src/cheats/classics.cpp src/cheats/clock.cpp src/cheats/damage.cpp src/cheats/dummy.cpp src/cheats/flight.cpp src/cheats/gravity.cpp src/cheats/grip.cpp src/cheats/hud.cpp src/cheats/map.cpp src/cheats/melee.cpp src/cheats/moves.cpp src/cheats/noclip.cpp src/cheats/penetration.cpp src/cheats/projectiles.cpp src/cheats/reticle.cpp src/cheats/spawner.cpp src/cheats/spin.cpp src/cheats/throws.cpp src/cheats/tracers.cpp src/cheats/travel.cpp src/cheats/mappick.cpp src/cheats/vehicle.cpp src/cheats/view.cpp src/cheats/weapons.cpp src/cheats/weather.cpp src/cheats/wingsuit.cpp)
 add_library(FarCry5Trainer SHARED ${TRAINER} ${INGAME})
 # The same trainer with made-up people, for the stand-in
 add_library(FarCry5TrainerTest SHARED EXCLUDE_FROM_ALL ${TRAINER} tests/fake_entities.cpp)
@@ -77,6 +77,10 @@ target_link_libraries(patch_test PRIVATE d3dcompiler)
 add_executable(entities_test EXCLUDE_FROM_ALL tests/entities_test.cpp src/game/log.cpp)
 target_include_directories(entities_test PRIVATE src)
 target_link_libraries(entities_test PRIVATE psapi)
+
+# The list of the spawner, from made-up archives or from the game's own list
+add_executable(objects_test EXCLUDE_FROM_ALL tests/objects_test.cpp src/game/archive.cpp src/game/objects.cpp src/game/log.cpp)
+target_include_directories(objects_test PRIVATE src)
 
 add_executable(configs_test EXCLUDE_FROM_ALL tests/configs_test.cpp src/game/dxbc.cpp src/game/fade.cpp src/game/log.cpp src/game/shaders.cpp src/menu/configs.cpp)
 target_include_directories(configs_test PRIVATE src ${IMGUI})

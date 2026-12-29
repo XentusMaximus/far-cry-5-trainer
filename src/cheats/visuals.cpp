@@ -1500,9 +1500,28 @@ std::vector<float> TrailRows() {
     entities::Shots(shots);
     for (const entities::Shot& s : shots) {
         float strength = strengthOf(s);
-        if (strength <= 0) continue;
+        if (strength <= 0 || (t.hitsOnly && !s.struck)) continue;
         const float* c = fade::Now(s.mine ? t.mineColor : t.othersColor);
         line(s.points[0].data(), s.count, c, strength, t.width);
+        for (size_t h = 0; t.holes && h < s.holes.size(); h++) {
+            // A box whose sides follow the surface, as four edges in each of its directions.
+            const float *at = s.holes[h].data(), *n = at + 3, half = t.holeSize / 200;
+            float side[3] = {n[1], -n[0], 0}, size = std::sqrt(side[0] * side[0] + side[1] * side[1]);
+            if (size < 0.01f) side[0] = size = 1, side[1] = 0;
+            for (float& x : side) x /= size;
+            const float up[3] = {n[1] * side[2] - n[2] * side[1], n[2] * side[0] - n[0] * side[2], n[0] * side[1] - n[1] * side[0]};
+            const float* axes[3] = {n, side, up};
+            for (int k = 0; k < 12; k++) {
+                const float *along = axes[k / 4], *a = axes[(k / 4 + 1) % 3], *b = axes[(k / 4 + 2) % 3], x = k & 1 ? half : -half, y = k & 2 ? half : -half;
+                float ends[6];
+                for (int i = 0; i < 3; i++) {
+                    const float middle = at[i] + a[i] * x + b[i] * y;
+                    ends[i] = middle - along[i] * half;
+                    ends[i + 3] = middle + along[i] * half;
+                }
+                line(ends, 2, fade::Now(t.holeColor), strength, t.holeWidth);
+            }
+        }
         if (!t.marks || !s.struck) continue;
         const float *m = fade::Now(t.markColor), end = t.markSize * 0.7071f, start = end * 0.4f;
         for (int i = 0; i < 4; i++) {
@@ -1774,6 +1793,7 @@ void Load(HMODULE self) {
     fade::Add("tracers.mine", settings.tracers.mineColor);
     fade::Add("tracers.others", settings.tracers.othersColor);
     fade::Add("tracers.marks", settings.tracers.markColor);
+    fade::Add("tracers.holes", settings.tracers.holeColor);
     fade::Add("throws.path", settings.throws.pathColor);
     fade::Add("throws.hit", settings.throws.hitColor);
     fade::Add("throws.mine", settings.throws.mineColor);
@@ -1822,6 +1842,13 @@ void Load(HMODULE self) {
             t.marks = v[0] != 0;
             t.markSize = v[1] >= 2 ? std::min(v[1], 60.0f) : 2;
             memcpy(t.markColor, v + 2, 12);
+        }
+        else if (is("tracers.hits", 1)) t.hitsOnly = v[0] != 0;
+        else if (is("tracers.holes", 6)) {
+            t.holes = v[0] != 0;
+            t.holeSize = v[1] >= 1 ? std::min(v[1], 200.0f) : 1;
+            t.holeWidth = v[2] >= 0.5f ? std::min(v[2], 20.0f) : 0.5f;
+            memcpy(t.holeColor, v + 3, 12);
         }
         else if (is("aura.circle", 1)) s.ring.on = v[0] != 0;
         else if (is("aura.color", 3)) memcpy(s.ring.color, v, 12);
@@ -1936,6 +1963,8 @@ void Save() {
     const Circle& o = s.circle;
     fprintf(f, "aim.circle %d\naim.color %f %f %f\naim.found %f %f %f\n", o.on, o.color[0], o.color[1], o.color[2], o.found[0], o.found[1], o.found[2]);
     fprintf(f, "tracers.marks %d %f %f %f %f\n", t.marks, t.markSize, t.markColor[0], t.markColor[1], t.markColor[2]);
+    fprintf(f, "tracers.hits %d\n", t.hitsOnly);
+    fprintf(f, "tracers.holes %d %f %f %f %f %f\n", t.holes, t.holeSize, t.holeWidth, t.holeColor[0], t.holeColor[1], t.holeColor[2]);
     for (int g = 0; g < kStyles; g++) {
         const Style& c = s.groups[g];
         auto color = [&](const char* key, const float (&v)[3]) { fprintf(f, "%s.%s %f %f %f\n", kGroupKeys[g], key, v[0], v[1], v[2]); };

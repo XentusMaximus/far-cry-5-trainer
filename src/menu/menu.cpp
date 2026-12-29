@@ -24,7 +24,9 @@
 #include "cheats/map.h"
 #include "cheats/moves.h"
 #include "cheats/noclip.h"
+#include "cheats/spawner.h"
 #include "cheats/travel.h"
+#include "game/objects.h"
 #include "cheats/weather.h"
 #include "cheats/wingsuit.h"
 #include "cheats/projectiles.h"
@@ -511,11 +513,11 @@ static void ChamsPage() {
 }
 
 // A button that waits for the next key. Escape or a click leaves the key as it is. Only one waits at a time.
-enum Hotkey { kMenuKey, kThirdKey, kCrosshairKey, kHudKey, kNoclipKey, kMarkerKey, kLookKey, kHotkeys };
+enum Hotkey { kMenuKey, kThirdKey, kCrosshairKey, kHudKey, kNoclipKey, kMarkerKey, kLookKey, kSpawnKey, kHotkeys };
 static bool KeyRow(cheats::Settings& s, Hotkey which, const char* label = "Hotkey") {
     static float cheats::Settings::* const kKeys[kHotkeys] = {&cheats::Settings::menuKey, &cheats::Settings::thirdKey, &cheats::Settings::crosshairKey, &cheats::Settings::hudKey,
-                                                              &cheats::Settings::noclipKey, &cheats::Settings::markerKey, &cheats::Settings::lookKey};
-    static const char* const kUsers[kHotkeys] = {"for the menu", "for third person", "for the crosshair", "for the HUD", "for NoClip", "for going to the marker", "for going where you look"};
+                                                              &cheats::Settings::noclipKey, &cheats::Settings::markerKey, &cheats::Settings::lookKey, &cheats::Settings::spawnKey};
+    static const char* const kUsers[kHotkeys] = {"for the menu", "for third person", "for the crosshair", "for the HUD", "for NoClip", "for going to the marker", "for going where you look", "for spawning"};
     static Hotkey waiting;  // which of the buttons waits
     static char problems[kHotkeys][96];
     auto key = [&](int i) { return i == kMenuKey ? cheats::MenuKey() : int(s.*kKeys[i]); };
@@ -1186,6 +1188,98 @@ static void TravelPage() {
     }
 }
 
+// What of the game's list fits the search. Every word of it has to be in the name or the path.
+static const std::vector<int>& Matches(const std::string& text, int kind) {
+    static std::vector<int> found;
+    static std::string before = "?";
+    static int kindBefore;
+    if (text == before && kind == kindBefore) return found;
+    before = text;
+    kindBefore = kind;
+    std::vector<std::string> words(1);
+    for (char c : text) {
+        if (c == ' ' || c == '_') words.emplace_back();
+        else words.back() += c >= 'A' && c <= 'Z' ? char(c + 32) : c;
+    }
+    found.clear();
+    const auto& all = objects::List();
+    for (size_t i = 0; i < all.size(); i++) {
+        bool fits = kind == objects::kAll || all[i].kind == kind;
+        for (const std::string& w : words) fits = fits && all[i].find.find(w) != std::string::npos;
+        if (fits) found.push_back(int(i));
+    }
+    return found;
+}
+
+static void SpawnerPage() {
+    cheats::Settings& s = cheats::settings;
+    static std::string text, chosen;
+    static uint64_t chosenId;
+    static int kind = objects::kAll;
+    bool changed = false;
+    const objects::State state = objects::Load();
+    ui::BeginCards();
+    ui::BeginCard("OBJECTS");
+    std::string typed;
+    if (NameBox("##find", "Search, such as truck or bear", text, typed)) text = typed;
+    ui::Choice("Kind", &kind, objects::kKindNames, objects::kKinds);
+    if (state == objects::kReady) {
+        const std::vector<int>& found = Matches(text, kind);
+        ImGui::BeginChild("objects", ImVec2(0, ui::Px(430)));
+        static size_t shown;
+        static int shownKind = -1;
+        if (shown != found.size() || shownKind != kind) ImGui::SetScrollY(0);
+        shown = found.size();
+        shownKind = kind;
+        ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(ui::Px(8), ui::Px(6)));
+        ImGuiListClipper clipper;
+        clipper.Begin(int(found.size()));
+        while (clipper.Step())
+            for (int i = clipper.DisplayStart; i < clipper.DisplayEnd; i++) {
+                const objects::Object& o = objects::List()[found[i]];
+                ImGui::PushID(found[i]);
+                if (ImGui::Selectable(o.name.c_str(), o.id == chosenId, ImGuiSelectableFlags_AllowDoubleClick)) {
+                    chosenId = o.id;
+                    chosen = o.name;
+                    entities::SetNextSpawn(o.id, o.name.c_str(), o.kind == objects::kVehicles);
+                    if (ImGui::IsMouseDoubleClicked(0)) entities::SpawnNext();
+                }
+                ui::Tip(o.path.c_str());
+                ImGui::PopID();
+            }
+        ImGui::PopStyleVar();
+        ImGui::EndChild();
+        ui::Hint("%d found. A double click spawns it.", int(found.size()));
+    } else {
+        ui::Hint("%s", state == objects::kFailed ? "The game's list of objects could not be read. Details are in FarCry5Trainer.log." : "Reading the game's list...");
+    }
+    ui::EndCard();
+    ui::NextColumn();
+    ui::BeginCard("SPAWN");
+    ui::Hint("%s", chosenId ? chosen.c_str() : "Choose something from the list.");
+    if (ui::Button("Spawn where I look", true)) entities::SpawnNext();
+    if (entities::SpawnNote()[0]) ui::Hint("%s", entities::SpawnNote());
+    changed |= KeyRow(s, kSpawnKey, "Spawn hotkey");
+    changed |= ui::Slider("Farthest", &s.spawnFar, 3, 200, "%.0f m", true);
+    changed |= ui::Slider("Height", &s.spawnHeight, 0, 50, "%.1f m");
+    changed |= ui::Slider("Turned", &s.spawnTurn, -180, 180, "%.0f deg");
+    ui::Hint("It faces you. The game may stop for a moment while it loads something new.");
+    ui::EndCard();
+    ui::BeginCard("SPAWNED");
+    const std::vector<std::string> names = entities::SpawnedNames();
+    if (names.empty()) ui::Hint("Nothing yet.");
+    else ui::Hint("%d of 100, the last one is %s.", int(names.size()), names.back().c_str());
+    if (ui::Button("Remove the last one")) entities::TakeSpawned(entities::kTakeLast);
+    if (ui::Button("Remove what I look at")) entities::TakeSpawned(entities::kTakeLooked);
+    if (ui::Button("Remove all")) entities::TakeSpawned(entities::kTakeAll);
+    ui::EndCard();
+    ui::EndCards();
+    if (changed) {
+        cheats::Apply();
+        g_cheatsDirty = true;
+    }
+}
+
 static void PhysicsPage() {
     cheats::Settings& s = cheats::settings;
     bool changed = false;
@@ -1360,6 +1454,13 @@ static void TracersPage() {
     g_visualsDirty |= ui::Slider("Thickness##marks", &t.markWidth, 0.5f, 10, "%.1f");
     ui::Hint("A cross where a tracer hits a person, an animal or anything else with health.");
     ui::EndCard();
+    ui::BeginCard("PENETRATIONS");
+    g_visualsDirty |= ui::Switch("Enabled##holes", &t.holes);
+    g_visualsDirty |= ui::Color("Color##holes", t.holeColor);
+    g_visualsDirty |= ui::Slider("Box size", &t.holeSize, 2, 100, "%.0f cm", true);
+    g_visualsDirty |= ui::Slider("Thickness##holes", &t.holeWidth, 0.5f, 10, "%.1f");
+    ui::Hint("A small box on every surface that a bullet with a tracer went through.");
+    ui::EndCard();
     ui::NextColumn();
     visuals::Throws& w = visuals::settings.throws;
     ui::BeginCard("THROW PREDICTION");
@@ -1377,6 +1478,8 @@ static void TracersPage() {
     g_visualsDirty |= ui::Slider("Thickness##throws", &w.width, 0.5f, 10, "%.1f");
     ui::EndCard();
     ui::BeginCard("LOOK");
+    g_visualsDirty |= ui::Switch("Hit only", &t.hitsOnly);
+    ui::Hint("Shows only bullets that hit a person, an animal or anything else with health.");
     g_visualsDirty |= ui::Slider("Stay for", &t.show, 0, 10, "%.1f s");
     g_visualsDirty |= ui::Slider("Fade out over", &t.fade, 0, 5, "%.1f s");
     g_visualsDirty |= ui::Slider("Tracer thickness", &t.width, 0.5f, 10, "%.1f");
@@ -1931,6 +2034,7 @@ void DrawMenu() {
         {nullptr, "Projectiles", ui::kBullet, ProjectilesPage, ui::kAimGroup, "How bullets, arrows and rockets fly."},
         {nullptr, "Player", ui::kShield, PlayerPage, ui::kPlayerGroup, "What you can survive, and how fast you are."},
         {nullptr, "Travel", ui::kTarget, TravelPage, ui::kPlayerGroup, "Get anywhere without the walk."},
+        {nullptr, "Spawner", ui::kBox, SpawnerPage, ui::kPlayerGroup, "Put anything the game has in front of you."},
         {nullptr, "Physics", ui::kDrop, PhysicsPage, ui::kPlayerGroup, "How strongly the ground pulls."},
         {nullptr, "Items", ui::kBag, ItemsPage, ui::kPlayerGroup, "Money, perks and what is in your bag."},
         {nullptr, "Spinbot", ui::kSpin, FunPage, ui::kModelGroup, "Only for looks, best in third person."},
