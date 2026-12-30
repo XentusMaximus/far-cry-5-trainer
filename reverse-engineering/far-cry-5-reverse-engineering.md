@@ -285,7 +285,7 @@ The player's body has 570 bones. All 30 of the fingers and 2 toes are found by t
 
 **How the camera sways while standing**
 
-- The player's pawn has a list of view effects at `+0x2E88`, updated in `0x1A7EF80`, with the effects themselves at `+0x30` of it. The sway is the one with the table `0x43E9420`. Its method 1 (`0x1A7E210`) writes six floats at `+0x10`, which go into the animation of the body and from there into the camera's bone. With zeros there the camera stands still (seen).
+- The player's pawn has a list of view effects at `+0x2E88`, updated in `0x1A7EF80`, with the effects themselves at `+0x30` of it. The sway is the one with the table `0x43E9420`. Its method 1 (`0x1A7E210`) writes six floats at `+0x10`, which go into the animation of the body and from there into the camera's bone. With zeros there the camera stands still (from code, tested with an imitated camera, not confirmed in the game).
 - `0x43E93D0` is only the class with its settings, `CFirstPersonCameraSwayData`.
 - Two more places can move the camera: the pawn's state at `+0x528` to `+0x548`, and the list of `CPawnBeautifierComponent` at its `+0x28`. `0xF420B0` adds both to the camera at `+0xD4` and `+0xEC` (from code).
 
@@ -348,7 +348,7 @@ Only read from the code: `0x1DC47E0` (CWeapon method 57) can load the weapon in 
 
 **Sway and bob.** `0x1ABE330(sway, pawn, weapon, seconds, shift, turn)` adds up the sway of the weapon. All of it is multiplied with six floats in the weapon at `+0x5EC` to `+0x603`; with 0 there is none, and the place for aiming stays. `0x1DC09F0` works out the sway of the aim into `+0x4DC`, `+0x4E0`. The hands and weapon hang on the bone `Attachment` (`3602DA6B`), and the shift of method 51 of the pawn goes there. The camera takes its place from the pawn and not from a bone, only its turn comes from one. `0x7E0DA0(skeleton, bone, quaternion*)` reads a bone's turn. In the game the hands swing by about 7 to 56 mm on average (seen).
 
-**Holding the gun still** (seen). The arms and the gun sway because the whole pose of the body does. An extra entry in the animation's list, in the space of the body, can move the bone `Attachment` back to its middle, the same way as the spinbot's pitch. While aiming, the middle has to be measured relative to the view. During a shot the correction must stay as it is: followed at that time, it works against the recoil.
+**Holding the gun still** (tested through the game's own pose code, only partly confirmed in the game). The arms and the gun sway because the whole pose of the body does. An extra entry in the animation's list, in the space of the body, can move the bone `Attachment` back to its middle, the same way as the spinbot's pitch. While aiming, the middle has to be measured relative to the view. During a shot the correction must stay as it is: followed at that time, it works against the recoil.
 
 **Where bullets go.** They fly from the eye to the crosshair, and not along the drawn gun, so holding the gun still does not change where shots land. The extra turn at the weapon's `+0x4C0` and `+0x4CC` is never written by the weapon's own code.
 
