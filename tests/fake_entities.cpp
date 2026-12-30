@@ -18,6 +18,7 @@
 #include "fake_body.h"
 #include "cheats/classics.h"
 #include "cheats/damage.h"
+#include "cheats/kills.h"
 #include "cheats/flight.h"
 #include "cheats/grip.h"
 #include "cheats/hud.h"
@@ -40,7 +41,7 @@ static bool g_wanted;
 void SetWanted(bool wanted) { g_wanted = wanted; }
 void Poll() {}
 void KeepDrawn(const std::vector<Place>&) {}
-void SetCheats(const Cheats& c) { if (c.god || c.ammo || c.noSpread || c.noRecoil || c.noHeat || c.throwables || c.noBob || c.fireSpeed != 1) g_wanted = true; }
+void SetCheats(const Cheats& c) { if (c.god || c.ammo || c.noSpread || c.noRecoil || c.noHeat || c.throwables || c.noBob || c.noSway || c.stillHands || c.fireSpeed != 1) g_wanted = true; }
 void SetClassics(const Classics& c) { if (c.stamina || c.money || c.time != 1 || c.speed != 1) g_wanted = true; }
 void AddTime(int) {}
 void SetMoves(bool, bool, bool) {}
@@ -51,6 +52,20 @@ void WatchHits(bool wanted) { g_watchHits = wanted; }
 float SinceHit() { return g_watchHits ? float(GetTickCount64() % 2000) / 1000 : 1e9f; }
 long HitCount(bool others) { return others ? 0 : long(GetTickCount64() / 2000); }
 bool OneHitWorks() { return true; }
+static bool g_killsWanted;
+void WatchKills(bool wanted, float) { g_killsWanted = wanted; }
+void TryKill() {}
+void Kills(std::vector<Kill>& out) {  // every 6 seconds one in front of the camera, or as old as the file kill-age says
+    out.clear();
+    if (!g_killsWanted) return;
+    float ago = float(GetTickCount64() % 6000) / 1000;
+    uint32_t number = uint32_t(GetTickCount64() / 6000) + 1;
+    if (FILE* f = fopen("kill-age", "r")) {
+        if (fscanf(f, "%f", &ago) == 1) number = 3;
+        fclose(f);
+    }
+    out.push_back({{996.2f, 2006, 50}, {0, 0}, {-0.2f, 0.98f}, true, ago, number});
+}
 void SetHitscan(bool) {}
 void SetBallistics(const Ballistics& b) { if (b.On()) g_wanted = true; }
 bool BallisticsWork() { return true; }

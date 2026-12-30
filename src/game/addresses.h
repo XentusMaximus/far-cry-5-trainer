@@ -130,6 +130,12 @@ constexpr int kPoseParent = 0x24, kRigParent = 0x22, kRigName = 0x28;  // in a b
 // What the pawn's camera is worked out from, besides that bone's turn: how high it is above the pawn, and in the
 // pawn's state a turn around right, forward and up that is added.
 constexpr int kEyeHeight = 0x98, kAddedTurn = 0x534;
+// The game's own sway of the player's view, one of the effects that turn the body's pose and with it that bone. Its update
+// works out a turn and a shift for standing, walking and so on: six floats at kSwayOut.
+constexpr Method kSway = {0x43e9420, 0x1a7e210};
+constexpr int kSwayIndex = 1, kSwayOut = 0x10, kSwayKind = 0xB8;
+// In the camera, from its last update: the turn and the shift that were added to the bone's.
+constexpr int kExtraTurn = 0xD4, kExtraShift = 0xEC;
 constexpr int kPoseBones = 0x98, kPoseNames = 0xD8;  // in a skeleton: its bones, and pairs of name and number
 constexpr int kBoneSize = 0x30, kBonesBehind = 0x28;  // in a bone: how many come after it that hang on it
 constexpr int kLookBone = 0x30;  // in the pawn's state: the bone whose turn the camera takes over
@@ -542,6 +548,10 @@ constexpr int kStorm = 0xD40, kStormTo = 0xD48, kStormNow = 0xD54, kStormSky = 0
 // CPostFxManager: ten running effects for each player.
 constexpr Method kEffectsStep = {0x4406380, 0x1bed3f0};
 constexpr int kEffectsStepIndex = 9, kEffectPlayers = 0x198, kEffectPlayerSize = 0x18, kEffectCount = 10, kEffectSize = 0xA0;
-constexpr int kEffectShown = 8, kEffectStrength = 0x38, kShownStrength = 0x70;
+constexpr int kEffectShown = 8;
+// The parts of an effect: blur, burned colors, color mask, split colors, distortion. Then exposure and bloom.
+constexpr Method kClipWeigh[] = {{0x4298fd0, 0xf32190}, {0x4299450, 0xf32250}, {0x42998d8, 0xf32280}, {0x4299b18, 0xf32310}, {0x4299690, 0xf324e0}};
+constexpr Method kLightStart[] = {{0x42989e0, 0xf30dd0}, {0x4298be0, 0xf30590}}, kLightStop[] = {{0x42989e0, 0xf31780}, {0x4298be0, 0xf312e0}};
+constexpr int kClipWeighIndex = 65, kLightStartIndex = 36, kLightStopIndex = 39, kPartAbove = 0x28, kClipWeight = 0x90;
 
 }  // namespace entities

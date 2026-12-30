@@ -48,7 +48,10 @@ bool IsEnemy(Object* victim) {
 
 float Damage(Object* service, Object* hit, Object** victim, const float* where, Object** other, float most) {
     bool kills = false, ours = false, enemy = false, harmless = false, dummy = false;
-    if ((g_oneHit || g_watchHits || g_dummyOn) && !g_oneHitFailed) {
+    uint64_t id = 0;
+    Object* theirs = *victim;
+    float health = 0;
+    if ((g_oneHit || g_watchHits || g_dummyOn || g_killsOn) && !g_oneHitFailed) {
         auto look = [&] {
             Object* from = At<Object*>(hit, kDamageFrom);
             ours = *victim && IsPlayersHandle(from) && !IsPlayersHandle(*victim);
@@ -62,7 +65,22 @@ float Damage(Object* service, Object* hit, Object** victim, const float* where, 
             if (!InterlockedExchange(&g_oneHitFailed, 1)) Log("Damage: a hit is not built as expected, so one hit kill, the hitmarker and the hit sound are off until the next start");
         }
     }
+    auto alive = [&] {
+        Object* entity = At<Object*>(*victim, 0x10);
+        Object* counters = entity ? Component(entity, g_game.countersClass()) : nullptr;
+        Object* counter = counters ? At<Object*>(counters, 0x48) : nullptr;
+        if (!counter) return;
+        id = At<uint64_t>(entity, 8);
+        health = At<float>(counter, 0x18);  // 0 for who is dead already
+    };
+    if (g_killsOn && ours && !Guarded(alive)) health = 0;
+    // The reference to the victim is used up by the game's function, so there has to be another one until the hit is noted.
+    if (health > 0) InterlockedIncrement(reinterpret_cast<volatile LONG*>(theirs + 8));
     float change = g_damage(service, hit, victim, where, other, most);
+    if (health > 0) {
+        if (change < 0) NoteHurt(id, theirs, kills ? 0 : health + change);
+        InterlockedDecrement(reinterpret_cast<volatile LONG*>(theirs + 8));
+    }
     if (!(change < 0)) return change;  // no damage, or it heals
     if (ours) InterlockedIncrement(&g_hitCount[!enemy]);
     if (ours && !g_lastHit.exchange(GetTickCount64())) Log("Damage: the player's first hit, for %.1f", -change);

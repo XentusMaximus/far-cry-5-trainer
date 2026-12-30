@@ -136,7 +136,7 @@ void Shoot(Object* weapon, Object* pawn) {
     }
     ShotChanges changes;
     bool players = false;
-    if ((g_ammo || g_noSpread || g_noRecoil || g_noHeat || g_noBob) && g_weaponsWork) {
+    if ((g_ammo || g_noSpread || g_noRecoil || g_noHeat || g_noBob || g_noSway || g_stillHands) && g_weaponsWork) {
         auto change = [&] {
             players = IsPlayersHandle(At<Object*>(pawn, 8));
             if (players) {
@@ -313,6 +313,8 @@ void SetCheats(const Cheats& c) {
     InterlockedExchange(&g_noHeat, c.noHeat);
     InterlockedExchange(&g_throwables, c.throwables);
     InterlockedExchange(&g_noBob, c.noBob);
+    InterlockedExchange(&g_noSway, c.noSway);
+    InterlockedExchange(&g_stillHands, c.stillHands);
     InterlockedExchange(&g_fireSpeed, LONG(std::min(std::max(c.fireSpeed, 1.0f), 10.0f) * 100 + 0.5f));
 }
 

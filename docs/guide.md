@@ -63,6 +63,8 @@ Choose a group at the top: hostiles, friendlies, neutral, animals or vehicles. E
 
 The game normally skips people who are fully behind something. With "Show through walls" and the game model on, it draws the shown people anyway, which can cost some frames per second.
 
+Chams, ESP and tracers are drawn below the game's HUD, so they never cover it. The menu, the watermark, your crosshair and your hitmarker stay on top. All of it is part of the game's picture, so it also shows up in game captures and streams, together with your name in the watermark.
+
 This part depends on the game's version. If `FC_m64.dll` is not the known build, it stays off and the page says so.
 
 ## Your own arms, weapon and body
@@ -163,6 +165,15 @@ It does not follow the spread of the weapon. **Hide while aiming** takes it away
 The **Hits** page flashes a mark over the crosshair when you hurt somebody, or anything else with health: with bullets, arrows, explosions or your fists. It is an X at first. Draw your own on the field at the right: the left button draws, the right one erases, and **X** brings the first one back. **Stay for** and **Fade out over** set how long it is seen. The settings are saved in `hitmarker.ini`.
 
 **Hit sound** on the same page plays a sound whenever you hurt an enemy. Tick, Bell and Pop are built in. For your own, put WAV, MP3, M4A or FLAC files into the `sounds` folder beside the DLL and choose one from the list; only the first 10 seconds are used. All pellets of a shotgun make one sound. **Also for animals and others** adds animals, vehicles, neutral people and friends. The settings are saved in `hitsound.ini`.
+
+**Kill effects**, the second tab of the page, shows something where you kill a person, an animal or a vehicle. Both effects can be on together:
+
+- **Lightning**: a bolt strikes them from the sky. Color, thickness and how long it stays can be changed.
+- **Blood splatter**: blood sprays away from you and stays on the ground for a while, with its own color, amount and time.
+
+**Only for enemies** leaves out everybody who is not hostile. **Show one** plays them some meters in front of you, to try them out. The settings are saved in `visuals.ini`.
+
+![The kill effects](kill-effects.png)
 
 ## Your own textures
 
@@ -267,6 +278,8 @@ The **Player** page has the cheats for your body, your weapons and your enemies,
 - **No spread** sends every bullet to the middle of the crosshair, also all pellets of a shotgun. The crosshair itself still opens.
 - **No recoil** stops the aim from climbing. The weapon still moves in your hands.
 - **No camera bob** holds the view still while you walk and run. Your weapon and hands still move. Recoil and other large movements of the camera stay.
+- **No camera sway** holds the view still while you stand. Walking brings it back softly, unless **No camera bob** is on.
+- **No weapon sway** keeps your arms and gun still while you stand or aim, without a jump when it starts and ends. Recoil and reloading look as usual.
 - **No overheat** keeps weapons that get hot, such as mounted guns, cold.
 - **Infinite throwables**: grenades, molotovs, bait and the like are not used up. You need at least one. Thrown shovels and other melee weapons are still gone.
 - **Rapid fire** makes the weapon in your hands fire 1.5 to 5 times as fast, at most 3000 shots a minute. Semi-automatic weapons still need a click for each shot, and weapons that wait for their animation, such as pump or bolt-action ones, keep their pace.

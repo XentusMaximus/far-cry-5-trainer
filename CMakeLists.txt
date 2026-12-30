@@ -38,14 +38,14 @@ set(TRAINER
   src/dllmain.cpp
   src/game/capture.cpp src/game/avatar.cpp src/game/dxbc.cpp src/game/fade.cpp src/game/log.cpp src/game/archive.cpp src/game/objects.cpp src/game/model.cpp src/game/picture.cpp src/game/pose.cpp src/game/rigger.cpp src/game/shaders.cpp src/game/sky.cpp src/game/textures.cpp
   src/menu/account.cpp src/menu/claudeware.cpp src/menu/configs.cpp src/menu/crosshair.cpp src/menu/custom.cpp src/menu/drawing.cpp src/menu/gamesense.cpp src/menu/hitmarker.cpp src/menu/hitsound.cpp src/menu/input.cpp src/menu/menu.cpp src/menu/preview.cpp src/menu/search.cpp src/menu/standard.cpp src/menu/tracermark.cpp src/menu/widgets.cpp
-  src/cheats/camo.cpp src/cheats/cheats.cpp src/cheats/labels.cpp src/cheats/visuals.cpp
+  src/cheats/camo.cpp src/cheats/cheats.cpp src/cheats/killfx.cpp src/cheats/labels.cpp src/cheats/visuals.cpp
   ${IMGUI}/imgui.cpp ${IMGUI}/imgui_draw.cpp ${IMGUI}/imgui_tables.cpp ${IMGUI}/imgui_widgets.cpp
   ${IMGUI}/backends/imgui_impl_dx11.cpp ${IMGUI}/backends/imgui_impl_win32.cpp
   ${MINHOOK}/src/buffer.c ${MINHOOK}/src/hook.c ${MINHOOK}/src/trampoline.c ${MINHOOK}/src/hde/hde64.c)
 # What reads and changes the game itself
 set(INGAME
   src/game/entities.cpp src/game/hidden.cpp src/game/memory.cpp src/game/names.cpp
-  src/cheats/aim.cpp src/cheats/aura.cpp src/cheats/blur.cpp src/cheats/bob.cpp src/cheats/body.cpp src/cheats/burning.cpp src/cheats/classics.cpp src/cheats/clock.cpp src/cheats/damage.cpp src/cheats/dummy.cpp src/cheats/flight.cpp src/cheats/gravity.cpp src/cheats/grip.cpp src/cheats/hud.cpp src/cheats/hudcolors.cpp src/cheats/map.cpp src/cheats/melee.cpp src/cheats/moves.cpp src/cheats/noclip.cpp src/cheats/penetration.cpp src/cheats/projectiles.cpp src/cheats/reticle.cpp src/cheats/spawner.cpp src/cheats/spin.cpp src/cheats/throws.cpp src/cheats/tracers.cpp src/cheats/travel.cpp src/cheats/mappick.cpp src/cheats/vehicle.cpp src/cheats/view.cpp src/cheats/weapons.cpp src/cheats/weather.cpp src/cheats/wingsuit.cpp)
+  src/cheats/aim.cpp src/cheats/aura.cpp src/cheats/blur.cpp src/cheats/bob.cpp src/cheats/hands.cpp src/cheats/body.cpp src/cheats/burning.cpp src/cheats/classics.cpp src/cheats/clock.cpp src/cheats/damage.cpp src/cheats/dummy.cpp src/cheats/flight.cpp src/cheats/gravity.cpp src/cheats/grip.cpp src/cheats/hud.cpp src/cheats/hudcolors.cpp src/cheats/kills.cpp src/cheats/map.cpp src/cheats/melee.cpp src/cheats/moves.cpp src/cheats/noclip.cpp src/cheats/penetration.cpp src/cheats/projectiles.cpp src/cheats/reticle.cpp src/cheats/spawner.cpp src/cheats/spin.cpp src/cheats/throws.cpp src/cheats/tracers.cpp src/cheats/travel.cpp src/cheats/mappick.cpp src/cheats/vehicle.cpp src/cheats/view.cpp src/cheats/weapons.cpp src/cheats/weather.cpp src/cheats/wingsuit.cpp)
 add_library(FarCry5Trainer SHARED ${TRAINER} ${INGAME})
 # The same trainer with made-up people, for the stand-in
 add_library(FarCry5TrainerTest SHARED EXCLUDE_FROM_ALL ${TRAINER} tests/fake_entities.cpp)
@@ -65,7 +65,9 @@ if(MINGW)
   set_target_properties(winmm PROPERTIES PREFIX "" IMPORT_PREFIX "proxy_")
 endif()
 
-add_executable(dx11_app EXCLUDE_FROM_ALL tests/dx11_app.cpp)
+add_executable(dx11_app EXCLUDE_FROM_ALL tests/dx11_app.cpp
+  ${MINHOOK}/src/buffer.c ${MINHOOK}/src/hook.c ${MINHOOK}/src/trampoline.c ${MINHOOK}/src/hde/hde64.c)
+target_include_directories(dx11_app PRIVATE ${MINHOOK}/include)
 target_link_libraries(dx11_app PRIVATE d3d11 dxgi d3dcompiler user32)
 
 add_executable(dxbc_test EXCLUDE_FROM_ALL tests/dxbc_test.cpp src/game/dxbc.cpp)

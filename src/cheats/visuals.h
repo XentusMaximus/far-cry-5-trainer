@@ -3,6 +3,7 @@
 
 #include <string>
 
+#include "killfx.h"
 #include "burning.h"
 #include "hudcolors.h"
 
@@ -99,6 +100,7 @@ struct Settings {
     Circle circle;
     Ring ring;
     HudColors hud;
+    killfx::Settings kills;
     entities::Burning burning;
     float distance = 200;    // meters
     float strength = 0.7f;   // of the chams, 0 to 1
@@ -154,7 +156,11 @@ private:
     UINT m_ref;
 };
 
-// Called once per frame from Present.
+// After a draw of the game's. The first one into the screen's buffer is where what is below the HUD ends, so ours comes next.
+bool WaitsForHud();
+void AfterDraw(ID3D11DeviceContext* context);
+
+// Called once per frame from Present. Draws what could not be drawn below the HUD.
 void Frame(IDXGISwapChain* chain, ID3D11Device* device, ID3D11DeviceContext* context);
 void Reset();  // the device is going away
 

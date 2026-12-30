@@ -8,6 +8,7 @@
 #include <cstdio>
 #include <cstring>
 #include <string>
+#include <MinHook.h>
 static IDXGISwapChain* chain; static ID3D11Device* dev; static ID3D11DeviceContext* ctx;
 static LRESULT CALLBACK Proc(HWND h, UINT m, WPARAM w, LPARAM l) {
     if (m == WM_DESTROY) { PostQuitMessage(0); return 0; }
@@ -26,10 +27,33 @@ static ID3DBlob* Compile(const char* src, const char* model) {
     if (FAILED(D3DCompile(src, strlen(src), 0, 0, 0, "main", model, 0, 0, &b, &e))) { printf("compile: %s\n", e ? (char*)e->GetBufferPointer() : "?"); ExitProcess(1); }
     return b;
 }
+// A stand-in for a game capture: like OBS it patches the start of Present, after the trainer did, and
+// copies the back buffer to capture.ppm there now and then.
+static HRESULT(STDMETHODCALLTYPE* realPresent)(IDXGISwapChain*, UINT, UINT);
+static HRESULT STDMETHODCALLTYPE CapturedPresent(IDXGISwapChain* c, UINT sync, UINT flags) {
+    static int frame;
+    if (++frame % 8 == 0) {
+        ID3D11Texture2D *back, *copy; c->GetBuffer(0, IID_PPV_ARGS(&back));
+        D3D11_TEXTURE2D_DESC d; back->GetDesc(&d); d.Usage = D3D11_USAGE_STAGING; d.BindFlags = 0; d.MiscFlags = 0; d.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+        dev->CreateTexture2D(&d, 0, &copy); ctx->CopyResource(copy, back);
+        D3D11_MAPPED_SUBRESOURCE m;
+        if (SUCCEEDED(ctx->Map(copy, 0, D3D11_MAP_READ, 0, &m))) {
+            std::string out = "P6 " + std::to_string(d.Width) + " " + std::to_string(d.Height) + " 255\n";
+            for (UINT y = 0; y < d.Height; y++) for (UINT x = 0; x < d.Width; x++) out.append((char*)m.pData + y * m.RowPitch + x * 4, 3);
+            ctx->Unmap(copy, 0);
+            if (FILE* f = fopen("capture.ppm", "wb")) { fwrite(out.data(), 1, out.size(), f); fclose(f); }
+        }
+        copy->Release(); back->Release();
+    }
+    return realPresent(c, sync, flags);
+}
 int main(int argc, char** argv) {
+    bool captured = false;
+    for (int i = 1; i < argc; i++) captured |= !strcmp(argv[i], "capture");
     setvbuf(stdout, nullptr, _IONBF, 0);
     LoadLibraryA("uplay_r1_loader64.dll");  // a made-up one, when there is one
-    bool deferred = argc > 1 && !strcmp(argv[1], "deferred");
+    bool deferred = false, hud = false;  // hud: green bars over the picture, as the game draws its HUD
+    for (int i = 1; i < argc; i++) deferred |= !strcmp(argv[i], "deferred"), hud |= !strcmp(argv[i], "hud");
     WNDCLASSW wc = {}; wc.lpfnWndProc = Proc; wc.lpszClassName = L"dx11app"; wc.hInstance = GetModuleHandleW(nullptr);
     RegisterClassW(&wc);
     HWND h = CreateWindowW(L"dx11app", L"dx11app", WS_POPUP | WS_VISIBLE, 0, 0, 800, 600, 0, 0, wc.hInstance, 0);
@@ -37,6 +61,7 @@ int main(int argc, char** argv) {
     d.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT; d.OutputWindow = h; d.SampleDesc.Count = 1; d.Windowed = TRUE;
     HRESULT hr = D3D11CreateDeviceAndSwapChain(0, D3D_DRIVER_TYPE_HARDWARE, 0, 0, 0, 0, D3D11_SDK_VERSION, &d, &chain, &dev, 0, &ctx);
     if (FAILED(hr)) { printf("no device %lx\n", hr); return 1; }
+    void* presentAt = (*(void***)chain)[8];  // read before the trainer changes the table
     printf("app ready\n");
     SetForegroundWindow(h);
     Sleep(4000);  // the loader attaches here, before the shaders are made, as at a real game start
@@ -57,6 +82,7 @@ int main(int argc, char** argv) {
     ID3D11DeviceContext* dc = ctx;
     if (deferred && FAILED(dev->CreateDeferredContext(0, &dc))) { printf("no deferred context\n"); return 1; }
     ID3DBlob* tb = Compile("Texture2D t:register(t0);cbuffer C:register(b0){float4 exposure;};float4 main(float4 p:SV_Position):SV_Target{return t.Load(int3(p.xy,0))*exposure.x;}", "ps_5_0");
+    ID3DBlob* hb = Compile("float4 main():SV_Target{return float4(0.1,0.8,0.2,1);}", "ps_5_0"); ID3D11PixelShader* hudPs; dev->CreatePixelShader(hb->GetBufferPointer(), hb->GetBufferSize(), 0, &hudPs);
     ID3D11PixelShader* tone; dev->CreatePixelShader(tb->GetBufferPointer(), tb->GetBufferSize(), 0, &tone);
     // Four squares at the bottom left show light values under the names that Far Cry 5 uses:
     // sunlight, sky, a lamp and the light from the sky.
@@ -312,8 +338,15 @@ int main(int argc, char** argv) {
         dc->RSSetViewports(1, &vp); dc->OMSetRenderTargets(1, &v, 0); dc->OMSetBlendState(0, 0, ~0u);
         dc->PSSetShader(tone, 0, 0); dc->PSSetConstantBuffers(0, 1, &constants); dc->PSSetShaderResources(0, 1, &hdr[1].srv); dc->Draw(3, 0);
         dc->PSSetShaderResources(0, 1, &noSrv);
+        for (int i = 0; hud && i < 3; i++) {
+            D3D11_VIEWPORT bar = {vp.Width * 0.05f, vp.Height * (0.45f + 0.1f * i), vp.Width * 0.6f, vp.Height * 0.04f, 0, 1};
+            dc->RSSetViewports(1, &bar); dc->PSSetShader(hudPs, 0, 0); dc->Draw(3, 0);
+        }
+        dc->RSSetViewports(1, &vp);
         if (deferred) { ID3D11CommandList* l; dc->FinishCommandList(FALSE, &l); ctx->ExecuteCommandList(l, FALSE); l->Release(); }
         v->Release();
+        static int frames;
+        if (captured && ++frames == 10) { void* at = presentAt; MH_Initialize(); MH_CreateHook(at, (void*)&CapturedPresent, (void**)&realPresent); MH_EnableHook(at); }
         chain->Present(1, 0); Sleep(10);
     }
 }

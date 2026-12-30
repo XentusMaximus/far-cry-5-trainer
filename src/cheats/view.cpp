@@ -233,7 +233,9 @@ void KeepEye(Object* camera) {
 
 void CameraUpdate(Object* camera, float seconds, uint64_t phase, uint64_t unused) {
     BobChanges bob;
-    if (g_noBob && g_bobReady && g_bobWorks && g_viewWorks && g_state == LONG(State::kRunning)) {
+    auto height = [&] { if (camera[kCameraActive]) g_eyeHeight = At<float>(camera, kEyeHeight); };
+    if (g_stillHands) Guarded(height);
+    if ((g_noBob || g_noSway) && g_bobReady && g_bobWorks && g_viewWorks && g_state == LONG(State::kRunning)) {
         auto still = [&] { HoldCameraStill(camera, seconds, bob); };
         if (!Guarded(still)) {
             InterlockedExchange(&g_bobWorks, 0);
@@ -243,6 +245,7 @@ void CameraUpdate(Object* camera, float seconds, uint64_t phase, uint64_t unused
     g_camera(camera, seconds, phase, unused);
     auto putBack = [&] { bob.PutBack(); };
     if (bob.added.at) Guarded(putBack);
+    if (g_noSway && g_bobReady && g_bobWorks) WatchSway(camera);
     if (g_state != LONG(State::kRunning) || !g_viewWorks) return;
     View view = CurrentView();
     if (view.fov || view.hands || g_unlocked) {
@@ -331,8 +334,9 @@ void Hold(Object* pawn, float seconds, uint64_t phase, uint64_t unused) {
     // After the trainer's own shift below, which is added to the last entry of the list.
     struct Bend {
         Object* pawn;
-        ~Bend() { BendWhenTurned(pawn); }
-    } bendAtTheEnd{pawn};
+        float seconds;
+        ~Bend() { StillTheHands(pawn, seconds); BendWhenTurned(pawn); }
+    } bendAtTheEnd{pawn, seconds};
     if (!wanted) return;
     auto change = [&] {
         Object* list = ShiftsOf(pawn);

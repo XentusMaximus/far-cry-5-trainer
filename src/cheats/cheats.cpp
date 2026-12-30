@@ -36,7 +36,7 @@ static bool g_suspended;
 
 static const struct { const char* key; bool Settings::*value; } kKeys[] = {
     {"god", &Settings::god}, {"ammo", &Settings::ammo}, {"nospread", &Settings::noSpread}, {"norecoil", &Settings::noRecoil},
-    {"nooverheat", &Settings::noHeat}, {"throwables", &Settings::throwables}, {"rapidfire", &Settings::rapid}, {"nobob", &Settings::noBob},
+    {"nooverheat", &Settings::noHeat}, {"throwables", &Settings::throwables}, {"rapidfire", &Settings::rapid}, {"nobob", &Settings::noBob}, {"nosway", &Settings::noSway}, {"stillhands", &Settings::stillHands},
     {"stamina", &Settings::stamina}, {"oxygen", &Settings::oxygen}, {"buffs", &Settings::buffs}, {"stealth", &Settings::stealth}, {"jam", &Settings::jam}, {"fishingline", &Settings::line},
     {"money", &Settings::money}, {"perks", &Settings::perks}, {"components", &Settings::components}, {"homeopathics", &Settings::potions}, {"crafting", &Settings::crafting}, {"shop", &Settings::shop},
     {"speed", &Settings::fast}, {"jump", &Settings::jump}, {"noragdoll", &Settings::noRagdoll}, {"bunnyhop", &Settings::hop}, {"sprintfire", &Settings::sprintFire}, {"hitscan", &Settings::hitscan}, {"onehit", &Settings::oneHit}, {"slowmotion", &Settings::slow},
@@ -103,7 +103,7 @@ void Save() {
 
 void Apply() {
     entities::Cheats c;
-    if (!g_suspended) c = {settings.god, settings.ammo, settings.noSpread, settings.noRecoil, settings.noHeat, settings.throwables, settings.noBob, settings.rapid ? settings.rapidSpeed : 1};
+    if (!g_suspended) c = {settings.god, settings.ammo, settings.noSpread, settings.noRecoil, settings.noHeat, settings.throwables, settings.noBob, settings.noSway, settings.stillHands, settings.rapid ? settings.rapidSpeed : 1};
     entities::SetCheats(c);
     const Settings& s = settings;
     entities::Classics classics;

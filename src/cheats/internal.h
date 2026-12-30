@@ -324,7 +324,7 @@ void InstallFlight();
 
 // ---------------------------------------------------------------- bob.cpp
 
-extern volatile LONG g_noBob;
+extern volatile LONG g_noBob, g_noSway;
 extern volatile LONG g_bobReady, g_bobWorks;
 
 // The game's numbers that were changed for one update of the camera.
@@ -345,7 +345,30 @@ struct BobChanges {
 };
 
 void HoldCameraStill(Object* camera, float seconds, BobChanges& changes);
+void WatchSway(Object* camera);  // for the log: what still moves the camera of a player who stands still
 void InstallBob();
+
+// Whether the player has stood and looked at the same place for a moment.
+struct Rest {
+    Vector place, look;
+    float stood = 0, looked = 0;
+    void Next(const Vector& p, const Vector& l, float seconds) {
+        Vector a = p - place, b = l - look;
+        stood += seconds; looked += seconds;
+        if (!(Dot(a, a) < 0.04f * 0.04f)) { place = p; stood = 0; }
+        if (!(Dot(b, b) < 0.01f * 0.01f)) { look = l; looked = 0; }
+    }
+    bool Stands() const { return stood > 0.4f; }
+    bool Looks() const { return looked > 0.3f; }
+};
+
+// ---------------------------------------------------------------- hands.cpp
+
+extern volatile LONG g_stillHands;
+extern volatile float g_eyeHeight;  // of the player's camera above the ground
+Vector Around(const float* q, const Vector& v);  // v turned by a quaternion
+void StillTheHands(Object* pawn, float seconds);  // after the game has worked out how the player holds the weapon
+void InstallHands();
 
 // ---------------------------------------------------------------- spin.cpp
 
@@ -360,6 +383,17 @@ struct Turned {
     ULONGLONG time;
 };
 
+using AddShiftFn = void (*)(Object* component, const void* entry);
+extern AddShiftFn g_addShift;
+// An entry of the list of the animation that turns and shifts bones.
+struct alignas(16) BoneTurn {
+    float turn[4], shift[4];
+    int handle;
+    int16_t bone;
+    uint8_t inBody, unused[9];
+};
+
+static_assert(sizeof(BoneTurn) == kShiftSize, "as in the game");
 using RigOfFn = Object* (*)(Object* component);
 using RigBoneFn = int16_t (*)(Object* rig, uint32_t name);
 extern RigOfFn g_rigOf;
@@ -418,6 +452,13 @@ void InstallReticle();
 
 extern volatile LONG g_oneHit, g_watchHits;
 void InstallDamage();
+
+// ---------------------------------------------------------------- kills.cpp
+
+extern volatile LONG g_killsOn;
+void NoteHurt(uint64_t id, Object* handle, float left);
+void NoteDead(uint64_t id, const Vector* at);
+void FollowKills(Object* pawn);  // in the update of the player
 
 // ---------------------------------------------------------------- weapons.cpp
 

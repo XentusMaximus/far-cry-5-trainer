@@ -385,15 +385,56 @@ struct PresentScope {
     ~PresentScope() { TlsSetValue(g_presentDepth, LPVOID(depth)); }
 };
 
-HRESULT STDMETHODCALLTYPE HookedPresent(IDXGISwapChain* chain, UINT sync, UINT flags) {
+// Capture programs (OBS, Discord) and overlays patch the start of Present after us, so they copy the
+// picture before HookedPresent draws the menu. The game finds Present through the swap chain's table of
+// methods, so with our function in the table we draw first, and the capture sees the finished picture.
+PresentFn g_tablePresent;  // what the table held before
+Present1Fn g_tablePresent1;
+
+HRESULT STDMETHODCALLTYPE FirstPresent(IDXGISwapChain* chain, UINT sync, UINT flags) {
     PresentScope scope;
     if (scope.depth == 0 && !(flags & DXGI_PRESENT_TEST)) LogDrawn(), Render(chain);
+    return g_tablePresent(chain, sync, flags);
+}
+
+HRESULT STDMETHODCALLTYPE FirstPresent1(IDXGISwapChain1* chain, UINT sync, UINT flags, const DXGI_PRESENT_PARAMETERS* params) {
+    PresentScope scope;
+    if (scope.depth == 0 && !(flags & DXGI_PRESENT_TEST)) LogDrawn(), Render(chain);
+    return g_tablePresent1(chain, sync, flags, params);
+}
+
+template <class Fn> bool SwapInTable(void** slot, Fn detour, Fn& before) {
+    DWORD old;
+    if (!VirtualProtect(slot, sizeof(void*), PAGE_READWRITE, &old)) return false;
+    before = reinterpret_cast<Fn>(*slot);
+    InterlockedExchangePointer(slot, reinterpret_cast<void*>(detour));
+    VirtualProtect(slot, sizeof(void*), old, &old);
+    return true;
+}
+
+// Called from the patched Present. Coming here without passing the table first means that it isn't
+// ours yet, or that another program put its own function there; that one is left alone.
+void DrawBeforeCaptures(IDXGISwapChain* chain) {
+    static LONG tried;
+    if (InterlockedExchange(&tried, 1)) return;
+    bool ok = SwapInTable(*reinterpret_cast<void***>(chain) + 8, &FirstPresent, g_tablePresent);
+    IDXGISwapChain1* newer = nullptr;
+    if (ok && SUCCEEDED(chain->QueryInterface(IID_PPV_ARGS(&newer)))) {
+        if (g_present1) SwapInTable(*reinterpret_cast<void***>(newer) + 22, &FirstPresent1, g_tablePresent1);
+        newer->Release();
+    }
+    Log(ok ? "The menu is drawn before captures" : "The menu can't be drawn before captures");
+}
+
+HRESULT STDMETHODCALLTYPE HookedPresent(IDXGISwapChain* chain, UINT sync, UINT flags) {
+    PresentScope scope;
+    if (scope.depth == 0 && !(flags & DXGI_PRESENT_TEST)) LogDrawn(), Render(chain), DrawBeforeCaptures(chain);
     return g_present(chain, sync, flags);
 }
 
 HRESULT STDMETHODCALLTYPE HookedPresent1(IDXGISwapChain1* chain, UINT sync, UINT flags, const DXGI_PRESENT_PARAMETERS* params) {
     PresentScope scope;
-    if (scope.depth == 0 && !(flags & DXGI_PRESENT_TEST)) LogDrawn(), Render(chain);
+    if (scope.depth == 0 && !(flags & DXGI_PRESENT_TEST)) LogDrawn(), Render(chain), DrawBeforeCaptures(chain);
     return g_present1(chain, sync, flags, params);
 }
 
@@ -537,6 +578,10 @@ struct DrawHook {
             if (!kDispatch && avatar::Active() && !InPresent()) {
                 PresentScope ours;
                 avatar::AfterDraw(context);
+            }
+            if (!kDispatch && visuals::WaitsForHud() && !InPresent()) {
+                PresentScope ours;
+                visuals::AfterDraw(context);
             }
             return;
         }

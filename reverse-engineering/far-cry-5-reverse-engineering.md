@@ -1,6 +1,6 @@
 # Far Cry 5: reverse engineering notes
 
-What was found out about the game while building the trainer, for continuing the work later. Last updated 2026-12-28.
+What was found out about the game while building the trainer, for continuing the work later. Last updated 2026-12-30.
 
 - **Build:** `FC_m64.dll` with time stamp 1743608884, 250,234,888 bytes, SHA-256 `00833fae4d5d70213158a146ca98439b28a8e962b934885ecccd906204880af2` (Ubisoft Connect). **Every address below is only right for this build and the Ubisoft+ one, see section 1.**
 - **Addresses** are offsets from the start of `FC_m64.dll` in memory. In a disassembler add the image base `0x180000000`.
@@ -283,6 +283,12 @@ The player's body has 570 bones. All 30 of the fingers and 2 toes are found by t
 
 **Where the picture starts.** `+0x0C` of the render camera is the distance of the near plane, 0.10 m, and `+0x10` the far one. The arms and the gun use it too. With a wide view of the hands, the back of a gun is nearer than that and is cut off. The trainer writes 0.03 m after method 38 while the arms are shown, and the cut is gone (seen). The value stays there and is copied to the second render camera, so it has to be put back.
 
+**How the camera sways while standing**
+
+- The player's pawn has a list of view effects at `+0x2E88`, updated in `0x1A7EF80`, with the effects themselves at `+0x30` of it. The sway is the one with the table `0x43E9420`. Its method 1 (`0x1A7E210`) writes six floats at `+0x10`, which go into the animation of the body and from there into the camera's bone. With zeros there the camera stands still (seen).
+- `0x43E93D0` is only the class with its settings, `CFirstPersonCameraSwayData`.
+- Two more places can move the camera: the pawn's state at `+0x528` to `+0x548`, and the list of `CPawnBeautifierComponent` at its `+0x28`. `0xF420B0` adds both to the camera at `+0xD4` and `+0xEC` (from code).
+
 **How the field of view reaches the picture**
 
 - The camera keeps what it worked out last at `+0x11C` (world) and `+0x120` (hands). `+0x124` is used for both when it is above 0.
@@ -341,6 +347,10 @@ To find the pouch of a thrown item or gadget: method 27 of its descriptor (item 
 Only read from the code: `0x1DC47E0` (CWeapon method 57) can load the weapon in the hand from its pouch with reason 0, with the pouch's number in the weapon's values at `+0x318`. This was not seen for thrown things.
 
 **Sway and bob.** `0x1ABE330(sway, pawn, weapon, seconds, shift, turn)` adds up the sway of the weapon. All of it is multiplied with six floats in the weapon at `+0x5EC` to `+0x603`; with 0 there is none, and the place for aiming stays. `0x1DC09F0` works out the sway of the aim into `+0x4DC`, `+0x4E0`. The hands and weapon hang on the bone `Attachment` (`3602DA6B`), and the shift of method 51 of the pawn goes there. The camera takes its place from the pawn and not from a bone, only its turn comes from one. `0x7E0DA0(skeleton, bone, quaternion*)` reads a bone's turn. In the game the hands swing by about 7 to 56 mm on average (seen).
+
+**Holding the gun still** (seen). The arms and the gun sway because the whole pose of the body does. An extra entry in the animation's list, in the space of the body, can move the bone `Attachment` back to its middle, the same way as the spinbot's pitch. While aiming, the middle has to be measured relative to the view. During a shot the correction must stay as it is: followed at that time, it works against the recoil.
+
+**Where bullets go.** They fly from the eye to the crosshair, and not along the drawn gun, so holding the gun still does not change where shots land. The extra turn at the weapon's `+0x4C0` and `+0x4CC` is never written by the weapon's own code.
 
 **Fire rate.** The player's firing state (table `0x44BC758`, start `0x20E5910`) calls `0x1D96C60` directly and not through the table, so a swapped slot 46 has no effect.
 
@@ -460,6 +470,7 @@ Used by the trainer for one hit kill and the hitmarker. The addresses are from t
 - **CDamageData:** `+0x40` source or weapon, `+0x50` who did it, `+0x58` crc32 of the type, `+0x5C` type, `+0xA0` and `+0xA4` amount.
 - **Health counter:** table `0x42BE9C8`, method 6 (`0x108E340`) sets the value. `+0x08` owner, `+0x18` value, `+0x1C` most.
 - **Hitmarker:** the same method tells when the player hurts somebody: `+0x50` of the `CDamageData` is the player's handle, the victim is not the player, and the result is below 0. The victim's handle has to be read before the game's function is called, because that gives it back. Confirmed in the running game.
+- **Noticing a kill** (seen): the result of method 24 comes before the factors for headshots and armor, so it can be smaller than the health although the hit kills. Somebody the player has hurt has to be watched for a few seconds until the health is 0.
 - **Do not write 0 into the counter to kill.** The game decides about death from its own copy of the result and then calls method 111 of the component, so the person would stay standing with no health. Returning a very large damage from method 24 goes the normal way.
 - **Animals that cannot die:** byte `+0x230` keeps the health at 0.1 or more, but only in `CFCXCountersComponentAnimal` (`0x1119B06`). **Never write it for people:** in `CFCXCountersComponentAI` there is a pointer at that place, and the game crashes at the next hit (seen).
 - **Parts of the body of people:** `CFCXCountersComponentAI` (table `0x42E00D0`) has pointers to three more `CCounter` at `+0x228`, `+0x230` and `+0x238`, made in `0x9ACA420`. Their damage method `0x1119C70` lets somebody die when one of the three is used up, whatever health is left, and some hits, such as takedowns, take the most health (`+0x1C`) at once.
@@ -838,6 +849,10 @@ From code. Effects such as those of drugs are named and run on a person.
 - **Where the results go:** the clips fill one description of the whole screen, built in `0x84BCFA0`: `+0xA0` blur, `+0x100` color mask, `+0x150` split colors (`RGBSeparation`), `+0x1A0` color burn, `+0x1D0` distortion, `+0x210` motion blur. Each is a class `CDescPostFx...`. The renderer has a class `CScenePostFx...` for each, like the one for the depth of field.
 - **Ideas for a switch, none tried:** set the strength at `+0x38` of each running effect to 0 in every frame, before method 9 runs. Or switch off the kinds in the renderer in the same way as the depth of field, where byte `+0x10` is the switch. The strength is the first one to try, because effects still start and end normally for the game.
 
+- **Why the weight alone is not enough:** a new strength (`0x1BE0470`, then `0x1B95060`) writes the weight again later in the same frame, for example in drugged water. The safe place is the clip itself, right before it is used: its method 65 gets its weight at the clip's `+0x90`. That is `0x4298FD0` for blur, `0x4299450` for burn, `0x42998D8` for the mask, `0x4299B18` for split colors and `0x4299690` for distortion.
+- Exposure (`0x42989E0`) and bloom (`0x4298BE0`) ignore the weight. Their methods 36 (start) and 39 (stop) have to be skipped, both or neither.
+- The same clips are used for other things too, so only the ones in the manager's list should be hidden. The top of a clip's sequence is at `+0x28`. (The clips are from code and tested on both builds.)
+
 **The Ubisoft+ build:** the functions named in 10e to 10g were compared with it. They are at the same addresses, except for places inside the protected part of the file (from `0x57CE000` on), such as `0x82F1418` and `0x84BCFA0`. Those differ and must not be used as addresses.
 
 ## 11. Rendering
@@ -906,7 +921,8 @@ From code and from a recorded frame of the real game (2560x1440, about 860 draws
 | HUD | copied to the screen by `ps_2d15084cd6f1a38c`, then the HUD on top | `0x47F120`, `0x49ACB0` |
 
 - One frame is `0x4CC9C0`, one view `0x4D3C70`, the 3D scene in it `0x4D0620`.
-- **The moment before the HUD** is right after the first draw to the back buffer (`ps_2d15084cd6f1a38c`). ESP and chams drawn there would be under the HUD. The trainer draws them later, in `Present`, so they are on top of it.
+- **The moment before the HUD** is right after the first draw to the back buffer (`ps_2d15084cd6f1a38c`). The trainer draws ESP, chams and tracers there, so the HUD is on top of them (seen).
+- **Drawing for captures:** programs such as OBS and Discord patch the start of `Present` and copy the picture there. Whatever is drawn by a hook that was set earlier comes too late for them. The game finds `Present` through the swap chain's method table (slot 8, `Present1` is 22), so a function put into that table runs before the capture. Seen in the running game.
 
 **The lists.** `0x4B1E20` creates all of them with `0x440DC0(lists, id, name, order, ...)`. `0x445FA0(lists, id)` returns one: `lists[id & 0xFF][id >> 8]`.
 

@@ -141,6 +141,7 @@ void FollowAura() {
         t.last = now;
         if (!t.times++) InterlockedIncrement(&g_auraKills);
         // Without g_lock, as the game comes back to our own functions.
+        NoteHurt(n.id, nullptr, 1);  // whether it worked is seen when they are dead
         auto kill = [&] { g_kill(&n.id, player); };
         if (!Guarded(kill)) {
             InterlockedExchange(&g_auraWorks, 0);

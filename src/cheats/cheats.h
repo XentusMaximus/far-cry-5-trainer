@@ -5,7 +5,7 @@
 namespace cheats {
 
 struct Settings {
-    bool god = false, ammo = false, noSpread = false, noRecoil = false, noHeat = false, throwables = false, rapid = false, noBob = false;
+    bool god = false, ammo = false, noSpread = false, noRecoil = false, noHeat = false, throwables = false, rapid = false, noBob = false, noSway = false, stillHands = false;
     float rapidSpeed = 3;  // how many times as fast
     // The usual ones of a trainer, see entities::Classics.
     bool stamina = false, oxygen = false, buffs = false, stealth = false, jam = false, line = false;
@@ -52,7 +52,7 @@ struct Settings {
     float lookMode = 0, lookAngle = 0, lookSpeed = 1, lookWidth = 120;  // the head up and down. pitch above is the whole body
     bool Spins() const { return yawMode != 0 || lookMode != 0 || pitchMode != 0; }
     bool Aims() const { return aimMode != 0 || aimMagic; }
-    bool Any() const { return god || ammo || noSpread || noRecoil || noHeat || throwables || rapid || noBob || stamina || oxygen || buffs || stealth || fast || jam || hop || sprintFire || hitscan || oneHit || toughVehicle || noclip || gravity || wings || fastTravel || noEffects; }
+    bool Any() const { return god || ammo || noSpread || noRecoil || noHeat || throwables || rapid || noBob || noSway || stillHands || stamina || oxygen || buffs || stealth || fast || jam || hop || sprintFire || hitscan || oneHit || toughVehicle || noclip || gravity || wings || fastTravel || noEffects; }
     bool AnyItem() const { return money || perks || components || potions || crafting || shop || slow || line; }
 };
 extern Settings settings;

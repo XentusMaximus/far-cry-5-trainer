@@ -54,11 +54,14 @@ Without the script: `cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release`, t
 - `dummy`: the test dummy, spawned with what the game's scripts use
 - `weapons`: god mode, ammo, spread, recoil, heat, throwables and rapid fire
 - `damage`: one hit kill, and when the player has hurt somebody
+- `kills`: notices who the player has killed
+- `killfx`: the lightning and the blood splatter, as rows for the shader of the tracers
 - `reticle`: where the game's own crosshair is, and hiding it
 - `grip`: where the gun is, for the patterns that stay on it (Dark matter, the camos)
 - `camo`: the camos from Black Ops 3: how each is put together, and reading its images from an installed copy of the game. The images belong to its makers, so don't add them to this project
 - `view`: field of view, the weapon's place and third person
-- `bob.cpp`, `steady.h`: no camera bob
+- `bob.cpp`, `steady.h`: no camera bob and no camera sway
+- `hands.cpp`: no weapon sway
 - `blur`: turns off the depth of field
 - `moves`: bunnyhop, and firing while sprinting
 - `projectiles`: hitscan bullets, and arrows and rockets that go to the target
@@ -86,6 +89,10 @@ Without the script: `cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release`, t
 - `labels`: the letters, and where the health bar and the texts around a box go
 - `cheats`: the settings of the Aim, Player, Spinbot and View pages
 - `internal.h`: what the cheats share with each other
+
+**When things are drawn.** `visuals` draws right after the first draw into the back buffer, which is the moment before the HUD. Only when that does not come does it draw in `Present`, on top of everything. The menu is drawn in `Present`, through the swap chain's method table, so that it comes before the captures of OBS and Discord. `dx11_app hud` draws a stand-in for the HUD, and `dx11_app capture` saves what a capture would see as `capture.ppm`.
+
+**Shaders** are compiled on the user's PC, and the compiler of Windows is stricter than others. A helper of a vertex shader must not have an early `return`: the usual compilers only warn (X4000), Windows refuses it (X4580), and then nothing is drawn.
 
 `src/menu`: the window
 

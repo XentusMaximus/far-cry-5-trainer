@@ -20,11 +20,11 @@ An internal trainer for the single-player campaign of Far Cry 5. It runs inside 
 | **Local** | Chams for your own arms, weapon and body, including a moving dark matter camo |
 | **Tracers** | Lines that follow each bullet and each throw, through walls too, with a small box on each surface that a bullet went through, a hitmarker that you can design or draw, and where a throw will land |
 | **Crosshair** | Your own crosshair: a few shapes or one that you draw yourself, with color, outline and rotation. It can show whether a bullet gets through the walls ahead and how much damage is left |
-| **Hits** | A mark that you draw yourself and a sound of your choice when you hurt somebody |
+| **Hits** | A mark that you draw yourself and a sound of your choice when you hurt somebody, and lightning or a blood splatter where you kill |
 | **View** | Field of view, weapon position, third person, no depth of field, hiding the game's HUD or giving it and the game's menus other colors, a watermark and the menu's theme |
 | **Aim** | Aimbot (snap or silent) for guns, bows, launchers and throws, with autoshoot, autowall and magic bullets, a choice of targets, a kill-aura, and a test dummy to shoot at |
 | **Projectiles** | Speed, drop and range of bullets, arrows, rockets and throws, homing, guided and other flight paths, bouncing bullets, slower enemy shots |
-| **Player** | God mode, infinite ammo, throwables, stamina and oxygen, no spread, recoil, overheat, camera bob or screen effects, rapid fire, shooting while sprinting, hitscan bullets, super speed, higher jumps, no ragdoll, auto bunnyhop, one hit kill, indestructible vehicle, stealth, jammed enemy weapons |
+| **Player** | God mode, infinite ammo, throwables, stamina and oxygen, no spread, recoil, overheat, camera bob, sway or screen effects, rapid fire, shooting while sprinting, hitscan bullets, super speed, higher jumps, no ragdoll, auto bunnyhop, one hit kill, indestructible vehicle, stealth, jammed enemy weapons |
 | **Travel** | NoClip, teleports to your marker, where you look, objectives and outposts, fast travel to any spot on the map, revealing the map |
 | **Spawner** | Puts almost 6,000 things of the game in front of you: vehicles, people, animals, weapons, props and more, with a search |
 | **Physics** | Gravity for you, for people and for things, and a wingsuit that never has to land |
@@ -59,6 +59,10 @@ An internal trainer for the single-player campaign of Far Cry 5. It runs inside 
 <p>
   <img src="docs/imgui.png" width="49%" alt="The ESP page in the ImGui theme">
   <img src="docs/crosshair.png" width="49%" alt="The Crosshair page">
+</p>
+<p>
+  <img src="docs/kill-effects.png" width="49%" alt="The kill effects">
+  <img src="docs/search.png" width="49%" alt="The search">
 </p>
 <p>
   <img src="docs/light.png" width="49%" alt="The View page in light mode">

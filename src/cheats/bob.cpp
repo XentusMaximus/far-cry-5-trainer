@@ -1,4 +1,4 @@
-// No camera bob.
+// No camera bob while walking, and no sway while standing still.
 #include "internal.h"
 
 #include <algorithm>
@@ -6,7 +6,7 @@
 
 namespace entities {
 
-volatile LONG g_noBob;
+volatile LONG g_noBob, g_noSway;
 
 using BoneTurnFn = bool (*)(Object* skeleton, int index, float* out);
 
@@ -21,6 +21,20 @@ Vector Around(const float* q, const Vector& v) {
     Vector u = {q[0], q[1], q[2]}, t = Cross(u, v) * 2;
     return v + t * q[3] + Cross(u, t);
 }
+
+// The sway that the game adds itself. What it adds to the pose is taken away before the bones are turned.
+using SwayFn = void (*)(Object* sway, Object* pawn, float seconds);
+SwayFn g_sway;
+volatile LONG g_swayKind = -1;
+
+void SwayUpdate(Object* sway, Object* pawn, float seconds) {
+    g_sway(sway, pawn, seconds);
+    if (!g_noSway || g_state != LONG(State::kRunning)) return;
+    InterlockedExchange(&g_swayKind, At<LONG>(sway, kSwayKind));
+    memset(sway + kSwayOut, 0, 6 * sizeof(float));
+}
+
+Rest g_rest;  // only used by the camera's update
 
 void ForgetBob() { g_steadyBone.Reset(); g_steadyAdded.Reset(); g_steadyHeight.Reset(); }
 
@@ -56,11 +70,13 @@ void HoldCameraStill(Object* camera, float seconds, BobChanges& changes) {
         off[i] = {-Dot(ahead, axes[2]), Dot(right, axes[2]), Dot(ahead, axes[0])};
         if (Dot(ahead, axes[1]) < 0.5f) return ForgetBob();  // something else moves the camera now
     }
-    Steady::Vec turn = g_steadyBone.Next(off, seconds);
+    g_rest.Next(At<Vector>(entity, 0x60), angles, seconds);
+    bool sway = g_noSway && g_rest.Stands(), hold = g_noBob || sway, calm = sway && g_rest.Looks();
+    Steady::Vec turn = g_steadyBone.Next(off, seconds, hold, calm, !g_noBob);
     // Shots also turn the camera this way, which is recoil and stays.
     bool shooting = GetTickCount() - DWORD(g_lastShot) < 400;
-    Steady::Vec added = At<Steady::Vec>(state, kAddedTurn), more = g_steadyAdded.Next({added, added, added}, seconds, !shooting);
-    Steady::Vec height = {At<float>(camera, kEyeHeight), 0, 0}, up = g_steadyHeight.Next({height, height, height}, seconds);
+    Steady::Vec added = At<Steady::Vec>(state, kAddedTurn), more = g_steadyAdded.Next({added, added, added}, seconds, hold && !shooting, calm);
+    Steady::Vec height = {At<float>(camera, kEyeHeight), 0, 0}, up = g_steadyHeight.Next({height, height, height}, seconds, hold, calm, !g_noBob);
     changes.Add(changes.added, state + kAddedTurn, {turn.x + more.x, turn.y + more.y, turn.z + more.z}, 3);
     changes.Add(changes.height, camera + kEyeHeight, up, 1);
     static int frames;
@@ -69,10 +85,33 @@ void HoldCameraStill(Object* camera, float seconds, BobChanges& changes) {
             g_steadyAdded.Swing() * 57.29578f, g_steadyHeight.Swing() * 1000);
 }
 
+void WatchSway(Object* camera) {
+    static Vector turn[2], shift[2];  // smallest and largest
+    static int frames, lines;
+    if (lines >= 10) return;
+    auto read = [&] {
+        if (!camera[kCameraActive]) return;
+        if (!g_rest.Stands() || !g_rest.Looks()) { frames = 0; return; }
+        Vector t = At<Vector>(camera, kExtraTurn), s = At<Vector>(camera, kExtraShift);
+        auto low = [](Vector& a, const Vector& b) { a = {std::min(a.x, b.x), std::min(a.y, b.y), std::min(a.z, b.z)}; };
+        auto high = [](Vector& a, const Vector& b) { a = {std::max(a.x, b.x), std::max(a.y, b.y), std::max(a.z, b.z)}; };
+        if (!frames++) { turn[0] = turn[1] = t; shift[0] = shift[1] = s; }
+        low(turn[0], t); high(turn[1], t); low(shift[0], s); high(shift[1], s);
+        if (frames < 400) return;
+        frames = 0; lines++;
+        Vector a = (turn[1] - turn[0]) * 57.29578f, b = (shift[1] - shift[0]) * 1000;
+        Log("View: standing still, kind %ld: the bone swings by %.3f degrees, the camera is turned by %.3f %.3f %.3f more and moved by %.1f %.1f %.1f mm", g_swayKind,
+            g_steadyBone.Swing() * 57.29578f, a.x, a.y, a.z, b.x, b.y, b.z);
+    };
+    Guarded(read);
+}
+
 void InstallBob() {
     bool ok = g_viewWorks && g_thirdWorks && Resolve(kLookOf, g_lookOf) && Resolve(kGetLook, g_getLook) && Resolve(kBoneTurn, g_boneTurn);
     if (!ok) InterlockedExchange(&g_bobWorks, 0);
     Log(ok ? "View: ready for no bob" : "View: the game's code for bones is not what was expected, so bob is left alone");
+    bool own = Is(kSway, kSwayIndex) && Swap(kSway, kSwayIndex, &SwayUpdate, g_sway);
+    Log(own ? "View: ready for no sway" : "View: the game's sway is not where it was expected, only the camera's bone is held");
     InterlockedExchange(&g_bobReady, ok);
 }
 

@@ -671,7 +671,42 @@ static void HitSoundCard() {
     if (changed) g_hitsoundDirty = true;
 }
 
+static int g_hitsTab;  // 1: the kill effects
+
+static void KillCards() {
+    killfx::Settings& k = visuals::settings.kills;
+    ui::BeginCards();
+    ui::BeginCard("LIGHTNING");
+    g_visualsDirty |= ui::Switch("Enabled##lightning", &k.lightning);
+    g_visualsDirty |= ui::Color("Color##lightning", k.boltColor);
+    g_visualsDirty |= ui::Slider("Thickness##lightning", &k.boltSize, 0.3f, 4, "%.1f");
+    g_visualsDirty |= ui::Slider("Stay for##lightning", &k.boltTime, 0.2f, 5, "%.1f s");
+    ui::Hint("A bolt from the sky strikes whoever you kill.");
+    ui::EndCard();
+    ui::NextColumn();
+    ui::BeginCard("BLOOD SPLATTER");
+    g_visualsDirty |= ui::Switch("Enabled##blood", &k.blood);
+    g_visualsDirty |= ui::Color("Color##blood", k.bloodColor);
+    g_visualsDirty |= ui::Slider("Amount", &k.bloodAmount, 0.2f, 4, "%.1f");
+    g_visualsDirty |= ui::Slider("Stay for##blood", &k.bloodTime, 1, 60, "%.0f s");
+    ui::Hint("Sprays away from you and stays on the ground for a while.");
+    ui::EndCard();
+    ui::BeginCard("KILL EFFECTS");
+    g_visualsDirty |= ui::Switch("Only for enemies", &k.enemiesOnly);
+    ImGui::Dummy(ImVec2(0, ui::Px(4)));
+    ImGui::BeginDisabled(!k.Any());
+    if (ui::Button("Show one")) entities::TryKill();
+    ImGui::EndDisabled();
+    ui::Hint(entities::OneHitWorks() ? "Both can be on at once. The button plays them a few meters in front of you." : "Kills can't be noticed in this version of the game.");
+    ui::EndCard();
+    ui::EndCards();
+}
+
 static void HitmarkerPage() {
+    static const char* const kTabs[] = {"Hitmarker", "Kill effects"};
+    const bool marked[] = {hitmarker::settings.on || hitsound::settings.on, visuals::settings.kills.Any()};
+    ui::Tabs(kTabs, marked, 2, &g_hitsTab);
+    if (g_hitsTab) return KillCards();
     hitmarker::Settings& s = hitmarker::settings;
     bool changed = false;
     ui::BeginCards();
@@ -1394,6 +1429,8 @@ static void PlayerPage() {
     ui::EndCard();
     ui::BeginCard("CAMERA");
     changed |= ui::Switch("No camera bob", &s.noBob);
+    changed |= ui::Switch("No camera sway", &s.noSway);
+    changed |= ui::Switch("No weapon sway", &s.stillHands);
     changed |= ui::Switch("No screen effects", &s.noEffects);
     ui::Hint(entities::EffectsWork() ? "No blur and colors from drugs, hits and the like." : "The screen effects were not found, so they stay.");
     ui::EndCard();
@@ -1550,9 +1587,10 @@ static void TracerMarkCards() {
 
 static int g_tracersTab;  // 1: the hitmarker
 
-// Two pages have tabs that hold different cards.
+// Some pages have tabs that hold different cards.
 static void OpenTab(const char* page, const char* card) {
     if (!strcmp(page, "Tracers")) g_tracersTab = strstr(card, "TRACER HITMARKER") != nullptr;
+    if (!strcmp(page, "Hits")) g_hitsTab = !strcmp(card, "LIGHTNING") || !strcmp(card, "BLOOD SPLATTER") || !strcmp(card, "KILL EFFECTS");
     if (!strcmp(page, "View")) g_viewTab = strstr(card, "HUD") ? 1 : !strcmp(card, "MENU") || !strcmp(card, "WATERMARK") || !strncmp(card, "THEME ", 6) ? 2 : 0;
 }
 

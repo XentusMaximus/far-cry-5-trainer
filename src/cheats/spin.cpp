@@ -319,21 +319,10 @@ void SpinBody(Object* camera, const View& view) {
     ours = wanted;
 }
 
-using AddShiftFn = void (*)(Object* component, const void* entry);
-
 AddShiftFn g_addShift;
 RigOfFn g_rigOf;
 RigBoneFn g_rigBone;
 volatile LONG g_pitchWorks = 1;
-
-struct alignas(16) BoneTurn {
-    float turn[4], shift[4];
-    int handle;
-    int16_t bone;
-    uint8_t inBody, unused[9];
-};
-
-static_assert(sizeof(BoneTurn) == kShiftSize, "as in the game");
 
 // Bends the player's back, neck and head for the next pose, a fifth of the angle in each. The camera takes
 // over the turn of one bone, so that one is turned back when it hangs on them.

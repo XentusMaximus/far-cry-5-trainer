@@ -25,8 +25,10 @@
 #include "../src/cheats/map.cpp"
 #include "../src/cheats/weather.cpp"
 #include "../src/cheats/bob.cpp"
+#include "../src/cheats/hands.cpp"
 #include "../src/cheats/classics.cpp"
 #include "../src/cheats/damage.cpp"
+#include "../src/cheats/kills.cpp"
 #include "../src/cheats/body.cpp"
 #include "../src/cheats/hud.cpp"
 #include "../src/cheats/hudcolors.cpp"
@@ -1167,6 +1169,33 @@ static void TestDamage(uint8_t* base, Fake& player, Fake& enemy) {
     g_people.erase(p.id); CHECK(by(player.handle, enemy.handle) == -12);
     CHECK(by(player.handle, reinterpret_cast<uint8_t*>(0x1234)) == -12 && !OneHitWorks());  // broken: the game's own damage
     InterlockedExchange(&g_oneHitFailed, 0); SetOneHit(false);
+    // Kills: only what the player does, once for each, at once or by what a hit leaves behind.
+    g_people[p.id].person = p;
+    std::vector<Kill> kills;
+    const float full = At<float>(enemy.health, 0x18);
+    Put(enemy.graphic, 0, At<void*>(player.graphic, 0));  // was broken by an earlier test
+    auto settle = [&] { for (int i = 0; i < 4; i++) FollowKills(player.pawn); Kills(kills); return kills.size(); };
+    WatchKills(true, 30);
+    Put(enemy.health, 0x18, 20.0f); g_change = -12;
+    by(player.handle, enemy.handle); CHECK(settle() == 0);
+    g_change = -25; by(enemy.handle, enemy.handle); CHECK(settle() == 0);
+    by(player.handle, enemy.handle); by(player.handle, enemy.handle); CHECK(settle() == 1 && kills[0].enemy && kills[0].ago < 1 && kills[0].at[0] == At<float>(enemy.entity, 0x60));
+    CHECK(std::fabs(kills[0].away[0] * kills[0].away[0] + kills[0].away[1] * kills[0].away[1] - 1) < 1e-3f);
+    Put(enemy.health, 0x18, 0.0f); by(player.handle, enemy.handle); NoteDead(p.id, nullptr); CHECK(settle() == 1);  // dead already
+    g_hurt.clear(); Put(enemy.health, 0x18, 20.0f); g_change = -5; by(player.handle, enemy.handle); const Vector burnt = {1, 2, 3}; NoteDead(p.id, &burnt); CHECK(settle() == 2 && kills[1].at[0] == 1);  // burned
+    g_hurt.clear(); by(player.handle, enemy.handle); g_hurt[p.id].time -= kBleeds + 100; NoteDead(p.id, nullptr); CHECK(settle() == 2);
+    NoteDead(12345, nullptr); CHECK(settle() == 2);  // somebody else's
+    // A hit to the head takes more than it says, and nobody updates the dead.
+    g_hurt.clear(); const LONG held = At<LONG>(enemy.handle, 8); g_change = -5; by(player.handle, enemy.handle);
+    CHECK(settle() == 2 && At<LONG>(enemy.handle, 8) == held + 1); Put(enemy.health, 0x18, 0.0f); CHECK(settle() == 3 && settle() == 3 && At<LONG>(enemy.handle, 8) == held);
+    Put(enemy.health, 0x18, 20.0f); g_hurt.clear(); by(player.handle, enemy.handle); g_hurt[p.id].time -= kBleeds + 100; settle(); CHECK(At<LONG>(enemy.handle, 8) == held);
+    // The kill-aura knows no handle: who is not updated any more is dead.
+    g_hurt.clear(); g_people[p.id].time = GetTickCount64() + 60000; NoteHurt(p.id, nullptr, 1); g_hurt[p.id].time -= 600; CHECK(settle() == 3);
+    g_people[p.id].time = 0; CHECK(settle() == 4);
+    WatchKills(true, 0); Sleep(20); CHECK(settle() == 0);
+    WatchKills(false, 1); g_hurt.clear(); g_change = -100; by(player.handle, enemy.handle); CHECK(settle() == 0);
+    CHECK(OneHitWorks()); WatchKills(true, 1); Put(enemy.graphic, 0, uint64_t(0x1234)); by(player.handle, enemy.handle); CHECK(OneHitWorks() && settle() == 0);
+    WatchKills(false, 1); Put(enemy.health, 0x18, full); g_people.erase(p.id);
 }
 
 static void TestClassics(uint8_t* base, Fake& player, Fake& enemy) {
@@ -2936,10 +2965,176 @@ static void TestPitch(uint8_t* base, Fake& player, uint8_t* state, uint8_t* came
                swing[0][2] * 1000, swing[1][2] * 1000);
         CHECK(most == 0 && g_bobWorks);
         for (int k = 0; k < 3; k++) CHECK(swing[1][k] < swing[0][k] * 0.3f);
+        // No camera sway: breathing turns the bone slowly while the player stands. Walking is not touched.
+        Put(state, kAddedTurn, Vector{}); Put(camera, kEyeHeight, 1.6f);
+        Vector stood = At<Vector>(player.entity, 0x60);
+        float sway[3] = {};
+        for (int way = 0; way < 3; way++) {  // off, standing, walking
+            Cheats c;
+            c.noSway = way != 0;
+            SetCheats(c);
+            float low = 9, high = -9;
+            for (int i = 0; i < 1500; i++) {
+                float pitch = 0.01f * std::sin(6.2831853f * i / 60.0f / 4);
+                rest();
+                s_look = {};
+                float q[4] = {std::sin(pitch / 2), 0, 0, std::cos(pitch / 2)};
+                memcpy(local + 5 * 32, q, 16);
+                if (way == 2) Put(player.entity, 0x60, Vector{stood.x + i * 0.05f, stood.y, stood.z});
+                CameraUpdate(camera, 1 / 60.0f, 0, 0);
+                if (i < 900) continue;
+                low = std::min(low, std::asin(s_forward.z)); high = std::max(high, std::asin(s_forward.z));
+            }
+            sway[way] = (high - low) * 57.3f;
+        }
+        Put(player.entity, 0x60, stood);
+        printf("camera sway: %.3f degrees, held %.3f, walking %.3f\n", sway[0], sway[1], sway[2]);
+        CHECK(sway[1] < sway[0] * 0.12f && std::fabs(sway[2] - sway[0]) < 0.01f && g_bobWorks);
+        CHECK(At<void*>(base + kSway.table, kSwayIndex * 8) == reinterpret_cast<void*>(&SwayUpdate));
+        SwayFn swayWas = g_sway;
+        g_sway = [](uint8_t* o, uint8_t*, float) { for (int i = 0; i < 8; i++) Put(o, 0xC + 4 * i, 1.0f + i); };
+        uint8_t* one = New(256);
+        SetCheats({});
+        SwayUpdate(one, nullptr, 0.1f);
+        CHECK(At<float>(one, 0x10) == 2 && At<float>(one, 0x24) == 7);
+        Cheats c;
+        c.noSway = true;
+        SetCheats(c);
+        SwayUpdate(one, nullptr, 0.1f);
+        for (int i = 0; i < 6; i++) CHECK(At<float>(one, 0x10 + 4 * i) == 0);
+        CHECK(At<float>(one, 0xC) == 1 && At<float>(one, 0x28) == 8);  // the switch and the numbers beside it stay
+        g_sway = swayWas;
         SetCheats({});
         Put(state, kAddedTurn, addedWas); Put(camera, kEyeHeight, heightWas);
         memcpy(player.entity + 0x30, rows, 48);
         g_lookOf = lookOf; g_getLook = getLook; g_camera = cameraWas; g_pawnOf = pawnOf;
+    }
+    // No weapon sway: the hands' bone breathes. The turn goes through the game's own step of the pose, a frame late or two.
+    {
+        InstallHands();
+        CHECK(g_handsReady && g_handsWork);
+        Put(skeleton, 0x98, bones); Put(skeleton, 0xA0, local); Put(skeleton, 0xA8, model); Put(skeleton, 0xB0, flags); Put(skeleton, 0xBC, 1.0f);
+        uint8_t armsWas = At<uint8_t>(state, kArmsShown);
+        Put(state, kArmsShown, uint8_t(1));
+        auto lookOf = g_lookOf; auto getLook = g_getLook; auto hold = g_hold; auto heldWeapon = g_heldWeapon; auto boneIndex = g_game.boneIndex; auto rigBone = g_rigBone;
+        static uint8_t* s_any;
+        static Vector s_look2;
+        s_any = skeleton; s_look2 = {};
+        g_lookOf = [](uint8_t*) { return s_any; };
+        g_getLook = [](uint8_t*, Vector* out) { *out = s_look2; return out; };
+        g_hold = [](uint8_t*, float, uint64_t, uint64_t) {};
+        g_heldWeapon = [](uint8_t** handle, int) { InterlockedDecrement(reinterpret_cast<volatile LONG*>(*handle + 8)); return static_cast<uint8_t*>(nullptr); };
+        g_game.boneIndex = [](uint8_t*, const uint32_t*) { return 5; };
+        g_rigBone = [](uint8_t*, uint32_t) { return int16_t(kCount - 1 - 5); };
+        for (int late = 0; late < 2; late++) {
+            g_still.Reset();
+            uint8_t* waiting = New(0x1000);
+            uint32_t waits = 0;
+            float swing[4][2] = {}, fastest = 0, fastestGame = 0;
+            const char* names2[4] = {"off", "held", "moved", "held again"};
+            Vector last = {};
+            float lastTurn = 0, sharpest = 0;
+            for (int i = 0; i < 3600; i++) {
+                int part = i / 900;
+                Cheats c;
+                c.stillHands = part != 0;
+                if (i % 900 == 0) SetCheats(c);
+                // Looking around in the third part.
+                s_look2 = {part == 2 ? 0.02f * (i - 1800) : 0, 0, 0};
+                Put(lists, kShifts + 0xC, 0u);
+                Hold(player.pawn, 1 / 60.0f, 0, 0);
+                if (late) {  // the pose uses the list of the frame before
+                    uint32_t count = CountOf(lists + kShifts);
+                    uint8_t copy[0x300];
+                    memcpy(copy, entries, sizeof(copy)); memcpy(entries, waiting, sizeof(copy)); memcpy(waiting, copy, sizeof(copy));
+                    Put(lists, kShifts + 0xC, waits); waits = count;
+                }
+                rest();
+                float s = std::sin(6.2831853f * i / 60 / 4), a = 1.0f + 0.015f * s;  // the bone has a turn of its own
+                float q[4] = {0, std::sin(a / 2), 0, std::cos(a / 2)};
+                memcpy(local + 5 * 32, q, 16);
+                Put(local, 5 * 32 + 16, 0.006f * s); Put(local, 5 * 32 + 16 + 8, 0.2f + 0.004f * std::cos(6.2831853f * i / 60 / 3));
+                static uint8_t* one;
+                one = pose;
+                reinterpret_cast<void (*)(void*, uint8_t*, uint8_t*, uint8_t*, uint8_t**)>(base + 0x85a000)(nullptr, step, context, object, &one);
+                const float* t = reinterpret_cast<const float*>(reinterpret_cast<uint8_t* (*)(uint8_t*, int)>(base + 0x7dfd10)(pose + 0x30, 5));
+                Vector at5 = {t[4], t[5], t[6]};
+                float turn = 2 * std::atan2(t[1], t[3]);
+                if (i) {
+                    Vector d = at5 - last;
+                    float speed = std::sqrt(Dot(d, d)) * 60;
+                    (part ? fastest : fastestGame) = std::max(part ? fastest : fastestGame, speed);
+                    if (part) sharpest = std::max(sharpest, std::fabs(turn - lastTurn) * 60);
+                }
+                last = at5; lastTurn = turn;
+                static Vector low, high; static float lowTurn, highTurn;
+                if (i % 900 == 500) { low = high = at5; lowTurn = highTurn = turn; }
+                low = {std::min(low.x, at5.x), 0, std::min(low.z, at5.z)}; high = {std::max(high.x, at5.x), 0, std::max(high.z, at5.z)};
+                lowTurn = std::min(lowTurn, turn); highTurn = std::max(highTurn, turn);
+                if (i % 900 == 899) { swing[part][0] = (high.x - low.x + high.z - low.z) * 1000; swing[part][1] = (highTurn - lowTurn) * 57.3f; }
+            }
+            for (int k = 0; k < 4; k++) printf("hands %d, %s: %.2f mm, %.2f degrees\n", late, names2[k], swing[k][0], swing[k][1]);
+            printf("hands fastest: the game %.1f mm/s, ours %.1f mm/s, %.2f degrees/s\n", fastestGame * 1000, fastest * 1000, sharpest * 57.3f);
+            for (int k : {1, 3}) CHECK(swing[k][0] < swing[0][0] * 0.2f && swing[k][1] < swing[0][1] * 0.2f);
+            CHECK(std::fabs(swing[2][0] - swing[0][0]) < 0.5f && fastest < fastestGame * 3);
+        }
+        // While aiming the gun hangs on the view, so it also stays there when the player looks up and down. The pose is one or
+        // two frames older than the view, and there is a slow way from the hip to the eye at first.
+        for (int late = 1; late < 3; late++) {
+            StillHands still;
+            float low[2] = {9, 9}, high[2] = {-9, -9}, fastest = 0, before = 0;
+            HandsAt added[1];
+            for (int i = 0; i < 1200; i++) {
+                auto pitchAt = [](int f) { return f < 600 ? 0.1f : 0.1f + 0.4f * std::sin((f - 600) / 60.0f); };
+                float s = std::sin(6.2831853f * i / 60 / 4), pitch = pitchAt(i);
+                // What was drawn: the pose of the frame before, with the pitch it had then.
+                float p = pitchAt(i - late);
+                Quat up = {std::sin(p / 2), 0, 0, std::cos(p / 2)}, own = {0.006f * s, 0, 0, 1};
+                own = Between(own, own, 0);
+                Vector at = Around(&up.x, Vector{0.004f * s, 0.4f, -0.08f + 0.003f * s}) + Vector{0, 0, 1.6f};
+                HandsAt seen = {Times(added[0].turn, Times(up, own)), at + added[0].at};
+                Quat back = Back(up);
+                Vector inView = Around(&back.x, seen.at - Vector{0, 0, 1.6f});
+                for (int k = 0; k < 2; k++) if (i > (k ? 700 : 300) && (k || i < 600)) { low[k] = std::min(low[k], inView.z); high[k] = std::max(high[k], inView.z); }
+                if (i > 1 && (i < 600 || i > 700)) fastest = std::max(fastest, std::fabs(inView.z - before) * 60);
+                before = inView.z;
+                added[0] = still.Next(seen, pitch, {0, 0, 1.6f}, i < 600 ? StillHands::kAiming : StillHands::kAimingAndTurning, 1 / 60.0f);
+            }
+            printf("aiming, pose %d old: still %.2f mm, turning %.2f mm of 6, fastest %.1f mm/s, found %d\n", late, (high[0] - low[0]) * 1000, (high[1] - low[1]) * 1000, fastest * 1000, still.Age());
+            CHECK(high[0] - low[0] < 0.0012f && high[1] - low[1] < 0.003f && fastest < 0.02f && still.Age() == late);
+        }
+        // Shots: single ones and a burst, each with a kick that dies away. What we add must not work against the kick, and must
+        // not jump; afterwards the gun is at rest in the same place.
+        for (int from = 0; from < 2; from++) {
+            StillHands still;
+            HandsAt added;
+            const int shots[] = {600, 720, 900, 906, 912, 918, 924, 930};
+            float quick = 0, during = 0, place = 0, low = 9, high = -9;
+            for (int i = 0; i < 1500; i++) {
+                float s = std::sin(6.2831853f * i / 60 / 4), kick = 0;
+                int since = 9999;
+                for (int f : shots) if (i >= f) { since = i - f; float t = since / 60.0f; kick += 0.02f * std::min(t / 0.03f, 1.0f) * std::exp(-t / 0.09f); }
+                Vector game = {0.004f * s, 0.4f - kick, 1.5f + 0.003f * s + kick * 0.3f};
+                HandsAt seen = {Times(added.turn, Quat{0.006f * s, 0, 0, 1}), game + added.at};
+                if (i == 590) place = seen.at.x;
+                if (i > 1300) low = std::min(low, seen.at.x), high = std::max(high, seen.at.x);
+                auto how = since < 24 ? StillHands::kShooting : from ? StillHands::kAiming : StillHands::kHip;
+                HandsAt next = still.Next(seen, 0, {0, 0, 1.6f}, how, 1 / 60.0f);
+                Vector d = next.at - added.at;
+                float speed = std::sqrt(Dot(d, d)) * 60;
+                if (i > 595) quick = std::max(quick, speed);
+                if (since > 8 && since < 24) during = std::max(during, speed);
+                added = next;
+            }
+            printf("shots %d: ours at most %.1f mm/s, while shooting %.2f mm/s, afterwards %.2f mm of 8, %.2f mm from before\n", from, quick * 1000, during * 1000, (high - low) * 1000, (high - place) * 1000);
+            CHECK(quick < 0.03f && during < 0.001f && high - low < 0.0012f && std::fabs(high - place) < 0.003f);
+        }
+        CHECK(g_handsWork);
+        SetCheats({});
+        for (int i = 0; i < 120; i++) { Put(lists, kShifts + 0xC, 0u); Hold(player.pawn, 1 / 60.0f, 0, 0); }
+        CHECK(!g_still.Adds() && CountOf(lists + kShifts) == 0);
+        Put(state, kArmsShown, armsWas);
+        g_lookOf = lookOf; g_getLook = getLook; g_hold = hold; g_heldWeapon = heldWeapon; g_game.boneIndex = boneIndex; g_rigBone = rigBone;
     }
     Spin spin;
     spin.pitch.angle = 60;
@@ -3753,7 +3948,7 @@ static int t_solid = -1, t_pulls, t_jumps, t_starts, t_stops, t_told[8];
 static uint8_t t_job[0x78];
 static Object* t_mark;
 static Vector t_at, t_rigidSet;
-static float t_shownDuring, t_least;
+static float t_least;
 static void TestTravel(uint8_t* base, Fake& player, Fake& enemy) {
     Object* pawn = player.pawn;
     auto global = [&](uint32_t at, void* p) { Put(base, at, p); };
@@ -3930,20 +4125,26 @@ static void TestTravel(uint8_t* base, Fake& player, Fake& enemy) {
     Put(look, kStorm, 55.0f); SetWeather(kStormyWeather, 1); Sleep(1); FollowStorm(); CHECK(!WeatherWorks()); g_weatherWorks = 1; SetWeather(0, 0); g_stormSet = 0; global(kWorldLook, realLook);
     // --- effects on the screen
     InstallEffects(); CHECK(EffectsWork() && At<void*>(base + kEffectsStep.table, kEffectsStepIndex * 8) == reinterpret_cast<void*>(&EffectsStep));
-    const auto step = g_effectsStep; static uint8_t *effects, *shown; effects = New(kEffectSize * kEffectCount); shown = New(256);
+    const auto step = g_effectsStep; g_effectsStep = [](Object*, float) {};
+    uint8_t *effects = New(kEffectSize * kEffectCount), *shown = New(256), *group = New(256), *clip = New(0x400), *other = New(0x400);
     uint8_t *post = New(0x400), *entry = New(64); Put(post, kEffectPlayers, entry); Put(post, kEffectPlayers + kListCount, 0x80000001u); Put(entry, 8, effects);
-    Put(effects, kEffectStrength, 0.8f); Put(effects, kEffectShown, shown); Put(shown, kShownStrength, 0.6f); Put(shown, 0x64, 5.0f);
-    g_effectsStep = [](Object*, float) { t_shownDuring = At<float>(effects, kEffectStrength); };
-    auto weight = [&] { return At<float>(shown, kShownStrength); };
-    EffectsStep(post, 0.01f); CHECK(weight() == 0.6f);
-    SetEffectsOff(true); EffectsStep(post, 0.01f); CHECK(t_shownDuring == 0.8f && At<float>(effects, kEffectStrength) == 0.8f && weight() == 0 && At<float>(shown, 0x64) == 5);
-    EffectsStep(post, 0.01f); CHECK(weight() == 0);
-    Put(shown, kShownStrength, 0.3f); EffectsStep(post, 0.01f); CHECK(weight() == 0);  // the game fades it
-    SetEffectsOff(false); EffectsStep(post, 0.01f); CHECK(weight() == 0.3f);
-    Put(shown, kShownStrength, 0.0f); EffectsStep(post, 0.01f); CHECK(weight() == 0);  // only put back once
-    Put(shown, kShownStrength, 1.0f); SetEffectsOff(true); EffectsStep(post, 0.01f); Put(effects, kEffectShown, nullptr); EffectsStep(post, 0.01f);  // it ended meanwhile
-    Put(effects, kEffectShown, shown); Put(shown, kShownStrength, 0.0f); SetEffectsOff(false); EffectsStep(post, 0.01f); CHECK(weight() == 0);
-    SetEffectsOff(true); Put(entry, 8, uint64_t(0x1234)); EffectsStep(post, 0.01f); CHECK(!EffectsWork()); g_effectsWork = 1; SetEffectsOff(false); g_effectsStep = step;
+    Put(effects + 3 * kEffectSize, kEffectShown, shown); Put(group, kPartAbove, shown); Put(clip, kPartAbove, group); EffectsStep(post, 0.01f);
+    auto burn = [&](uint8_t* c) {  // the game's own function for burned colors, which multiplies with the weight
+        Put(c, kClipWeight, 0.5f); Put(c, 0xC0, 0.8f);
+        reinterpret_cast<WeighFn>(At<void*>(base + kClipWeigh[1].table, kClipWeighIndex * 8))(c, nullptr, 0);
+        return At<float>(c, 0xC0);
+    };
+    CHECK(burn(clip) == 0.4f && burn(other) == 0.4f);
+    SetEffectsOff(true); CHECK(burn(clip) == 0 && burn(clip) == 0 && burn(other) == 0.4f);  // again with a new weight, and one of a cutscene
+    static int started, stopped; const ClipFn start = g_startLight[0], stop = g_stopLight[0];
+    g_startLight[0] = [](Object*, Object*) { started++; }; g_stopLight[0] = [](Object*, Object*) { stopped++; };
+    auto call = [&](const Method& m, int index, uint8_t* c) { reinterpret_cast<ClipFn>(At<void*>(base + m.table, index * 8))(c, nullptr); };
+    call(kLightStart[0], kLightStartIndex, clip); CHECK(started == 0); SetEffectsOff(false);
+    call(kLightStop[0], kLightStopIndex, clip); CHECK(stopped == 0);
+    call(kLightStart[0], kLightStartIndex, clip); SetEffectsOff(true); call(kLightStop[0], kLightStopIndex, clip); CHECK(started == 1 && stopped == 1);  // was running when it was switched on
+    call(kLightStart[0], kLightStartIndex, other); call(kLightStop[0], kLightStopIndex, other); CHECK(started == 2 && stopped == 2);
+    Put(entry, 8, uint64_t(0x1234)); CHECK(burn(clip) == 0.4f); SetEffectsOff(false); CHECK(burn(clip) == 0.4f);
+    g_startLight[0] = start; g_stopLight[0] = stop; g_effectsStep = step; g_effects = nullptr;
     // --- the wingsuit
     InstallWings(); CHECK(WingsWork() && At<void*>(base + kWingStep.table, kWingStepIndex * 8) == reinterpret_cast<void*>(&WingStep));
     const auto wing = g_wingStep; static uint8_t* rigid; rigid = New(0x400); static uint8_t* flight; flight = New(0x800); uint8_t* time = New(64); Put(time, 8, 0.1f);

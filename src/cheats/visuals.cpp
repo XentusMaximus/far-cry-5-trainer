@@ -650,6 +650,8 @@ float4 LinePS(LineIn i) : SV_Target { return Bones[i.group]; }
 
 StructuredBuffer<float4> Trails : register(t6);  // for each piece: its start, its end, a color with how strong it is, and how thick it is. w of the first is 3
 // for a piece of the circle for aiming: from where the player looks, as the tangent of the angle.
+// The second is 1, or 2 when the piece is hidden by what is in front of it. Behind the width: the least one in meters, and 1 for a matte one, 0.4 for one without a white middle.
+// It is 5 for a stain on the ground, see killfx.cpp: its middle, half of it along and then across, with the seed of its outline.
 // It is 4 for a piece of a hitmarker, see tracermark.h: the place in the world, the piece in pixels, its color, and how far it shines, how it is turned, whether it is a ring
 struct TrailIn {
     float4 at : SV_Position;
@@ -688,8 +690,21 @@ TrailIn CirclePiece(uint v, uint n) {
     o.at = p.w < kNear ? kNowhere : Position(Pixel(p) + lerp(ends.xy, ends.zw, corner.x) + float2(-along.y, along.x) * o.across);
     return o;
 }
+TrailIn StainPiece(uint v, uint n) {
+    TrailIn o = (TrailIn)0;
+    o.color = Trails[n * 4 + 2];
+    o.piece = float4(Trails[n * 4 + 1].w, 0, 2, 0);
+    o.inside = Corner(v) * 2 - 1;
+    float4 p = Clip(Trails[n * 4].xyz + Trails[n * 4 + 1].xyz * o.inside.x + Trails[n * 4 + 3].xyz * o.inside.y);
+    float4 middle = Clip(Trails[n * 4].xyz);
+    bool there = middle.w >= 0.5 && p.w >= kNear;  // only one return, as the compiler of some versions of Windows refuses more
+    o.depth = there ? p.z / p.w : 0;
+    o.at = there ? Position(Pixel(p)) : kNowhere;
+    return o;
+}
 TrailIn TrailVS(uint v : SV_VertexID, uint n : SV_InstanceID) {
     TrailIn o = (TrailIn)0;
+    if (Trails[n * 4].w > 4.5) return StainPiece(v, n);
     if (Trails[n * 4].w > 3.5) return MarkPiece(v, n);
     if (Trails[n * 4].w > 1.5) return CirclePiece(v, n);
     float4 p = Clip(Trails[n * 4].xyz), q = Clip(Trails[n * 4 + 1].xyz);
@@ -700,6 +715,8 @@ TrailIn TrailVS(uint v : SV_VertexID, uint n : SV_InstanceID) {
     if (p.w < kNear && q.w < kNear) return o;
     if (p.w < kNear) p = lerp(p, q, (kNear - p.w) / (q.w - p.w));
     if (q.w < kNear) q = lerp(q, p, (kNear - q.w) / (p.w - q.w));
+    o.width = min(max(o.width, Trails[n * 4 + 3].y * length(ViewProjection[1].xyz) * 0.5 * Screen.y / min(p.w, q.w)), Screen.y * 0.2);
+    o.piece = float4(Trails[n * 4 + 1].w, 0, 0, Trails[n * 4 + 3].z);
     float2 s = Pixel(p), e = Pixel(q), along = e - s, corner = Corner(v);
     along /= max(length(along), 1e-3);
     o.across = (corner.y - 0.5) * 2 * (o.width * kGlow + 1);
@@ -708,6 +725,13 @@ TrailIn TrailVS(uint v : SV_VertexID, uint n : SV_InstanceID) {
     return o;
 }
 float4 TrailPS(TrailIn i) : SV_Target {
+    if (i.piece.z > 1.5) {
+        float angle = atan2(i.inside.y, i.inside.x), seed = i.piece.x, away = length(i.inside);
+        float edge = 0.72 + 0.12 * sin(angle * 3 + seed) + 0.09 * sin(angle * 5 + seed * 2.3) + 0.06 * sin(angle * 9 + seed * 4.1);
+        float soft = max(fwidth(away), 0.02), behind = Depth.Load(int3(i.at.xy / Screen.xy * Scene.xy, 0)).r;
+        // Darker at the rim, as when it dries. What stands on it or in front of it hides it.
+        return float4(i.color.rgb * lerp(1, 0.7, smoothstep(edge * 0.6, edge, away)), saturate((edge - away) / soft) * i.color.a * (behind > i.depth * 1.03 ? 0 : 1));
+    }
     if (i.piece.y > 0) {
         float2 off = abs(i.inside) - i.piece.xy;
         float away = i.piece.z > 0 ? abs(length(i.inside) - i.piece.x) - i.piece.y : length(max(off, 0)) + min(max(off.x, off.y), 0);
@@ -716,10 +740,11 @@ float4 TrailPS(TrailIn i) : SV_Target {
     }
     float a = abs(i.across), radius = i.width * 0.5;
     float core = saturate(radius + 0.5 - a), glow = pow(saturate(1 - a / (i.width * kGlow)), 2) * 0.4;
+    if (i.piece.w > 0.5) glow = 0;
     float strength = max(core, glow) * i.color.a;
     float scene = Depth.Load(int3(i.at.xy / Screen.xy * Scene.xy, 0)).r;
-    if (scene > i.depth * 1.03) strength *= Pose.z;
-    return float4(lerp(i.color.rgb, 1, core * 0.35), strength);
+    if (scene > i.depth * 1.03) strength *= i.piece.x > 1.5 ? 0 : Pose.z;
+    return float4(lerp(i.color.rgb, 1, i.piece.w > 0.2 ? 0 : core * 0.35), strength);
 }
 
 // ---- box
@@ -1469,10 +1494,6 @@ void End(ID3D11DeviceContext* context) {
 // Four rows for each piece of each tracer, see Trails in the shader. The newest come last and stay.
 bool AimCircle() { return settings.circle.on && cheats::settings.Aims() && cheats::settings.aimDegrees <= 60; }
 bool AuraCircle() { return settings.ring.on && cheats::settings.aura; }
-float HeightOf(IDXGISwapChain* chain) {
-    DXGI_SWAP_CHAIN_DESC d;
-    return SUCCEEDED(chain->GetDesc(&d)) && d.BufferDesc.Height ? float(d.BufferDesc.Height) : 1080;
-}
 std::vector<float> TrailRows(float height) {
     static std::vector<entities::Shot> shots;
     const Tracers& t = settings.tracers;
@@ -1520,6 +1541,11 @@ std::vector<float> TrailRows(float height) {
                 line(ring, kPieces + 1, c, 1, w.pathWidth);
             }
         }
+    }
+    if (settings.kills.Any()) {
+        static std::vector<entities::Kill> kills;
+        entities::Kills(kills);
+        killfx::Add(rows, kills, settings.kills, fade::Now(settings.kills.boltColor), fade::Now(settings.kills.bloodColor));
     }
     if (!t.Any()) return rows;
     entities::Shots(shots);
@@ -1570,16 +1596,12 @@ std::vector<float> TrailRows(float height) {
     return rows;
 }
 
-void Draw(IDXGISwapChain* chain, ID3D11DeviceContext* context, const View& view, const std::vector<entities::Person>& people, UINT count,
+void Draw(ID3D11Texture2D* buffer, ID3D11DeviceContext* context, const View& view, const std::vector<entities::Person>& people, UINT count,
           const std::vector<float>& trails) {
-    ID3D11Texture2D* buffer = nullptr;
     ID3D11RenderTargetView* target = nullptr;
-    if (FAILED(chain->GetBuffer(0, IID_PPV_ARGS(&buffer)))) return;
     D3D11_TEXTURE2D_DESC td;
     buffer->GetDesc(&td);
-    HRESULT hr = g_device->CreateRenderTargetView(buffer, nullptr, &target);
-    buffer->Release();
-    if (FAILED(hr)) return;
+    if (FAILED(g_device->CreateRenderTargetView(buffer, nullptr, &target))) return;
 
     const Settings& s = settings;
     Look look = MakeLook(float(td.Width), float(td.Height));
@@ -1842,6 +1864,8 @@ void Load(HMODULE self) {
     fade::Add("aim.color", settings.circle.color);
     fade::Add("aim.found", settings.circle.found);
     fade::Add("aura.color", settings.ring.color);
+    fade::Add("kills.lightning", settings.kills.boltColor);
+    fade::Add("kills.blood", settings.kills.bloodColor);
     fade::Add("hud.all", settings.hud.all);
     for (int i = 0; i < entities::kHudParts; i++) fade::Add(kHudKeys[i], settings.hud.parts[i]);
     fade::Add("burning.color", settings.burning.color);
@@ -1893,6 +1917,17 @@ void Load(HMODULE self) {
             t.holeSize = v[1] >= 1 ? std::min(v[1], 200.0f) : 1;
             t.holeWidth = v[2] >= 0.5f ? std::min(v[2], 20.0f) : 0.5f;
             memcpy(t.holeColor, v + 3, 12);
+        }
+        else if (is("kills", 3)) s.kills.lightning = v[0] != 0, s.kills.blood = v[1] != 0, s.kills.enemiesOnly = v[2] != 0;
+        else if (is("kills.lightning", 5)) {
+            memcpy(s.kills.boltColor, v, 12);
+            s.kills.boltSize = std::min(std::max(v[3], 0.3f), 4.0f);
+            s.kills.boltTime = std::min(std::max(v[4], 0.2f), 5.0f);
+        }
+        else if (is("kills.blood", 5)) {
+            memcpy(s.kills.bloodColor, v, 12);
+            s.kills.bloodAmount = std::min(std::max(v[3], 0.2f), 4.0f);
+            s.kills.bloodTime = std::min(std::max(v[4], 1.0f), 60.0f);
         }
         else if (is("aura.circle", 1)) s.ring.on = v[0] != 0;
         else if (is("aura.color", 3)) memcpy(s.ring.color, v, 12);
@@ -2007,6 +2042,9 @@ void Save() {
     fprintf(f, "aura.circle %d\naura.color %f %f %f\n", a.on, a.color[0], a.color[1], a.color[2]);
     const entities::Burning& b = s.burning;
     fprintf(f, "burning %d %f %d\nburning.width %f\nburning.color %f %f %f\n", b.on, b.steps, b.recolor, b.width, b.color[0], b.color[1], b.color[2]);
+    const killfx::Settings& k = s.kills;
+    fprintf(f, "kills %d %d %d\nkills.lightning %f %f %f %f %f\n", k.lightning, k.blood, k.enemiesOnly, k.boltColor[0], k.boltColor[1], k.boltColor[2], k.boltSize, k.boltTime);
+    fprintf(f, "kills.blood %f %f %f %f %f\n", k.bloodColor[0], k.bloodColor[1], k.bloodColor[2], k.bloodAmount, k.bloodTime);
     const Circle& o = s.circle;
     fprintf(f, "aim.circle %d\naim.color %f %f %f\naim.found %f %f %f\n", o.on, o.color[0], o.color[1], o.color[2], o.found[0], o.found[1], o.found[2]);
     fprintf(f, "tracers.hits %d\n", t.hitsOnly);
@@ -2231,8 +2269,79 @@ void BeforeDispatch(ID3D11DeviceContext* context) {
 
 // ---------------------------------------------------------------- per frame
 
-void Frame(IDXGISwapChain* chain, ID3D11Device* device, ID3D11DeviceContext* context) {
-    bool usable = !g_suspended && !g_failed, active = usable && (settings.Any() || settings.tracers.Any() || settings.throws.Any() || AimCircle() || AuraCircle());
+// The game copies its finished picture to the screen's buffer and then draws the HUD on top. What we draw belongs in between.
+// That is found by the first draw into this buffer, which can come from another thread than Present.
+enum { kNotYet, kBelowHud, kNoPicture };
+volatile LONG g_shown;            // in this frame
+ID3D11Texture2D* volatile g_screen;  // only to compare, there is no reference
+SRWLOCK g_showLock = SRWLOCK_INIT;   // around everything that draws
+
+// Everything that is not in the menu. Call with g_showLock held.
+bool Show(ID3D11Texture2D* buffer, ID3D11DeviceContext* context) {
+    Stats stats = {};
+    stats.parts = g_stats.parts;
+    static std::vector<entities::Person> people;
+    static std::vector<entities::Place> places;
+    if (settings.Any()) entities::Snapshot(people);
+    else people.clear();
+    D3D11_TEXTURE2D_DESC size;
+    buffer->GetDesc(&size);
+    const LONG frame = g_frame;
+    std::vector<float> trails = TrailRows(float(size.Height));
+    for (const entities::Person& p : people) if (!p.self) (p.kind == entities::kHuman ? stats.people : p.kind == entities::kAnimal ? stats.animals : stats.vehicles)++;
+    // Those to show come first. The others are only needed to tell people apart.
+    auto end = std::partition(people.begin(), people.end(), Shown);
+    UINT shown = UINT(end - people.begin());
+    if (people.size() > kMaxPeople) {
+        std::sort(people.begin(), people.begin() + shown, [](auto& a, auto& b) { return a.distance < b.distance; });
+        people.resize(kMaxPeople);
+        shown = std::min(shown, kMaxPeople);
+    }
+    stats.shown = int(shown);
+    places.clear();
+    for (UINT i = 0; i < shown; i++) {
+        const Style& g = settings.groups[GroupOf(people[i])];
+        if (g.Model() && g.throughWalls) places.push_back(entities::PlaceOf(people[i]));
+    }
+    entities::KeepDrawn(places);
+
+    AcquireSRWLockExclusive(&g_lock);
+    const View* best = nullptr;  // reflections use smaller views
+    for (const View& v : g_views)
+        if (v.srv && frame - v.frame <= 2 && (!best || v.width * v.height > best->width * best->height)) best = &v;
+    stats.camera = best != nullptr;
+    if (best) InterlockedExchange(&g_viewSize, LONG(best->width << 16 | best->height));
+    if (best && (shown || settings.groups[kVehicles].Model() || Hands() || !trails.empty())) Draw(buffer, context, *best, people, shown, trails);
+    ReleaseSRWLockExclusive(&g_lock);
+
+    g_stats = stats;
+    return best != nullptr;
+}
+
+bool WaitsForHud() { return g_active && g_screen && g_shown == kNotYet; }
+
+void AfterDraw(ID3D11DeviceContext* context) {
+    ID3D11RenderTargetView* target = nullptr;
+    context->OMGetRenderTargets(1, &target, nullptr);
+    if (!target) return;
+    ID3D11Resource* resource = nullptr;
+    target->GetResource(&resource);
+    target->Release();
+    ID3D11Texture2D* buffer = nullptr;
+    if (resource == static_cast<ID3D11Resource*>(g_screen)) resource->QueryInterface(IID_PPV_ARGS(&buffer));
+    resource->Release();
+    if (!buffer) return;
+    if (InterlockedCompareExchange(&g_shown, kNoPicture, kNotYet) == kNotYet) {
+        AcquireSRWLockExclusive(&g_showLock);
+        if (g_device && !g_failed && g_active && Show(buffer, context)) InterlockedExchange(&g_shown, kBelowHud);
+        ReleaseSRWLockExclusive(&g_showLock);
+    }
+    buffer->Release();
+}
+
+static void FrameNow(IDXGISwapChain* chain, ID3D11Device* device, ID3D11DeviceContext* context) {
+    const LONG shown = InterlockedExchange(&g_shown, kNotYet);
+    bool usable = !g_suspended && !g_failed, active = usable && (settings.Any() || settings.tracers.Any() || settings.throws.Any() || settings.kills.Any() || AimCircle() || AuraCircle());
     const Tracers& tracers = settings.tracers;
     InterlockedExchange(&g_active, active);
     entities::SetWanted(usable && settings.Any());
@@ -2248,7 +2357,8 @@ void Frame(IDXGISwapChain* chain, ID3D11Device* device, ID3D11DeviceContext* con
     const tracermark::Settings& mark = tracermark::settings;
     entities::SetTracers(usable && tracers.mine, usable && tracers.others, std::max(tracers.show + tracers.fade, mark.on && mark.ownTime ? mark.show + mark.fade : 0));
     entities::SetThrows(usable && settings.throws.predict, usable && settings.throws.mine, usable && settings.throws.others, tracers.show + tracers.fade);
-    g_stats = {};
+    entities::WatchKills(usable && settings.kills.Any(), settings.kills.Longest());
+    if (!active) g_stats = {};
     g_stats.parts = int(InterlockedExchange(&g_parts, 0));
     InterlockedExchange(&g_drawModels, active && settings.Models());
     InterlockedExchange(&g_drawVehicles, settings.groups[kVehicles].Model());
@@ -2272,44 +2382,31 @@ void Frame(IDXGISwapChain* chain, ID3D11Device* device, ID3D11DeviceContext* con
     g_sample.wanted = false;
     if (!active) return;
 
-    static std::vector<entities::Person> people;
-    static std::vector<entities::Place> places;
-    if (settings.Any()) entities::Snapshot(people);
-    else people.clear();
-    std::vector<float> trails = TrailRows(HeightOf(chain));
-    for (const entities::Person& p : people) if (!p.self) (p.kind == entities::kHuman ? g_stats.people : p.kind == entities::kAnimal ? g_stats.animals : g_stats.vehicles)++;
-    // Those to show come first. The others are only needed to tell people apart.
-    auto end = std::partition(people.begin(), people.end(), Shown);
-    UINT shown = UINT(end - people.begin());
-    if (people.size() > kMaxPeople) {
-        std::sort(people.begin(), people.begin() + shown, [](auto& a, auto& b) { return a.distance < b.distance; });
-        people.resize(kMaxPeople);
-        shown = std::min(shown, kMaxPeople);
+    ID3D11Texture2D* buffer = nullptr;
+    if (SUCCEEDED(chain->GetBuffer(0, IID_PPV_ARGS(&buffer)))) {
+        g_screen = buffer;
+        if (shown != kBelowHud) Show(buffer, context);
+        buffer->Release();
     }
-    g_stats.shown = int(shown);
-    places.clear();
-    for (UINT i = 0; i < shown; i++) {
-        const Style& g = settings.groups[GroupOf(people[i])];
-        if (g.Model() && g.throughWalls) places.push_back(entities::PlaceOf(people[i]));
+    static int frames, below;
+    if (g_stats.camera && frames < 300) {
+        below += shown == kBelowHud;
+        if (++frames == 300) Log("Visuals: drawn below the HUD in %d of 300 frames", below);
     }
-    entities::KeepDrawn(places);
-
-    AcquireSRWLockExclusive(&g_lock);
-    const View* best = nullptr;  // reflections use smaller views
-    for (const View& v : g_views)
-        if (v.srv && frame - v.frame <= 2 && (!best || v.width * v.height > best->width * best->height)) best = &v;
-    g_stats.camera = best != nullptr;
-    if (best) InterlockedExchange(&g_viewSize, LONG(best->width << 16 | best->height));
-    if (best && (shown || settings.groups[kVehicles].Model() || Hands() || !trails.empty())) Draw(chain, context, *best, people, shown, trails);
-    ReleaseSRWLockExclusive(&g_lock);
 
     AcquireSRWLockExclusive(&g_modelLock);
     for (Layer& l : g_layers) if (l.depth) context->ClearDepthStencilView(l.depth, D3D11_CLEAR_DEPTH | D3D11_CLEAR_STENCIL, 0, 0);
     ReleaseSRWLockExclusive(&g_modelLock);
     if (g_stats.parts && !InterlockedExchange(&g_lastParts, 1)) Log("Visuals: %d model parts in the first frame with characters", g_stats.parts);
 }
+void Frame(IDXGISwapChain* chain, ID3D11Device* device, ID3D11DeviceContext* context) {
+    AcquireSRWLockExclusive(&g_showLock);
+    FrameNow(chain, device, context);
+    ReleaseSRWLockExclusive(&g_showLock);
+}
 
-void Reset() {
+static void ResetNow() {
+    g_screen = nullptr;
     AcquireSRWLockExclusive(&g_lock);
     for (View& v : g_views) DropView(v);
     g_views.clear();
@@ -2341,6 +2438,11 @@ void Reset() {
     Drop(g_repeat); Drop(g_blend); Drop(g_raster); Drop(g_noDepth);
     Drop(g_deferred); Drop(g_device);
     g_failed = false;
+}
+void Reset() {
+    AcquireSRWLockExclusive(&g_showLock);
+    ResetNow();
+    ReleaseSRWLockExclusive(&g_showLock);
 }
 
 }  // namespace visuals

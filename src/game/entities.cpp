@@ -216,6 +216,10 @@ void AfterAi(Object* self, Kind kind) {
     auto read = [&] { alive = ReadPerson(self, kind, player, p); };
     if (!Guarded(read)) return Stop();
     if (alive && kind == kHuman) ReadWeapon(self, p);
+    if (!alive && p.id) {
+        const Vector at = {p.position[0], p.position[1], p.position[2]};
+        NoteDead(p.id, &at);
+    }
     // Our own reference in g_player outlives this one, or the handle is simply left behind. It is tiny.
     if (player) InterlockedDecrement(reinterpret_cast<volatile LONG*>(player + 8));
 
@@ -320,13 +324,14 @@ void Update(Object* self, float seconds, uint64_t phase, uint64_t unused) {
         FollowAura();
         FollowBurning();
         FollowDummy(self);
+        FollowKills(self);
         FollowSpawner(self);
         FollowStorm();
         FollowMap();
         FollowGravity(self, true);
         FollowTravel(self);
         FollowNoclip(self);
-    } else if (g_wanted || g_aimOn || g_bendOn || g_predictThrows || g_jam || g_oneHit || g_auraOn || g_dummyOn) {
+    } else if (g_wanted || g_aimOn || g_bendOn || g_predictThrows || g_jam || g_oneHit || g_auraOn || g_dummyOn || g_killsOn) {
         AfterAi(self, kActor == kPerson ? kHuman : kActor == kBeast ? kAnimal : kVehicle);
     }
     if (kActor == kPerson || kActor == kBeast) FollowGravity(self, false);
@@ -419,7 +424,7 @@ State Status() { return State(g_state); }
 
 void Poll() {
     if (g_wanted && Status() == State::kRunning) HookHiddenTest();
-    bool cheats = g_god || g_ammo || g_noSpread || g_noRecoil || g_noHeat || g_throwables || g_fireSpeed != 100 || g_noBob || g_anyClassic || g_addTime || g_anyMove || g_oneHit;
+    bool cheats = g_god || g_ammo || g_noSpread || g_noRecoil || g_noHeat || g_throwables || g_fireSpeed != 100 || g_noBob || g_noSway || g_stillHands || g_anyClassic || g_addTime || g_anyMove || g_oneHit;
     if (cheats && Status() == State::kRunning) {
         static bool installed;
         if (!installed) InstallWeapons();
@@ -431,7 +436,7 @@ void Poll() {
         installed = true;
     }
     PollClassics();
-    bool hits = g_oneHit || g_watchHits || g_dummyOn, others = g_dummyOn || g_spawnerOn || g_clockMode || g_auraOn || g_tough || g_burnOn ||
+    bool hits = g_oneHit || g_watchHits || g_dummyOn || g_killsOn, others = g_dummyOn || g_spawnerOn || g_clockMode || g_auraOn || g_tough || g_burnOn ||
         g_noclip || g_pullOn || g_wingsOn || g_travelOn || g_mapOn || g_storm || g_noEffects;
     if (hits && Status() == State::kRunning) {
         static bool installed;
@@ -471,18 +476,23 @@ void Poll() {
         if (!installed) InstallTracers();
         installed = true;
     }
-    bool view = v.fov || v.hands || v.third || g_watchSights || g_traceMine || g_gripOn || AimRuns() || g_wallsWatched || g_dummyOn || g_spawnerOn || g_noclip || g_travelOn || g_noBob || g_noHeat || g_fireSpeed != 100 || g_blurOff;
+    bool view = v.fov || v.hands || v.third || g_watchSights || g_traceMine || g_gripOn || AimRuns() || g_wallsWatched || g_dummyOn || g_killsOn || g_spawnerOn || g_noclip || g_travelOn || g_noBob || g_noSway || g_stillHands || g_noHeat || g_fireSpeed != 100 || g_blurOff;
     if (view && Status() == State::kRunning) {
         static bool installed;
         if (!installed) InstallView();
         installed = true;
     }
-    if (g_noBob && Status() == State::kRunning) {
+    if (g_stillHands && Status() == State::kRunning) {
+        static bool installed;
+        if (!installed) InstallHands();
+        installed = true;
+    }
+    if ((g_noBob || g_noSway) && Status() == State::kRunning) {
         static bool installed;
         if (!installed) InstallBob();
         installed = true;
     }
-    if ((AimRuns() || g_wallsWatched || g_dummyOn || g_spawnerOn || g_noclip || g_travelOn) && Status() == State::kRunning) {
+    if ((AimRuns() || g_wallsWatched || g_dummyOn || g_killsOn || g_spawnerOn || g_noclip || g_travelOn) && Status() == State::kRunning) {
         static bool installed;
         if (!installed) InstallAim();
         installed = true;
