@@ -21,7 +21,7 @@ An internal trainer for the single-player campaign of Far Cry 5. It runs inside 
 | **Tracers** | Lines that follow each bullet and each throw, through walls too, with a small box on each surface that a bullet went through, a hitmarker that you can design or draw, and where a throw will land |
 | **Crosshair** | Your own crosshair: a few shapes or one that you draw yourself, with color, outline and rotation. It can show whether a bullet gets through the walls ahead and how much damage is left |
 | **Hits** | A mark that you draw yourself and a sound of your choice when you hurt somebody, and lightning or a blood splatter where you kill |
-| **View** | Field of view, weapon position, third person, no depth of field, hiding the game's HUD or giving it and the game's menus other colors, a watermark and the menu's theme |
+| **View** | Field of view, weapon position, third person, no depth of field, hiding the game's HUD or giving it and the game's menus other colors, a watermark, the menu's theme, and what IceWare costs per frame |
 | **Aim** | Aimbot (snap or silent) for guns, bows, launchers and throws, with autoshoot, autowall and magic bullets, a choice of targets, a kill-aura, and a test dummy to shoot at |
 | **Projectiles** | Speed, drop and range of bullets, arrows, rockets and throws, homing, guided and other flight paths, bouncing bullets, slower enemy shots |
 | **Player** | God mode, infinite ammo, throwables, stamina and oxygen, no spread, recoil, overheat, camera bob, sway or screen effects, rapid fire, shooting while sprinting, hitscan bullets, super speed, higher jumps, no ragdoll, auto bunnyhop, one hit kill, indestructible vehicle, stealth, jammed enemy weapons |

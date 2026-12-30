@@ -1,6 +1,8 @@
 #pragma once
 #include <d3d11.h>
 
+#include "bound.h"
+
 #include <string>
 #include <vector>
 
@@ -29,7 +31,8 @@ void SetSuspended(bool suspended);
 // Called by the hooks.
 void OnCreateVertex(ID3D11VertexShader* shader, const void* code, SIZE_T size);
 bool Active();
-void AfterDraw(ID3D11DeviceContext* context);  // of the game. Draws ours when it is time, the calls are not the game's
+int SlotOf(void* vertexShader);  // of the constants with the camera, or -1
+void AfterDraw(ID3D11DeviceContext* context, bound::Draw& draw);  // of the game. Draws ours when it is time, the calls are not the game's
 void OnClear(ID3D11DepthStencilView* depth);
 
 void Frame(ID3D11Device* device, ID3D11DeviceContext* context);  // once per Present

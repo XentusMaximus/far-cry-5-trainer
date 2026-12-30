@@ -30,7 +30,8 @@ void SetSuspended(bool suspended);
 void OnCreateCompute(ID3D11ComputeShader* shader, const void* code, SIZE_T size);  // after shaders::OnCreateCompute
 void OnCreatePixel(ID3D11PixelShader* shader, const void* code, SIZE_T size);      // after shaders::OnCreatePixel
 bool Active();
-bool Hides(ID3D11DeviceContext* context);  // whether the next draw is a part of the game's sky that is not wanted
+int ThingOf(void* pixelShader);  // 0: no part of the sky
+bool Hides(int thing);            // whether the next draw is a part of the game's sky that is not wanted
 
 // If the last dispatch painted the sky, this sets our shader until it is destroyed, for the same dispatch again.
 class Repaint {

@@ -2,6 +2,8 @@
 // everything. Two of its jobs decide about single objects: one for all objects of a view, and one for the boxes of
 // far away stand-ins. They are corrected too, for what the settings do not reach.
 #include "internal.h"
+#include "bound.h"
+#include "perf.h"
 #include "cheats/internal.h"
 
 #include <algorithm>
@@ -118,6 +120,7 @@ void AddPeople(Item& item) {
     for (uint32_t i = 0; i < found && now < most; i++)
         if (std::find(item.numbers, item.numbers + before, numbers[i]) == item.numbers + before) item.numbers[now++] = numbers[i];
     *item.found = now;
+    perf::Kept(int(now - before));
     if (now > before && !InterlockedExchange(&g_kept, 1)) Log("Visuals: the game now also draws people behind walls, first %u parts", now - before);
 }
 
@@ -209,7 +212,9 @@ void SwitchHiding(bool off) {
                 if (!logged || k) Log("Visuals: switched off the game's hiding in the %s settings, was %d %d", k ? "screen's own" : "general", c.before[0], c.before[1]);
                 logged = true;
             }
-            for (int i = 0; i < 2; i++) *values[i] = off ? 1 : c.before[i];
+            // The volumes can hide whole areas, whose things never come to the test. What is behind something else is
+            // still left out, only the people are added again. Without that, the game draws all of it.
+            for (int i = 0; i < 2; i++) *values[i] = off && !(i == 1 && g_hiddenTest && bound::wanted) ? 1 : c.before[i];
             if (!off) c.settings = nullptr;
         }
     };

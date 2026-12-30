@@ -13,6 +13,7 @@ struct Settings {
     bool fast = false, slow = false, hop = false, sprintFire = false, hitscan = false, oneHit = false, jump = false, noRagdoll = false;  // hop: jump again on each landing while the jump button is held
     float fastSpeed = 2, slowSpeed = 0.4f;  // how many times as fast the player and the game are
     float jumpTimes = 3;                    // how many times as high
+    bool faster = true;     // the trainer saves work where that does not change the picture
     bool watermark = true;  // name, frames per second and time in the corner of the screen
     float theme = 0;        // of the menu, see ui::Theme
     bool bright = false;    // the theme Original in light colors

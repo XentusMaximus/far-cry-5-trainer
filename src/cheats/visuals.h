@@ -1,6 +1,8 @@
 #pragma once
 #include <d3d11.h>
 
+#include "game/bound.h"
+
 #include <string>
 
 #include "killfx.h"
@@ -134,11 +136,13 @@ void BeforeDispatch(ID3D11DeviceContext* context);
 // When the last draw was a character or a weapon, this points the context at our own layer until it is
 // destroyed. The layer has its own depth, so people behind walls are in it too.
 bool WantsDraws();
-bool IsWeapon(void* pixelShader);
+enum Material { kNoMaterial, kCharacter, kWeaponMaterial, kVehicle };
+int KindOf(void* pixelShader);  // Material
+bool IsSkinnedShader(void* vertexShader);
 std::string VertexNames(void* shader);  // what a vertex shader reads, for the log
 class ModelDraw {
 public:
-    explicit ModelDraw(ID3D11DeviceContext* context);
+    ModelDraw(ID3D11DeviceContext* context, bound::Draw& draw);
     ~ModelDraw();
     explicit operator bool() const { return m_active; }
     bool Wires();  // whether it is wanted a third time, for the lines of its triangles. Changes the context for that
@@ -158,7 +162,7 @@ private:
 
 // After a draw of the game's. The first one into the screen's buffer is where what is below the HUD ends, so ours comes next.
 bool WaitsForHud();
-void AfterDraw(ID3D11DeviceContext* context);
+void AfterDraw(ID3D11DeviceContext* context, bound::Draw& draw);
 
 // Called once per frame from Present. Draws what could not be drawn below the HUD.
 void Frame(IDXGISwapChain* chain, ID3D11Device* device, ID3D11DeviceContext* context);

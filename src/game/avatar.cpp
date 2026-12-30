@@ -871,7 +871,8 @@ bool DrawModel(ID3D11DeviceContext* context, int slot, bool main, bool gun) {
                 if (!main) context->PSSetShader(d.holes ? g_depthPixel : nullptr, nullptr, 0);
                 context->DrawIndexed(count, first, 0);
                 if (!main || !visuals::WantsDraws()) continue;
-                visuals::ModelDraw again(context);  // the chams of the player's own body
+                bound::Draw ours(context);
+                visuals::ModelDraw again(context, ours);  // the chams of the player's own body
                 if (again) context->DrawIndexed(count, first, 0);
                 if (again && again.Wires()) context->DrawIndexed(count, first, 0);
             }
@@ -903,13 +904,6 @@ LONG LightingSize(ID3D11RenderTargetView* normals) {
 
 bool Larger(LONG a, LONG b) { return uint64_t(UINT(a) >> 16) * (a & 0xFFFF) > uint64_t(UINT(b) >> 16) * (b & 0xFFFF); }
 
-int SlotOf(void* shader) {
-    AcquireSRWLockShared(&g_slotLock);
-    auto it = g_slots.find(shader);
-    const int slot = it == g_slots.end() ? -1 : it->second;
-    ReleaseSRWLockShared(&g_slotLock);
-    return slot;
-}
 
 // Copies a buffer to where it can be read. The copy is made again when the size is another.
 bool CopyOut(ID3D11DeviceContext* context, const Constants& from, ID3D11Buffer*& to) {
@@ -1056,6 +1050,14 @@ bool IsTime(ID3D11DeviceContext* context, ID3D11DepthStencilView* depth, void* c
 
 }  // namespace
 
+int SlotOf(void* shader) {
+    AcquireSRWLockShared(&g_slotLock);
+    auto it = g_slots.find(shader);
+    const int slot = it == g_slots.end() ? -1 : it->second;
+    ReleaseSRWLockShared(&g_slotLock);
+    return slot;
+}
+
 void OnCreateVertex(ID3D11VertexShader* shader, const void* code, SIZE_T size) {
     const int slot = FindCamera(code, size);
     Place place = {-1, 0};
@@ -1079,18 +1081,11 @@ void OnClear(ID3D11DepthStencilView* depth) {
     ReleaseSRWLockExclusive(&g_passLock);
 }
 
-void AfterDraw(ID3D11DeviceContext* context) {
-    ID3D11PixelShader* ps = nullptr;
-    context->PSGetShader(&ps, nullptr, nullptr);
-    const bool main = ps != nullptr, weapon = main && g_onlyArms && visuals::IsWeapon(ps);
-    void* const shader = ps;
-    Drop(ps);
+void AfterDraw(ID3D11DeviceContext* context, bound::Draw& draw) {
+    const bool main = draw.Pixel() != nullptr, weapon = main && g_onlyArms && draw.Kind() == visuals::kWeaponMaterial;
     if (main && g_mainDone && !weapon) return;
-    ID3D11VertexShader* vs = nullptr;
-    context->VSGetShader(&vs, nullptr, nullptr);
-    if (!vs) return;
-    const int slot = SlotOf(vs);
-    if (slot < 0) { Drop(vs); return; }
+    const int slot = draw.Slot();
+    if (slot < 0) return;
 
     ID3D11RenderTargetView* targets[3] = {};
     ID3D11DepthStencilView* depth = nullptr;
@@ -1118,8 +1113,7 @@ void AfterDraw(ID3D11DeviceContext* context) {
     }
     for (auto*& t : targets) Drop(t);
     Drop(depth);
-    const bool held = right && weapon && IsGun(context, vs, static_cast<ID3D11PixelShader*>(shader), slot);
-    Drop(vs);
+    const bool held = right && weapon && IsGun(context, draw.Vertex(), draw.Pixel(), slot);
     if (!right || (main && g_mainDone)) return;
     if (main && g_onlyArms && !held && GunIsThere()) return;  // the arms come together with it
     if (main && InterlockedExchange(&g_mainDone, 1)) return;  // another thread was first

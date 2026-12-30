@@ -252,17 +252,14 @@ void OnCreatePixel(ID3D11PixelShader* shader, const void* code, SIZE_T size) {
 
 bool Active() { return g_active != 0; }
 
-bool Hides(ID3D11DeviceContext* context) {
-    if (!g_active || !(g_hideSun || g_hideClouds)) return false;
-    ID3D11PixelShader* shader = nullptr;
-    context->PSGetShader(&shader, nullptr, nullptr);
-    if (!shader) return false;
-    const uint64_t hash = shaders::HashOf(shader);
-    shader->Release();
+int ThingOf(void* pixelShader) {
+    const uint64_t hash = shaders::HashOf(pixelShader);
     Shared lock;
     const auto it = g_things.find(hash);
-    return it != g_things.end() && (it->second == SkyThing::kClouds ? g_hideClouds : g_hideSun);
+    return it == g_things.end() ? 0 : int(it->second);
 }
+
+bool Hides(int thing) { return thing && g_active && (SkyThing(thing) == SkyThing::kClouds ? g_hideClouds : g_hideSun); }
 
 Repaint::Repaint(ID3D11DeviceContext* context) : m_context(context) {
     ID3D11ComputeShader* shader = nullptr;

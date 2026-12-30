@@ -36,7 +36,7 @@ endif()
 
 set(TRAINER
   src/dllmain.cpp
-  src/game/capture.cpp src/game/avatar.cpp src/game/dxbc.cpp src/game/fade.cpp src/game/log.cpp src/game/archive.cpp src/game/objects.cpp src/game/model.cpp src/game/picture.cpp src/game/pose.cpp src/game/rigger.cpp src/game/shaders.cpp src/game/sky.cpp src/game/textures.cpp
+  src/game/capture.cpp src/game/avatar.cpp src/game/bound.cpp src/game/perf.cpp src/game/dxbc.cpp src/game/fade.cpp src/game/log.cpp src/game/archive.cpp src/game/objects.cpp src/game/model.cpp src/game/picture.cpp src/game/pose.cpp src/game/rigger.cpp src/game/shaders.cpp src/game/sky.cpp src/game/textures.cpp
   src/menu/account.cpp src/menu/claudeware.cpp src/menu/configs.cpp src/menu/crosshair.cpp src/menu/custom.cpp src/menu/drawing.cpp src/menu/gamesense.cpp src/menu/hitmarker.cpp src/menu/hitsound.cpp src/menu/input.cpp src/menu/menu.cpp src/menu/preview.cpp src/menu/search.cpp src/menu/standard.cpp src/menu/tracermark.cpp src/menu/widgets.cpp
   src/cheats/camo.cpp src/cheats/cheats.cpp src/cheats/killfx.cpp src/cheats/labels.cpp src/cheats/visuals.cpp
   ${IMGUI}/imgui.cpp ${IMGUI}/imgui_draw.cpp ${IMGUI}/imgui_tables.cpp ${IMGUI}/imgui_widgets.cpp

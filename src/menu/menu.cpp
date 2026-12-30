@@ -6,6 +6,7 @@
 #include "input.h"
 #include "menu.h"
 #include "account.h"
+#include "game/perf.h"
 #include "game/avatar.h"
 #include "game/capture.h"
 #include "cheats/aim.h"
@@ -810,6 +811,41 @@ static void HudPartsCard() {
     ui::EndCard();
 }
 
+static bool SpeedCard(cheats::Settings& s) {
+    ui::BeginCard("SPEED");
+    const bool changed = ui::Switch("Faster drawing", &s.faster);
+    static bool shows;
+    ui::Switch("Show the cost", &shows);
+    perf::Measure(shows);
+    if (shows) {
+        const perf::Numbers n = perf::Last();
+        auto row = [](const char* name, const char* format, auto... values) {
+            char text[64];
+            snprintf(text, sizeof(text), format, values...);
+            ImGui::TextUnformatted(name);
+            ImGui::SameLine(std::max(ImGui::GetContentRegionMax().x - ImGui::CalcTextSize(text).x, 0.0f));
+            ImGui::TextUnformatted(text);
+        };
+        if (!n.ready) {
+            ImGui::TextUnformatted("Measuring...");
+        } else {
+            row("One frame", "%.1f ms", n.frame);
+            row("Our work at draws", "%.2f ms", n.draws);
+            row("Our work per frame", "%.2f ms", n.present);
+            if (n.graphics >= 0) {
+                row("Graphics card", "%.1f ms", n.graphics);
+                row("of that our visuals", "%.2f ms", n.visuals);
+            }
+            row("Draws of the game", "%d", n.count);
+            row("Parts drawn again", "%d", n.again);
+            row("Kept behind walls", "%d", n.kept);
+        }
+    }
+    ui::Hint("Faster drawing should look the same. Switch it off if chams are missing.");
+    ui::EndCard();
+    return changed;
+}
+
 static int g_viewTab;  // see kTabs in ViewPage
 
 static void ViewPage() {
@@ -902,6 +938,7 @@ static void ViewPage() {
         changed |= ui::Switch("Enabled", &s.watermark);
         ui::Hint("The name, frames per second and time at the top right. It stays when the menu is closed.");
         ui::EndCard();
+        changed |= SpeedCard(s);
     }
     ui::EndCards();
     if (changed) {
@@ -1591,7 +1628,7 @@ static int g_tracersTab;  // 1: the hitmarker
 static void OpenTab(const char* page, const char* card) {
     if (!strcmp(page, "Tracers")) g_tracersTab = strstr(card, "TRACER HITMARKER") != nullptr;
     if (!strcmp(page, "Hits")) g_hitsTab = !strcmp(card, "LIGHTNING") || !strcmp(card, "BLOOD SPLATTER") || !strcmp(card, "KILL EFFECTS");
-    if (!strcmp(page, "View")) g_viewTab = strstr(card, "HUD") ? 1 : !strcmp(card, "MENU") || !strcmp(card, "WATERMARK") || !strncmp(card, "THEME ", 6) ? 2 : 0;
+    if (!strcmp(page, "View")) g_viewTab = strstr(card, "HUD") ? 1 : !strcmp(card, "MENU") || !strcmp(card, "WATERMARK") || !strcmp(card, "SPEED") || !strncmp(card, "THEME ", 6) ? 2 : 0;
 }
 
 static void TracersPage() {

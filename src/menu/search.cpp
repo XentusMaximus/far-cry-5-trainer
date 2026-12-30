@@ -248,6 +248,8 @@ const Feature kFeatures[] = {
     {"View", "HUD PARTS", "Rest of the HUD", "recolor markers hints everything else", "Recolor"},
     {"View", "HUD PARTS", "Menus", "recolor game main pause menu text map", "Recolor"},
     {"View", "WATERMARK", nullptr, "fps clock name", nullptr},
+    {"View", "SPEED", "Faster drawing", "performance fps optimize lag cost", nullptr},
+    {"View", "SPEED", "Show the cost", "performance fps measure timer milliseconds", nullptr},
     {"View", "MENU", "Light mode", "original neverlose white bright dark", "Theme"},
     {"View", "MENU", "Light", "claudeware paper ink day night dark mode", "Theme"},
     {"View", "MENU", "Theme", "claudeware neverlose gamesense imgui original look style", nullptr},

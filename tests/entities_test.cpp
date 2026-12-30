@@ -48,6 +48,10 @@
 #include <cstdio>
 using namespace entities;
 
+namespace bound { std::atomic<bool> wanted{true}; }  // "Faster drawing"
+static int g_keptThings;
+namespace perf { void Kept(int things) { g_keptThings += things; } }
+
 static int g_bad;
 #define CHECK(x) do { bool good_ = (x); printf("%s  %s\n", good_ ? "ok  " : "FAIL", #x); g_bad += !good_; } while (0)
 
@@ -216,6 +220,20 @@ static void TestHidden(uint8_t* base) {
     CHECK(At<int>(settings, kNoVolumes) == 1);
     KeepDrawn({});
     CHECK(At<int>(settings, kNoVolumes) == 0);
+    // With "Faster drawing" what is behind something else stays left out. Switching it off shows all of it at once.
+    CHECK(g_keptThings > 0);
+    Put(settings, kNoOcclusion, 0);
+    KeepDrawn({PlaceOf(at13)});
+    CHECK(At<int>(settings, kNoVolumes) == 1 && At<int>(settings, kNoOcclusion) == 0);
+    bound::wanted = false;
+    KeepDrawn({PlaceOf(at13)});
+    CHECK(At<int>(settings, kNoVolumes) == 1 && At<int>(settings, kNoOcclusion) == 1);
+    bound::wanted = true;
+    KeepDrawn({PlaceOf(at13)});
+    CHECK(At<int>(settings, kNoOcclusion) == 0);
+    KeepDrawn({});
+    CHECK(At<int>(settings, kNoVolumes) == 0 && At<int>(settings, kNoOcclusion) == 0);
+    bound::wanted = false;  // the rest is about both switches
     // The screen can have its own, and the game can set them back or load others.
     uint8_t *screens = New(0x100), *screen = New(0x100), *own = New(0x1000), *other = New(0x1000);
     Put(base, kScreens, screens); Put(screens, kMainScreen, screen); Put(screen, kScreenSettings, own);
@@ -230,6 +248,7 @@ static void TestHidden(uint8_t* base) {
     CHECK(At<int>(other, kNoVolumes) == 1);
     KeepDrawn({});
     CHECK(At<int>(settings, kNoVolumes) == 0 && At<int>(other, kNoVolumes) == 0 && At<int>(other, kNoOcclusion) == 0);
+    bound::wanted = true;
     Put(base, kScreens, uint64_t(0));
     InterlockedExchange(&g_state, state);
 }

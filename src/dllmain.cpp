@@ -39,6 +39,8 @@
 #include "cheats/damage.h"
 #include "cheats/reticle.h"
 #include "cheats/view.h"
+#include "game/bound.h"
+#include "game/perf.h"
 #include "menu/custom.h"
 #include "menu/widgets.h"
 
@@ -337,6 +339,9 @@ void Render(IDXGISwapChain* chain) {
         }
     }
 
+    bound::wanted = cheats::settings.faster;
+    perf::Frame(g_device, g_context, visuals::LastFrame().parts, cheats::settings.faster);
+    perf::Scope cost(perf::kPresent);
     PollInput();
     shaders::Frame(g_device, g_context);
     capture::Frame(g_device, g_context);
@@ -501,11 +506,57 @@ SetViewsFn g_setViews[kSlots];
 
 template <int N>
 void STDMETHODCALLTYPE HookedPSSet(ID3D11DeviceContext* context, ID3D11PixelShader* shader, ID3D11ClassInstance* const* classes, UINT count) {
-    if (InPresent()) return g_psSet[N](context, shader, classes, count);
+    if (InPresent()) {
+        g_psSet[N](context, shader, classes, count);
+        return bound::SetPixel(context, shader);
+    }
     shaders::OnSet(shader, count == 0, [&](ID3D11PixelShader* use, ID3D11Buffer* constants) {
         g_psSet[N](context, use, classes, count);
+        bound::SetPixel(context, use);
         if (constants) context->PSSetConstantBuffers(kLookSlot, 1, &constants);
     });
+}
+
+// These only note what is set, see bound.
+template <int Index, int Slot, typename Result, typename... Args>
+struct NoteHook {
+    static inline void* target;
+    static inline Result(STDMETHODCALLTYPE* original)(ID3D11DeviceContext*, Args...);
+    static Result STDMETHODCALLTYPE Detour(ID3D11DeviceContext* context, Args... args) {
+        struct Note {
+            ID3D11DeviceContext* context;
+            ~Note() { Index == 33 || Index == 34 ? bound::SetTargets(context) : bound::Forget(context); }
+        } note = {context};
+        return original(context, args...);
+    }
+};
+template <int Slot>
+struct VertexHook {
+    static inline void* target;
+    static inline void(STDMETHODCALLTYPE* original)(ID3D11DeviceContext*, ID3D11VertexShader*, ID3D11ClassInstance* const*, UINT);
+    static void STDMETHODCALLTYPE Detour(ID3D11DeviceContext* context, ID3D11VertexShader* shader, ID3D11ClassInstance* const* classes, UINT count) {
+        original(context, shader, classes, count);
+        bound::SetVertex(context, shader);
+    }
+};
+template <typename H>
+bool HookNote(void* target) {
+    if (H::target || !target) return H::target != nullptr;
+    H::target = target;
+    MH_STATUS s = MH_CreateHook(target, reinterpret_cast<void*>(&H::Detour), reinterpret_cast<void**>(&H::original));
+    if (s == MH_OK) s = MH_EnableHook(target);
+    return s == MH_OK || s == MH_ERROR_ALREADY_CREATED;  // the same function for both kinds of contexts
+}
+template <int Slot>
+bool HookNotes(void** t) {
+    if (!t[12]) return true;  // there is no such context
+    using View = ID3D11RenderTargetView* const*;
+    bool ok = HookNote<VertexHook<Slot>>(t[11]);
+    ok = HookNote<NoteHook<33, Slot, void, UINT, View, ID3D11DepthStencilView*>>(t[33]) && ok;
+    ok = HookNote<NoteHook<34, Slot, void, UINT, View, ID3D11DepthStencilView*, UINT, UINT, ID3D11UnorderedAccessView* const*, const UINT*>>(t[34]) && ok;
+    ok = HookNote<NoteHook<58, Slot, void, ID3D11CommandList*, BOOL>>(t[58]) && ok;
+    ok = HookNote<NoteHook<110, Slot, void>>(t[110]) && ok;
+    return HookNote<NoteHook<114, Slot, HRESULT, BOOL, ID3D11CommandList**>>(t[114]) && ok;
 }
 
 template <int N>
@@ -563,25 +614,27 @@ struct DrawHook {
         constexpr bool kDispatch = Index == 41 || Index == 42;
         if (kDispatch && visuals::WantsDispatches() && !InPresent()) visuals::BeforeDispatch(context);
         if (!capture::Recording() || InPresent()) {
-            if (!kDispatch && sky::Active() && !InPresent() && sky::Hides(context)) return;
+            if (!kDispatch) {
+                if (InPresent() || !(sky::Active() || visuals::WantsDraws() || avatar::Active() || visuals::WaitsForHud())) return original(context, args...);
+                bound::Draw draw(context);
+                if (sky::Active() && sky::Hides(draw.Thing())) return;
+                original(context, args...);
+                perf::Scope cost(perf::kDraws);
+                if (visuals::WantsDraws()) {
+                    visuals::ModelDraw again(context, draw);  // the same model once more, into our own layer
+                    if (again) original(context, args...);
+                    if (again && again.Wires()) original(context, args...);
+                }
+                PresentScope ours;
+                if (avatar::Active()) avatar::AfterDraw(context, draw);
+                if (visuals::WaitsForHud()) visuals::AfterDraw(context, draw);
+                return;
+            }
             original(context, args...);
             if (kDispatch && sky::Active() && !InPresent()) {
                 PresentScope ours;  // our shader is no business of the other hooks
                 sky::Repaint again(context);
                 if (again) original(context, args...);
-            }
-            if (!kDispatch && visuals::WantsDraws() && !InPresent()) {
-                visuals::ModelDraw again(context);  // the same model once more, into our own layer
-                if (again) original(context, args...);
-                if (again && again.Wires()) original(context, args...);
-            }
-            if (!kDispatch && avatar::Active() && !InPresent()) {
-                PresentScope ours;
-                avatar::AfterDraw(context);
-            }
-            if (!kDispatch && visuals::WaitsForHud() && !InPresent()) {
-                PresentScope ours;
-                visuals::AfterDraw(context);
             }
             return;
         }
@@ -721,6 +774,8 @@ bool Install() {
         HookSet("PSSetShaderResources", t.context[i][8], g_viewsTarget, g_setViews, kViewsDetour);
         HookSet("ClearDepthStencilView", t.context[i][53], g_clearTarget, g_clearDepth, kClearDetour);
     }
+    const bool noted = HookNotes<0>(t.context[0]), alsoNoted = HookNotes<1>(t.context[1]);
+    if (!noted || !alsoNoted) bound::Distrust();
     HookDraws<0>(t.context[0]);
     HookDraws<1>(t.context[1]);
     Log("Hooks installed");

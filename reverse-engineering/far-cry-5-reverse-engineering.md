@@ -1028,11 +1028,17 @@ This is how the chams, the wireframe and the outline get the exact shape of a mo
 - Limits: parts that move on the gun, such as the magazine, and hands that let go of it can still slide against the pattern.
 - It is painted on the finished picture, so the light of the world does not change it. The look and that it stays on the gun are confirmed in the real game.
 
+### What our drawing costs
+
+Measured on the player's PC (seen, 2026-12-30), with chams, ESP and an outline on: frames of 8 to 13 ms with 800 to 3,400 draws, limited by the graphics card. Our work at the draws takes 0.2 to 0.6 ms of the processor on all threads together, the work once per frame 0.2 to 0.6 ms, and the visuals 0.5 to 1.3 ms of the graphics card. 30 to 225 parts of models are drawn again per frame, which is not in these numbers.
+
+- **Noting instead of asking:** which shaders a context has can be noted in hooks on `VSSetShader` (11), `PSSetShader` (9) and `OMSetRenderTargets` (33, 34). `ExecuteCommandList` (58), `ClearState` (110) and `FinishCommandList` (114) change them too. A check of every 256th draw found no difference in the running game.
+
 ### What the game leaves out
 
 All of this was read from the code. That people behind walls and far away get chams with these changes is confirmed in the game.
 
-1. **Settings.** The pointer at `0x4EB73E8` leads to the settings for drawing. `+0x18C` is `DisableAntiPortals` (volumes that hide what is behind them, also whole sectors) and `+0x194` is `DisableOcclusionMeshes`. The trainer sets both to 1 while people are to be shown behind walls, and puts them back later. The screen can have its own settings at `[[0x5060728]+0x48]+0x80`. In the logs so far it was the same object.
+1. **Settings.** The pointer at `0x4EB73E8` leads to the settings for drawing. `+0x18C` is `DisableAntiPortals` (volumes that hide what is behind them, also whole sectors) and `+0x194` is `DisableOcclusionMeshes`. While people are to be shown behind walls the trainer sets only the first to 1, because the volumes hide whole sectors, whose things never come to the test below. The second can stay at 0: the things of the people are added back one by one (step 2), and the rest stays left out (seen, 4 to 470 things added per frame). With its "Faster drawing" off it sets both. The screen can have its own settings at `[[0x5060728]+0x48]+0x80`. In the logs so far it was the same object.
 2. **The test for all objects** (`0x31EDB90`). It gets items of `0x98` bytes, one for each part of the scene in each view:
 
 | Offset in the item | What it is |

@@ -1,4 +1,6 @@
 #include "visuals.h"
+#include "game/bound.h"
+#include "game/perf.h"
 #include "aim.h"
 #include "camo.h"
 #include "grip.h"
@@ -350,6 +352,34 @@ float4 Outline(uint group, float away) {
     return float4(lerp(Glow[group].rgb, 1, 0.3 * a * a * x), a);
 }
 
+// The screen in tiles of 32 x 32 pixels, to leave out those without a shape near. Only TileCS and TileVS see these
+// lines, so that a compiler which doesn't like them can't spoil the other shaders.
+#if TILES == 1
+RWStructuredBuffer<uint> TileMarks : register(u0);
+groupshared uint InTile;
+uint2 TileCount() { return (uint2(Screen.xy) + 31) / 32; }
+[numthreads(32, 32, 1)]
+void TileCS(uint3 at : SV_DispatchThreadID, uint3 tile : SV_GroupID, uint index : SV_GroupIndex) {
+    if (index == 0) InTile = 0;
+    GroupMemoryBarrierWithGroupSync();
+    if (Shapes.Load(int3(at.xy, 0)).x > 0) InterlockedOr(InTile, 1);
+    GroupMemoryBarrierWithGroupSync();
+    if (index == 0) TileMarks[tile.y * TileCount().x + tile.x] = InTile;
+}
+#elif TILES == 2
+StructuredBuffer<uint> TileIsMarked : register(t12);
+uint2 TileCount() { return (uint2(Screen.xy) + 31) / 32; }
+float4 TileVS(uint v : SV_VertexID, uint i : SV_InstanceID) : SV_Position {
+    int2 all = int2(TileCount()), tile = int2(i % TileCount().x, i / TileCount().x);
+    uint near = 0;
+    [loop] for (int y = -1; y <= 1; y++) [loop] for (int x = -1; x <= 1; x++) {
+        int2 t = clamp(tile + int2(x, y), int2(0, 0), all - 1);
+        near |= TileIsMarked[t.y * all.x + t.x];
+    }
+    float2 from = tile * 32.0, to = min(from + 32, Screen.xy);
+    return Position(near > 0 ? lerp(from, to, Corner(v)) : float2(0, 0));
+}
+#endif
 float4 GlowPS(float4 pos : SV_Position) : SV_Target {
     int reach = int(ceil(Stage.y));
     float best = 1e9, group = 0;
@@ -1013,12 +1043,13 @@ struct Layer {
     ID3D11RenderTargetView* targets[2];
     ID3D11DepthStencilView* depth;
     ID3D11ShaderResourceView* views[4];  // color, normal, depth, kind
+    LONG used;  // the last frame in which something was drawn into it
+    bool Used() const;
 };
 
 SRWLOCK g_modelLock = SRWLOCK_INIT;  // guards everything up to g_layerFailed
 std::unordered_set<void*> g_skinned;             // vertex shaders
 std::unordered_map<void*, std::string> g_vertexNames;  // what each vertex shader reads
-enum Material { kNoMaterial, kCharacter, kWeaponMaterial, kVehicle };
 std::unordered_map<void*, Material> g_materials;      // pixel shaders
 Layer g_layers[2];  // characters, then weapons and vehicles, which is only made when it is needed
 ID3D11DepthStencilState *g_layerState, *g_wireState;
@@ -1031,6 +1062,7 @@ SRWLOCK g_lock = SRWLOCK_INIT;
 std::unordered_map<uint64_t, Slots> g_lighting;  // by the shader's hash
 std::vector<View> g_views;
 volatile LONG g_active, g_haveLighting, g_frame = 100;
+inline bool Layer::Used() const { return g_frame - used <= 2; }  // lists can be recorded before the last picture is shown
 bool g_suspended;
 Stats g_stats;
 std::wstring g_file;
@@ -1093,7 +1125,7 @@ ID3DBlob* Compile(const char* entry, const char* model) {
     ID3DBlob *code = nullptr, *errors = nullptr;
     std::string each;
     for (int i = 0; i < camo::kSlots; i++) each += (i < 20 ? "ONE(" : "TWO(") + std::to_string(i) + ") ";
-    const D3D_SHADER_MACRO known[] = {{"EACH_IMAGE", each.c_str()}, {nullptr, nullptr}};
+    const D3D_SHADER_MACRO known[] = {{"EACH_IMAGE", each.c_str()}, {"TILES", !strcmp(entry, "TileCS") ? "1" : !strcmp(entry, "TileVS") ? "2" : "0"}, {nullptr, nullptr}};
     if (FAILED(D3DCompile(kShader, sizeof(kShader) - 1, nullptr, known, nullptr, entry, model, 0, 0, &code, &errors)))
         Log("Visuals: %s did not compile: %s", entry, errors ? static_cast<char*>(errors->GetBufferPointer()) : "?");
     if (errors) errors->Release();
@@ -1101,7 +1133,7 @@ ID3DBlob* Compile(const char* entry, const char* model) {
 }
 
 // That takes seconds for all of them, so it starts long before the first picture needs them, each in a thread of its own.
-const char* const kVertexShaders[] = {"ModelVS", "FullVS", "LineVS", "BoxVS", "QuadVS", "TrailVS"};
+const char* const kVertexShaders[] = {"ModelVS", "FullVS", "LineVS", "BoxVS", "QuadVS", "TrailVS", "TileVS"};
 const char* const kPixelShaders[] = {"ModelPS", "VehiclePS", "HandsPS", "PreviewPS", "LinePS", "BoxPS", "QuadPS", "TrailPS", "RowPS", "GlowPS"};
 std::unordered_map<std::string, std::shared_future<ID3DBlob*>> g_code;  // kept until the end, for the next device
 void StartCompiling() {
@@ -1113,6 +1145,7 @@ void StartCompiling() {
     };
     for (const char* entry : kPixelShaders) start(entry, "ps_5_0");
     for (const char* entry : kVertexShaders) start(entry, "vs_5_0");
+    start("TileCS", "cs_5_0");
 }
 
 bool MakeVS(ID3D11Device* device, const char* entry, ID3D11VertexShader** out) {
@@ -1201,6 +1234,24 @@ void DropShapes() {
     for (int i = 0; i < 2; i++) { Drop(g_shapes.textures[i]); Drop(g_shapes.targets[i]); Drop(g_shapes.views[i]); }
     g_shapes = {};
 }
+struct Tiles {
+    UINT count;
+    bool failed;
+    ID3D11ComputeShader* shader;
+    ID3D11Buffer* buffer;
+    ID3D11UnorderedAccessView* marks;
+    ID3D11ShaderResourceView* view;
+} g_tiles;
+ID3D11VertexShader* g_tileVS;
+void DropTiles() {
+    Drop(g_tiles.shader);
+    Drop(g_tiles.buffer);
+    Drop(g_tiles.marks);
+    Drop(g_tiles.view);
+    Drop(g_tileVS);
+    g_tiles = {};
+}
+
 bool MakeShapes(ID3D11Device* device, UINT width, UINT height) {
     static bool failed = false;
     if (g_shapes.width == width && g_shapes.height == height) return true;
@@ -1216,6 +1267,37 @@ bool MakeShapes(ID3D11Device* device, UINT width, UINT height) {
     g_shapes.width = width;
     g_shapes.height = height;
     return true;
+}
+
+// Marks the tiles of the screen that have a piece of a shape. Gives their number, or 0 when the whole screen has to do.
+constexpr UINT kTile = 32;  // as in the shader
+UINT FindTiles(ID3D11DeviceContext* c, UINT width, UINT height) {
+    const UINT columns = (width + kTile - 1) / kTile, rows = (height + kTile - 1) / kTile, count = columns * rows;
+    if (!bound::wanted || g_tiles.failed) return 0;
+    if (g_tiles.count != count) {
+        DropTiles();
+        const D3D11_BUFFER_DESC bd = {count * 4, D3D11_USAGE_DEFAULT, D3D11_BIND_SHADER_RESOURCE | D3D11_BIND_UNORDERED_ACCESS, 0, D3D11_RESOURCE_MISC_BUFFER_STRUCTURED, 4};
+        ID3DBlob* code = g_code.at("TileCS").get();
+        const bool ok = code && SUCCEEDED(g_device->CreateComputeShader(code->GetBufferPointer(), code->GetBufferSize(), nullptr, &g_tiles.shader)) &&
+                        MakeVS(g_device, "TileVS", &g_tileVS) && SUCCEEDED(g_device->CreateBuffer(&bd, nullptr, &g_tiles.buffer)) &&
+                        SUCCEEDED(g_device->CreateUnorderedAccessView(g_tiles.buffer, nullptr, &g_tiles.marks)) &&
+                        SUCCEEDED(g_device->CreateShaderResourceView(g_tiles.buffer, nullptr, &g_tiles.view));
+        Log("Visuals: the outline %s", ok ? "is only worked out near the models" : "is worked out for the whole screen");
+        if (!ok) { DropTiles(); g_tiles.failed = true; return 0; }
+        g_tiles.count = count;
+    }
+    ID3D11ShaderResourceView* none = nullptr;
+    ID3D11UnorderedAccessView* noMarks = nullptr;
+    c->VSSetShaderResources(12, 1, &none);
+    c->CSSetShader(g_tiles.shader, nullptr, 0);
+    c->CSSetConstantBuffers(1, 1, &g_look);
+    c->CSSetShaderResources(7, 1, &g_shapes.views[0]);
+    c->CSSetUnorderedAccessViews(0, 1, &g_tiles.marks, nullptr);
+    c->Dispatch(columns, rows, 1);
+    c->CSSetUnorderedAccessViews(0, 1, &noMarks, nullptr);
+    c->CSSetShaderResources(7, 1, &none);
+    c->VSSetShaderResources(12, 1, &g_tiles.view);
+    return count;
 }
 
 void DropLayer(Layer& l) {
@@ -1487,7 +1569,9 @@ void DrawLabels(const Letters& letters, const std::vector<labels::Quad>& quads) 
 void End(ID3D11DeviceContext* context) {
     ID3D11CommandList* list = nullptr;
     if (FAILED(g_deferred->FinishCommandList(FALSE, &list))) return;
+    perf::BeginVisuals(context);
     context->ExecuteCommandList(list, TRUE);
+    perf::EndVisuals(context);
     list->Release();
 }
 
@@ -1619,10 +1703,10 @@ void Draw(ID3D11Texture2D* buffer, ID3D11DeviceContext* context, const View& vie
     ID3D11DeviceContext* c = g_deferred;
     AcquireSRWLockShared(&g_modelLock);
     auto fits = [&](const Layer& l) { return l.depth && l.width == view.width && l.height == view.height; };
-    const bool things = fits(g_layers[1]), model = fits(g_layers[0]) || things;
+    const bool things = fits(g_layers[1]), model = (fits(g_layers[0]) && g_layers[0].Used()) || (things && g_layers[1].Used());
     if (Begin(target, view.camera, Rows(people), look)) {
         ID3D11ShaderResourceView* resources[5] = {view.srv};
-        for (const Layer& l : g_layers) if (fits(l)) c->CopyResource(l.textures[3], l.textures[2]);
+        for (const Layer& l : g_layers) if (fits(l) && l.Used()) c->CopyResource(l.textures[3], l.textures[2]);
         if (fits(g_layers[0])) memcpy(resources + 1, g_layers[0].views, sizeof(g_layers[0].views));
         if (things) c->PSSetShaderResources(60, 4, g_layers[1].views);
         c->VSSetShaderResources(1, 5, resources);
@@ -1642,7 +1726,7 @@ void Draw(ID3D11Texture2D* buffer, ID3D11DeviceContext* context, const View& vie
             if (model && Hands() && (s.groups[kArms].*on || s.groups[kWeapon].*on)) Pass(g_fullVS, g_handsPS, 1);
             if (model && any) Pass(g_modelVS, g_modelPS, count);
         };
-        if (look.pass[1] > 0 && MakeShapes(g_device, td.Width, td.Height)) {
+        if (look.pass[1] > 0 && model && MakeShapes(g_device, td.Width, td.Height)) {
             Look shapes = look;
             shapes.pass[0] = 1;
             for (int g = 0; g < kStyles; g++) shapes.use[g][0] = float(s.groups[g].outline);
@@ -1653,10 +1737,12 @@ void Draw(ID3D11Texture2D* buffer, ID3D11DeviceContext* context, const View& vie
                 models(&Style::outline);
                 c->OMSetRenderTargets(1, &g_shapes.targets[1], nullptr);
                 c->PSSetShaderResources(7, 1, &g_shapes.views[0]);
-                Pass(g_fullVS, g_rowPS, 1);
+                // The next two look around at every pixel, so they only run where a shape is near.
+                const UINT tiles = FindTiles(c, td.Width, td.Height);
+                Pass(tiles ? g_tileVS : g_fullVS, g_rowPS, tiles ? tiles : 1);
                 c->OMSetRenderTargets(1, &target, nullptr);
                 c->PSSetShaderResources(8, 1, &g_shapes.views[1]);
-                Pass(g_fullVS, g_glowPS, 1);
+                Pass(tiles ? g_tileVS : g_fullVS, g_glowPS, tiles ? tiles : 1);
             }
             Fill(c, g_look, &look, 1);
         }
@@ -2117,34 +2203,32 @@ std::string VertexNames(void* shader) {
 
 bool WantsDraws() { return g_drawModels && g_viewSize; }
 
-bool IsWeapon(void* shader) {
+int KindOf(void* shader) {
     AcquireSRWLockShared(&g_modelLock);
     auto it = g_materials.find(shader);
-    const bool is = it != g_materials.end() && it->second == kWeaponMaterial;
+    const int kind = it == g_materials.end() ? kNoMaterial : it->second;
+    ReleaseSRWLockShared(&g_modelLock);
+    return kind;
+}
+
+bool IsSkinnedShader(void* shader) {
+    AcquireSRWLockShared(&g_modelLock);
+    const bool is = g_skinned.count(shader) != 0;
     ReleaseSRWLockShared(&g_modelLock);
     return is;
 }
 
-ModelDraw::ModelDraw(ID3D11DeviceContext* context) : m_context(context) {
-    ID3D11VertexShader* vs = nullptr;
-    ID3D11PixelShader* ps = nullptr;
-    context->VSGetShader(&vs, nullptr, nullptr);
-    if (!vs) return;
-    vs->Release();
-    context->PSGetShader(&ps, nullptr, nullptr);
-    if (!ps) return;
-    ps->Release();
-    AcquireSRWLockShared(&g_modelLock);
-    bool skinned = g_skinned.count(vs) != 0;
-    auto it = g_materials.find(ps);
-    Material kind = it == g_materials.end() ? kNoMaterial : it->second;
-    ReleaseSRWLockShared(&g_modelLock);
+ModelDraw::ModelDraw(ID3D11DeviceContext* context, bound::Draw& draw) : m_context(context) {
+    if (!draw.Vertex() || !draw.Pixel()) return;
+    const bool skinned = draw.Skinned();
+    const int kind = draw.Kind();
     const bool known = skinned || kind == kCharacter || (kind == kVehicle && g_drawVehicles) || (kind == kWeaponMaterial && g_drawWeapons);
     if (!known) return;
 
     // Only the pass that prepares the lighting of the main picture: its second target holds normals.
-    context->OMGetRenderTargets(8, m_targets, &m_depth);
     LONG size = g_viewSize;
+    if (draw.WrongSize() == size) return;  // as at an earlier draw with the same targets
+    context->OMGetRenderTargets(8, m_targets, &m_depth);
     UINT width = UINT(size) >> 16, height = UINT(size) & 0xFFFF;
     bool right = false;
     if (m_targets[0] && m_targets[1] && m_depth) {
@@ -2168,12 +2252,14 @@ ModelDraw::ModelDraw(ID3D11DeviceContext* context) : m_context(context) {
         context->OMGetRenderTargetsAndUnorderedAccessViews(0, nullptr, nullptr, 4, 4, uavs);
         for (auto* u : uavs) if (u) { right = false; u->Release(); }  // these would be lost
     }
+    if (!right) draw.WrongSize() = size;
     if (right) {
         AcquireSRWLockExclusive(&g_modelLock);
         Layer& layer = g_layers[kind == kWeaponMaterial || kind == kVehicle];
         if (!g_layerFailed && ((layer.depth && layer.width == width && layer.height == height) || MakeLayer(context, layer, width, height))) {
             m_active = true;
             m_layer = layer.depth;
+            layer.used = g_frame;
             context->OMGetDepthStencilState(&m_state, &m_ref);
             // The game can tell the graphics card to skip what an earlier test found to be hidden. Not for the layer.
             context->GetPredication(&m_predicate, &m_predicateValue);
@@ -2320,15 +2406,18 @@ bool Show(ID3D11Texture2D* buffer, ID3D11DeviceContext* context) {
 
 bool WaitsForHud() { return g_active && g_screen && g_shown == kNotYet; }
 
-void AfterDraw(ID3D11DeviceContext* context) {
+void AfterDraw(ID3D11DeviceContext* context, bound::Draw& draw) {
+    ID3D11Texture2D* const screen = g_screen;
+    if (draw.NotScreen() == screen) return;
     ID3D11RenderTargetView* target = nullptr;
     context->OMGetRenderTargets(1, &target, nullptr);
-    if (!target) return;
+    if (!target) { draw.NotScreen() = screen; return; }
     ID3D11Resource* resource = nullptr;
     target->GetResource(&resource);
     target->Release();
     ID3D11Texture2D* buffer = nullptr;
-    if (resource == static_cast<ID3D11Resource*>(g_screen)) resource->QueryInterface(IID_PPV_ARGS(&buffer));
+    if (resource != static_cast<ID3D11Resource*>(screen)) draw.NotScreen() = screen;
+    else resource->QueryInterface(IID_PPV_ARGS(&buffer));
     resource->Release();
     if (!buffer) return;
     if (InterlockedCompareExchange(&g_shown, kNoPicture, kNotYet) == kNotYet) {
@@ -2395,7 +2484,7 @@ static void FrameNow(IDXGISwapChain* chain, ID3D11Device* device, ID3D11DeviceCo
     }
 
     AcquireSRWLockExclusive(&g_modelLock);
-    for (Layer& l : g_layers) if (l.depth) context->ClearDepthStencilView(l.depth, D3D11_CLEAR_DEPTH | D3D11_CLEAR_STENCIL, 0, 0);
+    for (Layer& l : g_layers) if (l.depth && l.Used()) context->ClearDepthStencilView(l.depth, D3D11_CLEAR_DEPTH | D3D11_CLEAR_STENCIL, 0, 0);
     ReleaseSRWLockExclusive(&g_modelLock);
     if (g_stats.parts && !InterlockedExchange(&g_lastParts, 1)) Log("Visuals: %d model parts in the first frame with characters", g_stats.parts);
 }
@@ -2413,6 +2502,8 @@ static void ResetNow() {
     ReleaseSRWLockExclusive(&g_lock);
     AcquireSRWLockExclusive(&g_modelLock);
     DropLayers();
+    DropTiles();
+    g_tiles.failed = false;
     Drop(g_layerState);
     Drop(g_wireState);
     for (auto& r : g_rasters) {

@@ -42,6 +42,8 @@ Without the script: `cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release`, t
 - `dxbc`: finds the light values in a compiled shader and adds the recoloring
 - `fade`: the rainbow fade. A new color field needs `fade::Add` where it is loaded and `fade::Now` where it is drawn
 - `capture`: finds the draws behind a clicked point
+- `bound`: notes which shaders each context has, so that DirectX is not asked at every draw. It compares now and then, and stops for good when something is different
+- `perf`: measures what the trainer costs, for the Speed card and the log
 - `log`: the log file, with crashes and what threads did when the game stands still
 - `loader.cpp`: loads the DLL into the game
 - `proxy.cpp`, `proxy_exports.inc`, `winmm.def`: the `winmm.dll` that the game loads by itself
@@ -91,6 +93,8 @@ Without the script: `cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release`, t
 - `internal.h`: what the cheats share with each other
 
 **When things are drawn.** `visuals` draws right after the first draw into the back buffer, which is the moment before the HUD. Only when that does not come does it draw in `Present`, on top of everything. The menu is drawn in `Present`, through the swap chain's method table, so that it comes before the captures of OBS and Discord. `dx11_app hud` draws a stand-in for the HUD, and `dx11_app capture` saves what a capture would see as `capture.ppm`.
+
+**Saving work** ("Faster drawing", `bound::wanted`): the shaders are noted instead of asked for, only people are added back behind walls (`hidden.cpp`), the outline only runs in tiles of 32 pixels near a shape (`TileCS`, `TileVS`), and layers without a model are neither copied nor cleared. New savings should follow the same switch, so that they can be compared.
 
 **Shaders** are compiled on the user's PC, and the compiler of Windows is stricter than others. A helper of a vertex shader must not have an early `return`: the usual compilers only warn (X4000), Windows refuses it (X4580), and then nothing is drawn.
 
